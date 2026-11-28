@@ -28,9 +28,7 @@ import datetime as _dt
 import gzip
 import json
 import math
-import shlex
 import shutil
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -536,11 +534,6 @@ def bound_conclusion(st: ms.Study, bounds: dict) -> dict:
                         "frequency")}
 
 
-def klt_version_text(klt_cmd: str) -> str:
-    p = subprocess.run(shlex.split(klt_cmd) + ["--version"], capture_output=True, text=True)
-    return (p.stdout or p.stderr).strip()
-
-
 def assemble(st: ms.Study, col: Collected, controls: dict) -> dict:
     """Everything the record states besides the cells: baseline
     reproduction, cross-check, the gate (incl. controls), the conclusion."""
@@ -579,7 +572,7 @@ def collect(args) -> int:
         pdk = klt_driver.find_pdk_or_exit(SIM_DIR)
         rid = write_record(st, col, rep=a["rep"], xc=a["xc"], controls=controls, concl=a["concl"], gate=a["gate"],
                            pdk_prov=klt_driver.pdk_provenance(pdk, MODEL_FILES), ngspice=localrun.version(),
-                           klt_version=klt_version_text(args.klt_cmd), started=started, git=git)
+                           klt_version=klt_driver.klt_client_version(args.klt_cmd), started=started, git=git)
     except CollectionError as exc:
         print(f"collect: {exc}\nNo record written; work directory kept: {work}", file=sys.stderr)
         return 1

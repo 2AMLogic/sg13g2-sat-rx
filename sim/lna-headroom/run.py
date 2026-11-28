@@ -22,8 +22,6 @@ import argparse
 import datetime as _dt
 import gzip
 import json
-import shlex
-import subprocess
 import sys
 from functools import partial
 from pathlib import Path
@@ -451,7 +449,6 @@ def finalize(hp, lp, work, reqs, texts, reports, pdk, started, args) -> int:
     ctl_ok = res["ngspice_control"]["pass"]
     status = ("COLLECTED" if ctl_ok and res["baseline_reproduction"]["reproduced"]
               else "CONTROLS_FAILED" if not ctl_ok else "BASELINE_NOT_REPRODUCED")
-    client = subprocess.run(shlex.split(args.klt_cmd) + ["--version"], capture_output=True, text=True)
     requests = []
     for key in H.request_keys(hp):
         d = reports[key]
@@ -471,7 +468,7 @@ def finalize(hp, lp, work, reqs, texts, reports, pdk, started, args) -> int:
            "ngspice_control": res["ngspice_control"], "baseline_reproduction": res["baseline_reproduction"],
            "candidates": res["candidates"], "ranking": res["ranking"], "klt_requests": requests,
            "sweeps_file": f"{rid}-sweeps.json.gz",
-           "environment": {"git": git, "klt_client": (client.stdout or client.stderr).strip(),
+           "environment": {"git": git, "klt_client": klt_driver.klt_client_version(args.klt_cmd),
                            "pdk_artifact_sha256": sha256_file(SIM_DIR / "pdk-artifact.json"),
                            "pdk": klt_driver.pdk_provenance(pdk, MODEL_FILES)}}
     for d in (RECORDS, LOGS / rid, SNAPS / rid):

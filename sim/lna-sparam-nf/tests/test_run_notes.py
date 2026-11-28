@@ -56,6 +56,7 @@ _spec2.loader.exec_module(_mod)
 fake_klt = _mod.fake_klt
 
 REAL_PUT = run.store_mod.put_files  # captured before any test patches it
+REAL_KLT_CLIENT_VERSION = run.klt_driver.klt_client_version  # captured before any test patches it
 
 
 def _staged_assets():
@@ -118,11 +119,7 @@ def local_install_matches(monkeypatch, tmp_path):
     """Local install on the pin; nothing may touch the real evidence tree."""
     monkeypatch.setattr(run, "_pdk", lambda: FAKE_PDK)
     monkeypatch.setattr(run.pdkartifact, "verified_identity", lambda pdk, sim: IDENTITY)
-
-    class Ver:
-        returncode, stdout, stderr = 0, "klt 0.7.0", ""
-
-    monkeypatch.setattr(run.subprocess, "run", lambda *a, **k: Ver())
+    monkeypatch.setattr(run.klt_driver, "klt_client_version", lambda cmd: "klt 0.7.0")
     monkeypatch.setattr(run, "ngspice_version", lambda: "ngspice-46")
     monkeypatch.setattr(run, "git_provenance", lambda root: {"commit": "0" * 40, "short": "0000000"})
     tb = _TbIn(load_tb(BENCH), tmp_path / "exp")
@@ -256,6 +253,33 @@ def test_bare_ingest_still_says_supersedes_nothing(local_install_matches, monkey
     assert "NEW-DESIGN RECORD (issue #28)" in notes and "supersedes NOTHING" in notes
     assert "NEW-CORE-REVISION RECORD" not in notes
     assert "CORRECTION RECORD" not in notes
+
+
+# --- an ingest-only host with no klt on PATH (issue #360) ---------------------
+
+
+def test_ingest_host_without_klt_records_the_client_as_unavailable(local_install_matches, monkeypatch,
+                                                                   tmp_path):
+    """The recorded klt client is provenance, never a precondition of ingesting:
+    on a host with no klt on PATH (an ingest-only host) ingest still writes the
+    record and its note says the client is `unavailable (...)`. Before the
+    consolidation onto klt_driver.klt_client_version this site called
+    subprocess.run itself and raised FileNotFoundError after ingesting."""
+    tb = local_install_matches
+    seen = _capture_record(monkeypatch)
+
+    def no_klt_on_path(cmd, *a, **k):
+        raise FileNotFoundError(2, "No such file or directory", cmd[0])
+
+    # The fixture stubs the version like every other note test; here the REAL
+    # helper runs against a subprocess that cannot find klt. (klt_cmd itself
+    # stays "klt": it also prefixes the `klt artifact put` the fake store runs.)
+    monkeypatch.setattr(run.klt_driver, "klt_client_version", REAL_KLT_CLIENT_VERSION)
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", no_klt_on_path)
+    reports = _write_reports(tmp_path, tb)
+    assert run.ingest(tb, reports, _args()) == 0
+    notes = "\n".join(seen["extensions"].notes)
+    assert "client `unavailable ([Errno 2] No such file or directory: 'klt')`" in notes
 
 
 # --- flag surface -------------------------------------------------------------

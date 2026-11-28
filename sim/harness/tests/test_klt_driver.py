@@ -91,6 +91,47 @@ def test_corner_log_path_keeps_absolute_and_reports_missing(tmp_path):
     assert kd.corner_log_path({}, report) is None
 
 
+def _fake_version_run(monkeypatch, *, stdout="", stderr="", exc=None):
+    """Stub subprocess.run for a --version query; returns the calls it saw."""
+    calls = []
+
+    def run(cmd, capture_output=None, text=None, check=None):
+        calls.append((list(cmd), capture_output, text, check))
+        if exc is not None:
+            raise exc
+        return SimpleNamespace(returncode=0, stdout=stdout, stderr=stderr)
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    return calls
+
+
+def test_klt_client_version_reports_the_stdout_of_the_shlex_split_command(monkeypatch):
+    calls = _fake_version_run(monkeypatch, stdout="klt 0.7.0\n")
+    assert kd.klt_client_version("uvx --from klayout-tools==0.5.0 klt") == "klt 0.7.0"
+    assert calls == [(["uvx", "--from", "klayout-tools==0.5.0", "klt", "--version"], True, True, False)]
+
+
+def test_klt_client_version_falls_back_to_stderr(monkeypatch):
+    _fake_version_run(monkeypatch, stdout="", stderr="klt 0.7.0\n")
+    assert kd.klt_client_version("klt") == "klt 0.7.0"
+
+
+def test_klt_client_version_is_unknown_on_empty_output(monkeypatch):
+    _fake_version_run(monkeypatch)
+    assert kd.klt_client_version() == "unknown"
+
+
+def test_klt_client_version_is_unavailable_when_klt_cannot_be_executed(monkeypatch):
+    exc = FileNotFoundError(2, "No such file or directory", "klt")
+    _fake_version_run(monkeypatch, exc=exc)
+    assert kd.klt_client_version("klt") == f"unavailable ({exc})"
+
+
+def test_klt_client_version_survives_a_command_that_is_not_on_path():
+    # No stub: the OSError is the real one subprocess.run raises
+    assert kd.klt_client_version("no-such-klt-on-this-host").startswith("unavailable (")
+
+
 def _set_env(tmp_path, keys, *, statuses=None, missing=()):
     """An aggregate --batch-set envelope with one member report per key."""
     statuses = statuses or {}

@@ -434,7 +434,7 @@ def collect(args) -> int:
         import localrun  # noqa: PLC0415
         pdk = klt_driver.find_pdk_or_exit(SIM_DIR)
         rid = write_record(st, dec, col, a, controls, pdk_prov=klt_driver.pdk_provenance(pdk, mc.MODEL_FILES),
-                           ngspice=localrun.version(), klt_version=mc.klt_version_text(args.klt_cmd),
+                           ngspice=localrun.version(), klt_version=klt_driver.klt_client_version(args.klt_cmd),
                            started=started, git=git)
     except mc.CollectionError as exc:
         print(f"collect: {exc}\nNo record written; work directory kept: {work}", file=sys.stderr)

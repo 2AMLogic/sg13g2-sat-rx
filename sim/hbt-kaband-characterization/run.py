@@ -523,9 +523,9 @@ def ingest(tb, sweep, reports: list[tuple[float, Path]], args, work: Path) -> in
         print("ingest: the off-host results do not reproduce on this host's model files/simulator; "
               "NO record written (the record's PDK provenance would be wrong)", file=sys.stderr)
         return 1
-    client = subprocess.run(shlex.split(args.klt_cmd) + ["--version"], capture_output=True, text=True)
+    client_v = klt_driver.klt_client_version(args.klt_cmd)
     for m in klt_meta:
-        m["client"] = f"{args.klt_cmd} -> {(client.stdout or client.stderr).strip()}"
+        m["client"] = f"{args.klt_cmd} -> {client_v}"
 
     record_id = allocate_record_id(REPO_ROOT, RECORDS, started, git)
     for path in (RECORDS / f"{record_id}.md", CORNER_LOGS / record_id, SNAPSHOTS / record_id):

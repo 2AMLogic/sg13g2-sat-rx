@@ -71,6 +71,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM_DIR))
 
 import mcpair as M  # noqa: E402
+from harness import klt_driver  # noqa: E402
 from harness.provenance import (  # noqa: E402
     git_info,
     new_record_id,
@@ -88,15 +89,6 @@ BENCH = M.BENCH
 # ---------------------------------------------------------------------------
 # klt plumbing (thin; every decision lives in mcpair)
 # ---------------------------------------------------------------------------
-
-
-def klt_version(klt_cmd: str) -> str:
-    try:
-        proc = subprocess.run(shlex.split(klt_cmd) + ["--version"], capture_output=True,
-                              text=True, check=False)
-    except OSError as exc:
-        return f"unavailable ({exc})"
-    return (proc.stdout or proc.stderr).strip() or "unknown"
 
 
 def run_leg(req_path: Path, out_dir: Path, report_path: Path, backend: str,
@@ -486,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # ---- live legs ---------------------------------------------------------
-    klt_v = klt_version(args.klt_cmd)
+    klt_v = klt_driver.klt_client_version(args.klt_cmd)
     print(f"klt client: {klt_v}", flush=True)
     if klt_v.startswith("unavailable"):
         print(f"status CAPABILITY_UNAVAILABLE: {klt_v}", file=sys.stderr)

@@ -16,8 +16,8 @@
     {
       "mechanic": "harness_klt_driver",
       "master": "sim/harness/klt_driver.py",
-      "symbols": ["body_supply", "find_pdk_or_exit", "klt_request", "pdk_provenance", "HARNESS_SENTINEL_NAME", "HARNESS_SENTINEL_NODE", "DEFAULT_KLT_TIMEOUT_S", "MAX_CONCURRENT_SUBMITS", "KltGridError", "KltJob", "KltGridResult", "harness_body", "deck_reads_temp_c", "klt_process_names", "CollectionError", "report_has_corners", "submit_set", "submit_request"],
-      "what": "klt sim request/grid driver: request bodies, sentinel deck, batch submit/collection and report corner checks."
+      "symbols": ["body_supply", "find_pdk_or_exit", "klt_request", "pdk_provenance", "HARNESS_SENTINEL_NAME", "HARNESS_SENTINEL_NODE", "DEFAULT_KLT_TIMEOUT_S", "MAX_CONCURRENT_SUBMITS", "KltGridError", "KltJob", "KltGridResult", "harness_body", "deck_reads_temp_c", "klt_process_names", "CollectionError", "report_has_corners", "submit_set", "submit_request", "klt_client_version"],
+      "what": "klt sim request/grid driver: request bodies, sentinel deck, batch submit/collection, report corner checks and the `klt --version` client query (the single home of what used to be per-driver copies, issue #360)."
     },
     {
       "mechanic": "harness_pdkartifact",
