@@ -282,11 +282,7 @@ def local_install_matches(monkeypatch, tmp_path):
     """Local install on the pin; nothing may touch the real evidence tree."""
     monkeypatch.setattr(run, "_pdk", lambda: FAKE_PDK)
     monkeypatch.setattr(run.pdkartifact, "verified_identity", lambda pdk, sim: IDENTITY)
-
-    class Ver:
-        returncode, stdout, stderr = 0, "klt 0.7.0", ""
-
-    monkeypatch.setattr(run.subprocess, "run", lambda *a, **k: Ver())
+    monkeypatch.setattr(run.klt_driver, "klt_client_version", lambda cmd: "klt 0.7.0")
     monkeypatch.setattr(run, "ngspice_version", lambda: "ngspice-46")
     monkeypatch.setattr(run, "git_provenance", lambda root: {"commit": "0" * 40, "short": "0000000"})
     tb = _TbIn(load_tb(BENCH), tmp_path / "exp")

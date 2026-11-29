@@ -28,7 +28,6 @@ import argparse
 import datetime as _dt
 import gzip
 import json
-import shlex
 import shutil
 import subprocess
 import sys
@@ -503,7 +502,6 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     git["dirty"] = bool(dirty_code())
     rid = allocate_record_id(REPO_ROOT, RECORDS, git=git)
     status = "COLLECTED" if res["ngspice_control"]["pass"] else "CONTROLS_FAILED"
-    client = subprocess.run(shlex.split(args.klt_cmd) + ["--version"], capture_output=True, text=True)
     requests = []
     for key in A.request_keys(plan):
         d = reports[key]
@@ -519,7 +517,7 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
         "plan": plan_provenance(), "plan_declaration": plan, "dut": dut_identity(),
         "python_controls": pyc, "controls": res["ngspice_control"], "placements": res["placements"], "rows": res["rows"],
         "klt_requests": requests, "sweeps_file": f"{rid}-sweeps.json.gz",
-        "environment": {"git": git, "klt_client": (client.stdout or client.stderr).strip(),
+        "environment": {"git": git, "klt_client": klt_driver.klt_client_version(args.klt_cmd),
                         "pdk_artifact_sha256": sha256_file(SIM_DIR / "pdk-artifact.json"),
                         "pdk": klt_driver.pdk_provenance(pdk, MODEL_FILES),
                         "host_ngspice": host_ngspice_version()},

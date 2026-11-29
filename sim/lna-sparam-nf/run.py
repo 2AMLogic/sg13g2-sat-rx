@@ -335,8 +335,7 @@ def ingest(tb, reports, args, verified=None) -> int:
         print("ingest: grid incomplete or invalid; NO record written", file=sys.stderr)
         return 1
 
-    client = subprocess.run(shlex.split(args.klt_cmd) + ["--version"], capture_output=True, text=True)
-    client_v = (client.stdout or client.stderr).strip()
+    client_v = klt_driver.klt_client_version(args.klt_cmd)
     engines = sorted({str(m["environment"].get("engine_version")) for m in klt_meta})
     notes = list(tb.evidence.notes)
     nf_exprs = {n: e for n, e in tb.measure.items() if n.startswith("nf_db_")}

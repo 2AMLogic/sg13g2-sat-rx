@@ -38,9 +38,7 @@ import datetime as _dt
 import gzip
 import json
 import math
-import shlex
 import shutil
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -1006,11 +1004,6 @@ def local_controls(study, col: Collected) -> tuple[dict, dict, list[str]]:
     return crosscheck, converge, problems
 
 
-def klt_version_text(klt_cmd: str) -> str:
-    proc = subprocess.run(shlex.split(klt_cmd) + ["--version"], capture_output=True, text=True)
-    return (proc.stdout or proc.stderr).strip()
-
-
 def collect(args) -> int:
     import run as drv
 
@@ -1056,7 +1049,7 @@ def collect(args) -> int:
     summary = build_summary(study, col, concl)
     ngspice = drv.ngspice_version()
     record_id = write_record(study, manifest, col, summary, pdk_prov=pdk_provenance(pdk), ngspice=ngspice,
-                             klt_version=klt_version_text(args.klt_cmd), crosscheck=crosscheck,
+                             klt_version=klt_driver.klt_client_version(args.klt_cmd), crosscheck=crosscheck,
                              converge=converge, claim=args.claim or manifest["claim"],
                              supersedes=args.supersedes, started=started, git=git)
     print(f"wrote {RECORDS / f'{record_id}.md'} (+ sidecars, corners/{record_id}/, netlist-snapshots/{record_id}/)")
