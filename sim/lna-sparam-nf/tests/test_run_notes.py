@@ -55,6 +55,7 @@ _mod = _ilu.module_from_spec(_spec2)
 _spec2.loader.exec_module(_mod)
 fake_klt = _mod.fake_klt
 
+REAL_PREFLIGHT = run.store_mod.preflight  # captured before any test patches it
 REAL_PUT = run.store_mod.put_files  # captured before any test patches it
 REAL_KLT_CLIENT_VERSION = run.klt_driver.klt_client_version  # captured before any test patches it
 
@@ -255,31 +256,60 @@ def test_bare_ingest_still_says_supersedes_nothing(local_install_matches, monkey
     assert "CORRECTION RECORD" not in notes
 
 
-# --- an ingest-only host with no klt on PATH (issue #360) ---------------------
+# --- klt --version failure handling during ingest (issue #360) ----------------
 
 
-def test_ingest_host_without_klt_records_the_client_as_unavailable(local_install_matches, monkeypatch,
-                                                                   tmp_path):
-    """The recorded klt client is provenance, never a precondition of ingesting:
-    on a host with no klt on PATH (an ingest-only host) ingest still writes the
-    record and its note says the client is `unavailable (...)`. Before the
-    consolidation onto klt_driver.klt_client_version this site called
-    subprocess.run itself and raised FileNotFoundError after ingesting."""
+def test_ingest_without_klt_on_path_fails_closed_at_store_preflight(
+        local_install_matches, monkeypatch, tmp_path, capsys):
+    """On a host without `klt` on PATH, klt_client_version returns
+    `unavailable (...)` instead of raising FileNotFoundError, and ingest then
+    reaches _store_preflight(args.klt_cmd), reports EVIDENCE STORE UNAVAILABLE,
+    returns EXIT_STORE (10), and writes no record."""
+    tb = local_install_matches
+    versions = []
+
+    def real_version(cmd="klt"):
+        v = REAL_KLT_CLIENT_VERSION(cmd)
+        versions.append(v)
+        return v
+
+    monkeypatch.setattr(run.klt_driver, "klt_client_version", real_version)
+    monkeypatch.setattr(run.store_mod, "preflight", REAL_PREFLIGHT)
+    monkeypatch.setattr(run.stage1_tables, "render", lambda *a, **k: "")
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setenv("KLT_ARTIFACT_BROKER", "http://127.0.0.1:9")
+    monkeypatch.chdir(tmp_path)
+    reports = _write_reports(tmp_path, tb)
+
+    rc = run.ingest(tb, reports, _args())
+
+    assert rc == run.harness_cli.EXIT_STORE == 10
+    assert versions == ["unavailable ([Errno 2] No such file or directory: 'klt')"]
+    err = capsys.readouterr().err
+    assert "EVIDENCE STORE UNAVAILABLE" in err
+    assert "`klt` is not on PATH" in err
+    assert list((tb.experiment_dir / "records").iterdir()) == []
+    assert not (tmp_path / "stage").exists()
+    assert not (tmp_path / "manifests").exists()
+
+
+def test_ingest_records_unavailable_client_note_when_version_query_fails_and_store_succeeds(
+        local_install_matches, monkeypatch, tmp_path):
+    """When evidence storage is available, a failed `klt --version` query still
+    stamps ``client `unavailable (...)` `` into the record note instead of
+    aborting ingest after report validation."""
     tb = local_install_matches
     seen = _capture_record(monkeypatch)
 
-    def no_klt_on_path(cmd, *a, **k):
-        raise FileNotFoundError(2, "No such file or directory", cmd[0])
+    def fail_version(cmd, *a, **k):
+        raise OSError(13, "Permission denied", cmd[0])
 
-    # The fixture stubs the version like every other note test; here the REAL
-    # helper runs against a subprocess that cannot find klt. (klt_cmd itself
-    # stays "klt": it also prefixes the `klt artifact put` the fake store runs.)
     monkeypatch.setattr(run.klt_driver, "klt_client_version", REAL_KLT_CLIENT_VERSION)
-    monkeypatch.setattr(run.klt_driver.subprocess, "run", no_klt_on_path)
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", fail_version)
     reports = _write_reports(tmp_path, tb)
     assert run.ingest(tb, reports, _args()) == 0
     notes = "\n".join(seen["extensions"].notes)
-    assert "client `unavailable ([Errno 2] No such file or directory: 'klt')`" in notes
+    assert "client `unavailable ([Errno 13] Permission denied: 'klt')`" in notes
 
 
 # --- flag surface -------------------------------------------------------------
