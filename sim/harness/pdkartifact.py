@@ -331,6 +331,46 @@ def offhost_identity(jobs: list[tuple[str, object]], sim_dir: Path) -> dict:
     }
 
 
+TOOLCHAIN_FILENAME = "toolchain.json"
+_PY_MIN_RE = re.compile(r"^\d+(\.\d+)*$")
+
+
+def derive_toolchain_pins(manifest: dict) -> dict:
+    """The ``sim/toolchain.json`` content implied by the manifest.
+
+    ``pdk-artifact.json`` is the single hand-maintained pin source; the
+    toolchain pins file is generated from it so the two cannot disagree.
+    """
+    marker = manifest.get("install_marker", {}).get("value") if isinstance(manifest.get("install_marker"), dict) else None
+    if not isinstance(marker, str) or not marker:
+        raise ArtifactManifestError("pdk-artifact.json: install_marker.value must be a non-empty string")
+    ng = manifest.get("ngspice")
+    major = ng.get("major") if isinstance(ng, dict) else None
+    if isinstance(major, bool) or not isinstance(major, int) or major <= 0:
+        raise ArtifactManifestError("pdk-artifact.json: ngspice.major must be a positive integer")
+    py = manifest.get("python")
+    py_min = py.get("min") if isinstance(py, dict) else None
+    if not isinstance(py_min, str) or not _PY_MIN_RE.match(py_min):
+        raise ArtifactManifestError("pdk-artifact.json: python.min must be a dotted version string (e.g. \"3.11\")")
+    return {
+        "_comment": "GENERATED from sim/pdk-artifact.json -- do not edit. Regenerate: "
+        "cd sim && python3 -m harness.pdkartifact --write-toolchain",
+        "pdk_version": marker,
+        "ngspice_min_major": major,
+        "python_min": py_min,
+    }
+
+
+def render_toolchain_pins(sim_dir: Path) -> str:
+    return json.dumps(derive_toolchain_pins(load_manifest(sim_dir)), indent=2) + "\n"
+
+
+def write_toolchain_pins(sim_dir: Path) -> Path:
+    path = sim_dir / TOOLCHAIN_FILENAME
+    path.write_bytes(render_toolchain_pins(sim_dir).encode("utf-8"))
+    return path
+
+
 OFFHOST_REFUSAL = (
     "\nNothing was recorded: the klt reports do not prove that the models which produced these "
     "results are the pinned artifact (sim/pdk-artifact.json). A matching install on the ingesting "
@@ -350,3 +390,15 @@ def require(pdk: Pdk, sim_dir: Path) -> None:
     rep = verify(pdk, sim_dir)
     if not rep.ok:
         raise SystemExit(rep.format() + REFUSAL)
+
+
+if __name__ == "__main__":  # pragma: no cover - thin CLI
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--write-toolchain", action="store_true",
+                    help="regenerate sim/toolchain.json from sim/pdk-artifact.json")
+    args = ap.parse_args()
+    if not args.write_toolchain:
+        ap.error("nothing to do: pass --write-toolchain")
+    print(write_toolchain_pins(Path(__file__).resolve().parent.parent))

@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:9688ab9a9cff2a9553052d7cc647251783852d8893633dc92bf7ee711458d2f9"
+        "content_hash": "sha256:6df763781ea8a4abcd80d4ad8e3d98b4ae98b57d83e6814d1ca536d076ebe1c2"
       },
       {
         "check": "present",
@@ -122,7 +122,7 @@
         "role": "testbench",
         "path": "sim/pdk-artifact.json",
         "passed": true,
-        "content_hash": "sha256:2ca42a292eeef18dc0da32004bb2cfa66dfead21c73b4f77d4609d60dadeabf1"
+        "content_hash": "sha256:28dab03597b3a535295caac251c7db15e287b2fd006e0f0dca68c8705ab75f09"
       },
       {
         "check": "command",

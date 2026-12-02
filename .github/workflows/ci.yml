@@ -169,6 +169,11 @@ jobs:
           git fetch -q --depth 1 --filter=blob:none origin "$IHP_PDK_COMMIT"
           git checkout -q FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$IHP_PDK_COMMIT"
+          # The sparse checkout has no .fetched-version; record the manifest's
+          # marker so the toolchain gate can identify the PDK (models are still
+          # hash-verified by verify-pdk below).
+          python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['install_marker']['value'])" \
+            "$GITHUB_WORKSPACE/sim/pdk-artifact.json" > ihp-sg13g2/.fetched-version
           echo "SG13G2_PDK_PATH=$RUNNER_TEMP/ihp/ihp-sg13g2" >> "$GITHUB_ENV"
 
       - name: Verify IHP models + ngspice against sim/pdk-artifact.json (before any simulation)
@@ -177,7 +182,7 @@ jobs:
 
       - name: Integrity-gate unit tests (tamper / missing / unknown-marker fixtures)
         run: |
-          pip install pytest
+          pip install -r requirements-test.txt
           python -m pytest sim/harness/tests/test_pdkartifact.py sim/harness/tests/test_ci_pins.py -q
 
       - name: Negative control - a tampered model file must stop characterize.sh before any simulator runs

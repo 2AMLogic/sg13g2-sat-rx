@@ -3,6 +3,10 @@
 import json
 import re
 
+import pytest
+import yaml
+
+from harness import pdkartifact
 from harness.pdk import REPO_ROOT, SIM_DIR
 
 
@@ -201,3 +205,73 @@ def test_every_bench_tests_file_is_run_by_ci():
     # Positive control: the same command, uncommented, does cover it.
     assert _not_run_by("        run: python -m pytest sim/new-bench/tests -q", new) == []
     assert _not_run_by("          python3 -m pytest sim/new-bench/tests  # bench", new) == []
+
+
+def _pins_match_manifest(sim_dir):
+    expected = pdkartifact.render_toolchain_pins(sim_dir).encode("utf-8")
+    return (sim_dir / "toolchain.json").read_bytes() == expected
+
+
+def test_committed_toolchain_pins_are_generated_from_manifest():
+    assert _pins_match_manifest(SIM_DIR)
+
+
+def test_toolchain_pins_negative_controls(tmp_path):
+    manifest = pdkartifact.load_manifest(SIM_DIR)
+    pins = tmp_path / "toolchain.json"
+    pins.write_bytes((SIM_DIR / pins.name).read_bytes())
+    source = tmp_path / "pdk-artifact.json"
+    for section, key, changed_value in (
+        ("install_marker", "value", manifest["install_marker"]["value"] + ".1"),
+        ("ngspice", "major", manifest["ngspice"]["major"] + 1),
+        ("python", "min", manifest["python"]["min"] + ".1"),
+    ):
+        changed = {**manifest, section: {**manifest[section], key: changed_value}}
+        source.write_text(json.dumps(changed))
+        assert not _pins_match_manifest(tmp_path), section
+    source.write_text(json.dumps(manifest))
+    pins.write_bytes(pins.read_bytes().replace(b"\n", b"\r\n"))
+    assert not _pins_match_manifest(tmp_path)
+    with pytest.raises(pdkartifact.ArtifactManifestError):
+        pdkartifact.derive_toolchain_pins({})
+
+
+def _assert_workflow_python_floor(workflow, floor):
+    # Preserve scalar spelling (including an unquoted 3.10) when reading inputs.
+    jobs = yaml.load(workflow, Loader=yaml.BaseLoader)["jobs"]
+    settings = [
+        (name, entry["with"]["python-version"])
+        for name, job in jobs.items()
+        for entry in [job, *job.get("steps", [])]
+        if "python-version" in entry.get("with", {})
+    ]
+    assert settings, "ci.yml has no python-version input"
+    for name, version in settings:
+        assert version == floor, f"{name} pins Python to {version}, expected {floor}"
+
+
+def test_workflow_python_versions_match_manifest_floor():
+    wf = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    m = json.loads((SIM_DIR / "pdk-artifact.json").read_text())
+    _assert_workflow_python_floor(wf, m["python"]["min"])
+
+
+@pytest.mark.parametrize("mismatch", ['"3.10"', "3.10"])
+def test_workflow_python_versions_reject_mixed_pins(mismatch):
+    workflow = f"""
+jobs:
+  first:
+    steps:
+      - with: {{python-version: '3.11'}}
+  second:
+    steps:
+      - with:
+          python-version :   {mismatch}  # older floor
+      - run: |
+          # python-version: '3.9'
+  third:
+    steps:
+      - with: {{python-version: '3.11'}}
+"""
+    with pytest.raises(AssertionError, match=r"second pins Python to 3\.10, expected 3\.11"):
+        _assert_workflow_python_floor(workflow, "3.11")

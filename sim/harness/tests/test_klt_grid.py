@@ -13,6 +13,7 @@ import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -455,6 +456,27 @@ def test_batch_write_records_backend_job_ids_and_logs(run, bench, monkeypatch, t
     assert "- ngspice: ngspice-46 via klt sim batch (recording host: ngspice-46)" in text
     assert f"- PDK artifact: **verified** -- upstream r t commit `{COMMIT}`" in text
     assert "as the model inputs staged to off-host klt job(s)" in text
+
+
+@pytest.mark.parametrize("host_major, drifted_majors", [(46, ["45"]), (44, ["44", "45"])])
+def test_batch_write_records_allowed_engine_drift(run, bench, monkeypatch, host_major, drifted_majors):
+    monkeypatch.setattr(cli, "ngspice_version", lambda: f"ngspice-{host_major}")
+    monkeypatch.setattr(cli.toolchain_mod, "load_pins", lambda sim: {"ngspice_min_major": 46})
+    monkeypatch.setattr(cli.pdkartifact, "offhost_identity", lambda jobs, sim: IDENTITY)
+    write_record = Mock(wraps=cli.write_record)
+    monkeypatch.setattr(cli, "write_record", write_record)
+
+    rc, _, out = run("--corners", "hbt", "--allow-toolchain-drift",
+                     stub=fake_submit(bench, job_env={"engine_version": "45"}))
+    assert rc == 0, out.err
+    record, _ = write_record.call_args.args
+    toolchain = record["environment"]["toolchain"]
+    assert toolchain["drift_allowed"] and not toolchain["conforms"]
+    assert [(d["tool"], d["pinned"], d["found"]) for d in toolchain["drift"]] == [
+        ("ngspice", ">= 46", major) for major in drifted_majors
+    ]
+    (path,) = (bench.experiment_dir / "records").glob("*.md")
+    assert "- Toolchain pins: **DRIFTED**" in path.read_text()
 
 
 def test_batch_write_refused_when_offhost_models_unverified(run, bench, monkeypatch):

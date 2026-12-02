@@ -78,11 +78,16 @@ This core deliberately does not know:
   shape.
 - `sim/pdk.local.json` — optional, git-ignored, same shape, overrides
   `pdk.json` per-machine.
-- `sim/toolchain.json` — optional. `{"pdk_version": "...",
+- `sim/toolchain.json` — GENERATED from `sim/pdk-artifact.json`
+  (`install_marker.value`, `ngspice.major`, `python.min`); never edit it by
+  hand. Regenerate with `cd sim && python3 -m harness.pdkartifact
+  --write-toolchain`; `harness/tests/test_ci_pins.py` fails if it differs from
+  the generated content. Shape: `{"pdk_version": "...",
   "ngspice_min_major": N, "python_min": "3.11"}`. `pdk_version` is compared
   exactly against `Pdk.version`: the install's `.fetched-version` first line,
   else the first line of `SOURCES`, else `unknown` (a drift when a pin is set). Absent means "nothing
-  pinned" (reported, not a failure).
+  pinned" (reported, not a failure) — but in this repo the file is committed, so
+  `cli run` refuses (exit 3) on drift unless `--allow-toolchain-drift`.
 - `sim/<experiment-slug>/testbench/tb.json` — one per experiment. See
   `testbench.py`'s module docstring for the manifest schema.
 
