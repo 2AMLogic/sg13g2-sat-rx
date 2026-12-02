@@ -30,7 +30,7 @@ RID = "20261121-040000-abcdef0"
 PROCESSES = ("typ", "hbt_wcs")
 TEMPS = (-40.0, 27.0)
 SUPPLIES = (2.25, 2.5)
-VARIANTS = ("V01",)
+VARIANTS = ("V00", "V01")
 
 PLAN = {
     "plan_version": 1,
@@ -40,7 +40,7 @@ PLAN = {
     "corner_axis": [{"name": n, "sections": {}} for n in PROCESSES],
     "temperatures_c": list(TEMPS),
     "supplies_v": list(SUPPLIES),
-    "variants": [{"id": "V01", "assignment": {}}],
+    "variants": [{"id": v, "assignment": {}} for v in VARIANTS],
     "record": {"spec_rows_claimed_met": []},
 }
 CLAIM = ("NON-CLAIMING substituted-primitive comparison: Inductors stay IDEAL. "
@@ -103,13 +103,13 @@ def write_run(root: Path) -> Path:
     add(f"netlist-snapshots/{RID}/plan.json", "plan")
     add(f"netlist-snapshots/{RID}/prematch.json", "pre")
     add(f"netlist-snapshots/{RID}/control_V00.spice", "ctl")
-    for deck in ("V00",) + VARIANTS:
+    for vid in VARIANTS:
+        add(f"netlist-snapshots/{RID}/variant_{vid}.spice", f"deck {vid}")
+    for deck in sorted({"V00", *VARIANTS}):
         for proc in PROCESSES:
             for temp in TEMPS:
                 for vdd in SUPPLIES:
                     add(f"corners/{RID}/{deck}__{proc}__{temp:g}C__{vdd:.2f}V.log", "log")
-        if deck != "V00":
-            add(f"netlist-snapshots/{RID}/variant_{deck}.spice", f"deck {deck}")
         for vdd in SUPPLIES:
             key = f"{deck}_{vdd:.2f}v"
             for kind in ("body", "request", "report"):
@@ -147,6 +147,19 @@ class HappyPath(LnaPassiveBase):
 
 
 class NegativeControls(LnaPassiveBase):
+    def test_missing_v00_variant_snapshot_fails_with_control_present(self) -> None:
+        snapshot = f"netlist-snapshots/{RID}/variant_V00.spice"
+        name = f"sim/{NAME}/{snapshot}"
+        mpath = self.tmp / "manifests" / "artifacts" / f"{NAME}-{RID}.manifest.json"
+        manifest = json.loads(mpath.read_text())
+        manifest["entries"] = [e for e in manifest["entries"] if e["name"] != name]
+        mpath.write_text(json.dumps(manifest))
+        md = self.exp / "records" / f"{RID}.md"
+        md.write_text("".join(line for line in md.read_text().splitlines(keepends=True)
+                              if not line.startswith(f"| `{name}` |")))
+        self.assertEqual(self.problems(),
+                         [f"{mpath.relative_to(self.tmp)}: no stored entry for {snapshot}"])
+
     def test_tampered_variant_deck_fails(self) -> None:
         (self.exp / "testbench" / "variants" / "V01.spice").write_text("deck V01 edited")
         self.assertTrue(any("deck sha256 disagrees" in p for p in self.problems()))
@@ -200,6 +213,14 @@ class NegativeControls(LnaPassiveBase):
         rec["variants"].append("V99")
         path.write_text(json.dumps(rec))
         self.assertTrue(any("outside the frozen plan" in p for p in self.problems()))
+
+    def test_non_object_plan_json_records_a_problem(self) -> None:
+        (self.exp / "testbench" / "plan.json").write_text("[]")
+        self.assertTrue(any("JSON top level is not an object" in p for p in self.problems()))
+
+    def test_non_object_record_json_records_a_problem(self) -> None:
+        (self.exp / "records" / f"{RID}.json").write_text("null")
+        self.assertTrue(any("JSON top level is not an object" in p for p in self.problems()))
 
 
 if __name__ == "__main__":

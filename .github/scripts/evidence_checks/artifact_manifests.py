@@ -228,20 +228,29 @@ def stored_table(text: str) -> dict[str, tuple[int, str]]:
     return rows
 
 
-def check_stored_native_record(problems: Problems, root: Path, exp_dir: Path, rid: str,
-                               where: str, text: str, expected: list[str] | None) -> None:
-    """Validate the stored form of a harness-native record (no corners/ dir, no
-    committed snapshot: both are manifest entries)."""
-    bench = exp_dir.name
-    prefix = f"sim/{bench}"
+def check_stored_manifest_table(problems: Problems, root: Path, bench: str, rid: str, where: str,
+                                text: str, *, allow_empty_rows: bool = False
+                                ) -> tuple[str, dict[str, dict], set[str]] | None:
+    """The manifest-vs-``## Stored evidence`` check every stored-evidence adapter
+    shares: load ``<bench>-<rid>.manifest.json``, require every entry to sit
+    under ``sim/<bench>/`` and to have a table row with its ``(size, sha256)``,
+    and reject table rows with no manifest entry.
+
+    Returns ``(manifest where, {name: entry}, placeholder rows)``, or ``None``
+    (with problems added) when the manifest is missing or invalid. A
+    placeholder row is the harness's 0-byte ``EMPTY_SHA256`` row; it is always
+    returned as the third element, and ``allow_empty_rows`` only decides
+    whether it is exempt from the no-entry rejection.
+    """
     mpath = root / MANIFEST_DIR / f"{bench}-{rid}.manifest.json"
     if not mpath.is_file():
         problems.add(where, f"stored-evidence record but {rel(root, mpath)} is missing")
-        return
+        return None
     manifest = load_manifest(problems, root, mpath)
     if manifest is None:
-        return
+        return None
     mwhere = rel(root, mpath)
+    prefix = f"sim/{bench}"
     table = stored_table(text)
     names = {e["name"]: e for e in manifest["entries"]}
     for name, e in names.items():
@@ -253,8 +262,23 @@ def check_stored_native_record(problems: Problems, root: Path, exp_dir: Path, ri
         elif row != (e["size"], e["sha256"]):
             problems.add(where, f"Stored evidence row for {name!r} disagrees with the manifest size/sha256")
     empty = {n for n, (size, sha) in table.items() if size == 0 and sha == EMPTY_SHA256}
-    for name in sorted(set(table) - set(names) - empty):
+    exempt = empty if allow_empty_rows else set()
+    for name in sorted(set(table) - set(names) - exempt):
         problems.add(where, f"Stored evidence row {name!r} has no manifest entry")
+    return mwhere, names, empty
+
+
+def check_stored_native_record(problems: Problems, root: Path, exp_dir: Path, rid: str,
+                               where: str, text: str, expected: list[str] | None) -> None:
+    """Validate the stored form of a harness-native record (no corners/ dir, no
+    committed snapshot: both are manifest entries)."""
+    bench = exp_dir.name
+    prefix = f"sim/{bench}"
+    checked = check_stored_manifest_table(problems, root, bench, rid, where, text,
+                                          allow_empty_rows=True)
+    if checked is None:
+        return
+    mwhere, names, empty = checked
     snap = f"{prefix}/netlist-snapshots/{rid}.spice"
     if snap not in names:
         problems.add(mwhere, f"no entry for the frozen netlist snapshot {snap}")
