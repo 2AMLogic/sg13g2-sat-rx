@@ -74,10 +74,25 @@ def dbm_from_w(p_w: float) -> float:
     * **Zero and negative give ``-inf``**, not a finite floor sentinel. The
       JSON-serializability problem that motivated ``NEG_INF_DBM`` is handled at
       the serialization boundary instead, where it actually arises:
-      ``analysis._round`` encodes ``-inf`` as the string ``"-inf"`` and NaN as
+      ``roundtrip`` encodes ``-inf`` as the string ``"-inf"`` and NaN as
       ``null``, so neither can reach a record looking like a measurement.
     """
     return rf.dbm_strict(p_w)
+
+
+def roundtrip(x, sig: int = 9):
+    """Round record values to significant digits and encode non-finite floats for JSON."""
+    if isinstance(x, float):
+        if math.isfinite(x):
+            return float(f"{x:.{sig}g}")
+        if math.isnan(x):
+            return None
+        return "+inf" if x > 0 else "-inf"
+    if isinstance(x, dict):
+        return {k: roundtrip(v, sig) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [roundtrip(v, sig) for v in x]
+    return x
 
 
 def floor_dbm_of(p_dbm: dict) -> float:
@@ -577,6 +592,17 @@ def limit_violations(exc: dict | None, limits: dict, cur: dict | None = None) ->
         if exc[f"vbe_{q}_min"] < limits["vbe_window_v"][0]:
             out.append(f"{q} V_BE minimum {exc[f'vbe_{q}_min']:.4f} V < {limits['vbe_window_v'][0]} V (card box)")
     return out + current_violations(cur, limits)
+
+
+def first_violation(rows: list[dict], limits: dict) -> dict | None:
+    """Return the lowest input power with a measured limit violation and its reasons."""
+    for row in sorted(rows, key=lambda r: r["pin_dbm"]):
+        if row.get("sim_failed"):
+            continue
+        violations = limit_violations(row.get("excursion_v"), limits, row.get("current_a"))
+        if violations:
+            return {"pin_dbm": row["pin_dbm"], "violations": violations}
+    return None
 
 
 # ---------------------------------------------------------------------------

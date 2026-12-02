@@ -30,6 +30,7 @@ import linearity as L  # noqa: E402
 import small_signal as SS  # noqa: E402
 
 from harness import frozen_dut  # noqa: E402
+from harness.provenance import sha256_file  # noqa: E402
 
 # the sibling bench's own run.py/analysis.py must not shadow this bench's
 # modules -- but only ever remove the entry THIS import itself inserted: in a
@@ -72,10 +73,7 @@ RE_R1B = re.compile(r"^(R1b vdd b2 )(\S+)( m=1)$", re.M)
 RE_R2B = re.compile(r"^(R2b b2 gnd )(\S+)( m=1)$", re.M)
 RE_RD = re.compile(r"^(Rd vdd oc )(\S+)( m=1)$", re.M)
 _SI = {"k": 1e3, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15, "meg": 1e6}
-
-
-def sha256_bytes(b: bytes) -> str:
-    return hashlib.sha256(b).hexdigest()
+roundtrip = L.roundtrip
 
 
 def spice_value(tok: str) -> float:
@@ -89,7 +87,7 @@ def load_plans() -> tuple[dict, dict]:
     """(headroom plan, referenced lna-linearity plan); the reference hash and the DUT hash are checked."""
     hp = json.loads(PLAN_PATH.read_text())
     lp_path = REPO_ROOT / hp["linearity_plan"]["file"]
-    got = sha256_bytes(lp_path.read_bytes())
+    got = sha256_file(lp_path)
     if got != hp["linearity_plan"]["sha256"]:
         raise ValueError(f"{lp_path} sha256 {got} != declared {hp['linearity_plan']['sha256']}")
     return hp, L.load_plan(lp_path)
@@ -130,18 +128,6 @@ def _refinement_problems(hp: dict) -> list[str]:
         out.append("two-tone refinement must be base timing only (no two-tone convergence is claimed)")
     if not ref.get("rd_extension"):
         out.append("the refinement must declare whether an Rd < 200 ohm extension is in scope")
-    ss = ref.get("small_signal") or {}
-    for k in ("fixture", "manifest"):
-        declared = REPO_ROOT / (ss.get(k) or {}).get("file", "")
-        # located by the declared sha256, as SS.load_refs does: the plan names
-        # a live bench's file, which moves when a core change lands in the
-        # design (issue #79), while the declared bytes stay frozen in this
-        # study's own record snapshots
-        p = frozen_dut.resolve(declared, (ss.get(k) or {}).get("sha256"), SNAPSHOTS)
-        if not p.is_file():
-            out.append(f"small-signal {k} file is missing: {ss.get(k, {}).get('file')}")
-        elif sha256_bytes(p.read_bytes()) != ss[k].get("sha256"):
-            out.append(f"small-signal {k} sha256 differs from the one declared in the plan")
     br = ref.get("baseline_reproduction") or {}
     if not br.get("record_id"):
         out.append("the refinement declares no stage-1 baseline record id")
@@ -157,7 +143,7 @@ def plan_problems(hp: dict, lp: dict, dut_text: str) -> list[str]:
         out.append("duplicate candidate ids")
     if hp["candidates"]["baseline_id"] not in ids:
         out.append("baseline id not in the candidate table")
-    if sha256_bytes(dut_text.encode()) != hp["dut"]["sha256"]:
+    if hashlib.sha256(dut_text.encode()).hexdigest() != hp["dut"]["sha256"]:
         out.append("DUT netlist sha256 differs from the one declared in the plan")
     base = next(c for c in candidates(hp) if c["id"] == hp["candidates"]["baseline_id"])
     for name, rx, key in (("R1b", RE_R1B, "r1b_ohm"), ("R2b", RE_R2B, "r2b_ohm"), ("Rd", RE_RD, "rd_ohm")):
@@ -236,16 +222,14 @@ def runs_for_key(hp: dict, lp: dict, key: str) -> list[dict]:
     if ref:
         if key.startswith(SPARAM):
             raise KeyError(key)
-        cid, kind = key.rsplit("_", 1)
+        _, kind = key.rsplit("_", 1)
         if kind not in ("one", "two"):
             raise KeyError(key)
         variants = tuple(ref["single_tone"]["variants"]) if kind == "one" else tuple(ref["two_tone"]["variants"])
-        for pl in lp["placements"]:
-            for r in L.sweep_runs(lp, pl, kind, monitors=True, variants=variants):
-                out.append(dict(r, id=f"{pl['name']}_{r['id']}", placement=pl["name"]))
-        return out
+    else:
+        kind, variants = "one", ("base",)
     for pl in lp["placements"]:
-        for r in L.sweep_runs(lp, pl, "one", monitors=True, variants=("base",)):
+        for r in L.sweep_runs(lp, pl, kind, monitors=True, variants=variants):
             out.append(dict(r, id=f"{pl['name']}_{r['id']}", placement=pl["name"]))
     return out
 
@@ -258,9 +242,14 @@ def dc_lines() -> list[str]:
             "  print m_dc_vc1 m_dc_ve1 m_dc_vb1 m_dc_vb2 m_dc_voc m_dc_idd"]
 
 
-def body_for_key(hp: dict, lp: dict, key: str, dut_text: str) -> str:
-    runs = runs_for_key(hp, lp, key)
+def body_for_key(hp: dict, lp: dict, key: str, dut_text: str, refs: tuple[str, dict] | None = None) -> str:
+    """Build the request deck using the supplied small-signal references when replaying a record."""
     ref = refinement(hp)
+    if ref and key.startswith(SPARAM):
+        fixture, tb = refs if refs is not None else SS.load_refs(hp)
+        cid = key[len(SPARAM):]
+        return SS.body_text(tb, sparam_deck(hp, fixture, dut_text, cid), cid, float(lp["nominal"]["vdd_v"]))
+    runs = runs_for_key(hp, lp, key)
     is_control = is_control_key(hp, key)
     kind = "one" if key == CONTROL else (key.rsplit("_", 1)[1] if ref else "one")
     if is_control:
@@ -515,16 +504,6 @@ def analyze(hp: dict, lp: dict, texts: dict, historical: dict, hist_sweeps: dict
     return out
 
 
-def roundtrip(x, sig: int = 9):
-    if isinstance(x, float):
-        return float(f"{x:.{sig}g}") if math.isfinite(x) else (None if math.isnan(x) else ("+inf" if x > 0 else "-inf"))
-    if isinstance(x, dict):
-        return {k: roundtrip(v, sig) for k, v in x.items()}
-    if isinstance(x, (list, tuple)):
-        return [roundtrip(v, sig) for v in x]
-    return x
-
-
 def load_historical(rid: str) -> tuple[dict, dict]:
     rec = json.loads((LIN_DIR / "records" / f"{rid}.json").read_text())
     with gzip.open(LIN_DIR / "records" / f"{rid}-sweeps.json.gz", "rt", encoding="utf-8") as fh:
@@ -559,16 +538,6 @@ def load_stage1_historical(hp: dict) -> tuple[dict, dict]:
     for name, rows in sw[bid].items():
         hist_sweeps[name] = {"base": {"one": rows}}
     return historical, hist_sweeps
-
-
-def _first_violation(rows: list[dict], limits: dict) -> dict | None:
-    for r in sorted(rows, key=lambda x: x["pin_dbm"]):
-        if r.get("sim_failed"):
-            continue
-        v = L.limit_violations(r.get("excursion_v"), limits, r.get("current_a"))
-        if v:
-            return {"pin_dbm": r["pin_dbm"], "violations": v}
-    return None
 
 
 def analyze_refined(hp: dict, lp: dict, texts: dict, historical: dict, hist_sweeps: dict, refs=None) -> dict:
@@ -626,7 +595,7 @@ def analyze_refined(hp: dict, lp: dict, texts: dict, historical: dict, hist_swee
             trows = L.points_from_summaries([s for s in two_summ if s["placement"] == pl["name"]], "two")
             hold[pl["name"]]["two"] = trows
             two[pl["name"]] = {"iip3": L.fit_iip3(trows, lp["extraction"]["iip3"], lim),
-                               "first_violation": _first_violation(trows, lim)}
+                               "first_violation": L.first_violation(trows, lim)}
         per_c[cid], rows_c[cid], conv_c[cid], two_c[cid] = per, hold, conv, two
     # ---- stage-1 reproduction of the reference candidate
     bid = hp["candidates"]["baseline_id"]

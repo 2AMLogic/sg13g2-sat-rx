@@ -233,8 +233,33 @@ def test_refinement_plan_problems():
     assert any("unknown or empty timing variant" in p for p in _bad(lambda h: h["refinement"]["single_tone"].__setitem__("variants", ["quarter_step"])))
     assert any("base timing only" in p for p in _bad(lambda h: h["refinement"]["two_tone"].__setitem__("variants", ["half_step", "base"])))
     assert any("Rd < 200 ohm extension" in p for p in _bad(lambda h: h["refinement"].pop("rd_extension")))
-    assert any("sha256 differs" in p for p in _bad(lambda h: h["refinement"]["small_signal"]["fixture"].__setitem__("sha256", "0" * 64)))
     assert any("stage-1 baseline record is missing" in p for p in _bad(lambda h: h["refinement"]["baseline_reproduction"].__setitem__("record_id", "19990101-000000-abc")))
+
+
+@pytest.mark.parametrize("key", ["fixture", "manifest"])
+def test_missing_small_signal_file_returns_one_problem(tmp_path, key):
+    hp = copy.deepcopy(HP)
+    missing = str(tmp_path / "missing")
+    hp["refinement"]["small_signal"][key] = {"file": missing, "sha256": "0" * 64}
+    problems = H.plan_problems(hp, LP, DUT)
+    assert len(problems) == 1
+    assert f"{key} file is missing" in problems[0] and missing in problems[0]
+
+
+def test_bad_small_signal_hash_returns_one_problem():
+    hp = copy.deepcopy(HP)
+    hp["refinement"]["small_signal"]["fixture"]["sha256"] = "0" * 64
+    problems = H.plan_problems(hp, LP, DUT)
+    assert len(problems) == 1
+    assert "fixture sha256 differs" in problems[0]
+
+
+@pytest.mark.parametrize("small_signal", [None, {}, {"fixture": "invalid"}])
+def test_malformed_small_signal_declaration_returns_a_problem(small_signal):
+    hp = copy.deepcopy(HP)
+    hp["refinement"]["small_signal"] = small_signal
+    problems = H.plan_problems(hp, LP, DUT)
+    assert len(problems) == 1 and "small-signal" in problems[0]
 
 
 # ---------------------------------------------------------------------------

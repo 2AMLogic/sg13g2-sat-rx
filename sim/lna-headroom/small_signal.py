@@ -13,7 +13,6 @@ no gain, NF or stability gate is introduced and no spec row is assessed here.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import re
@@ -31,6 +30,7 @@ for _p in (str(SP_DIR), str(SIM_DIR)):
 import lna_nf  # noqa: E402
 
 from harness import frozen_dut  # noqa: E402
+from harness.provenance import sha256_file  # noqa: E402
 
 SNAPSHOTS = BENCH_DIR / "netlist-snapshots"
 PREFIX = "sparam_"
@@ -62,10 +62,6 @@ ABS_GROUPS = {
 OP_MEASURES = ("q1_vce", "q2_vce", "q1_icfrac", "q2_icfrac", "idd_ma", "pdc_mw")
 
 
-def sha256_bytes(b: bytes) -> str:
-    return hashlib.sha256(b).hexdigest()
-
-
 def load_refs(hp: dict) -> tuple[str, dict]:
     """(fixture text, parsed manifest), each hash-checked against the frozen plan.
 
@@ -77,14 +73,20 @@ def load_refs(hp: dict) -> tuple[str, dict]:
     the live file while it still matches, else the frozen copy. The hash check
     below is unchanged and still fails when neither matches.
     """
-    cfg = hp["refinement"]["small_signal"]
+    cfg = hp["refinement"].get("small_signal")
+    if not isinstance(cfg, dict):
+        raise ValueError("the refinement must declare its small-signal references")
     texts = {}
     for key in ("fixture", "manifest"):
-        declared = REPO_ROOT / cfg[key]["file"]
-        p = frozen_dut.resolve(declared, cfg[key]["sha256"], SNAPSHOTS)
-        got = sha256_bytes(p.read_bytes())
-        if got != cfg[key]["sha256"]:
-            raise ValueError(f"{cfg[key]['file']} sha256 {got} != declared {cfg[key]['sha256']}")
+        ref = cfg.get(key)
+        if not isinstance(ref, dict) or not all(isinstance(ref.get(k), str) and ref[k] for k in ("file", "sha256")):
+            raise ValueError(f"small-signal {key} must declare a file and sha256")
+        p = frozen_dut.resolve(REPO_ROOT / ref["file"], ref["sha256"], SNAPSHOTS)
+        if not p.is_file():
+            raise ValueError(f"small-signal {key} file is missing: {ref['file']}")
+        got = sha256_file(p)
+        if got != ref["sha256"]:
+            raise ValueError(f"small-signal {key} sha256 differs for {ref['file']}: {got} != declared {ref['sha256']}")
         texts[key] = p.read_text()
     return texts["fixture"], json.loads(texts["manifest"])
 

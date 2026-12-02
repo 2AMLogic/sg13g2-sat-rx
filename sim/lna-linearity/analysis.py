@@ -7,12 +7,11 @@ record. No simulator is needed here.
 
 from __future__ import annotations
 
-import math
-
 import linearity as L
 
 CONTROL = "control"
 KINDS = ("two", "one")
+_round = L.roundtrip
 
 
 def request_keys(plan: dict) -> list[str]:
@@ -41,16 +40,6 @@ def runs_for_key(plan: dict, key: str) -> list[dict]:
     raise KeyError(key)
 
 
-def _round(x, sig: int = 9):
-    if isinstance(x, float):
-        return float(f"{x:.{sig}g}") if math.isfinite(x) else (None if math.isnan(x) else ("+inf" if x > 0 else "-inf"))
-    if isinstance(x, dict):
-        return {k: _round(v, sig) for k, v in x.items()}
-    if isinstance(x, (list, tuple)):
-        return [_round(v, sig) for v in x]
-    return x
-
-
 def summaries_for_key(plan: dict, key: str, text: str) -> tuple[list[dict], list[str]]:
     """Per-run summaries of one log and the problems found (corruption, never science)."""
     vals, done = L.parse_log(text)
@@ -69,14 +58,7 @@ def summaries_for_key(plan: dict, key: str, text: str) -> tuple[list[dict], list
 
 
 def first_limit_violation(plan: dict, rows: list[dict]) -> dict | None:
-    lim = plan["extraction"]["operating_limits"]
-    for r in sorted(rows, key=lambda x: x["pin_dbm"]):
-        if r.get("sim_failed"):
-            continue
-        v = L.limit_violations(r.get("excursion_v"), lim, r.get("current_a"))
-        if v:
-            return {"pin_dbm": r["pin_dbm"], "violations": v}
-    return None
+    return L.first_violation(rows, plan["extraction"]["operating_limits"])
 
 
 def assess_target(kind: str, result: dict, target: float, conv_delta_db: float) -> dict:

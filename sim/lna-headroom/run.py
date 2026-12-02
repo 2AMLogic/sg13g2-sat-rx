@@ -101,18 +101,14 @@ def cmd_variants(args) -> int:
 def write_requests(hp, lp, work: Path, backend: str, args) -> dict[str, Path]:
     dut = H.DUT_PATH.read_text()
     n = lp["nominal"]
-    ref = H.refinement(hp)
-    fixture_text, tb = (SS.load_refs(hp) if ref else (None, None))
+    refs = SS.load_refs(hp) if H.refinement(hp) else None
     reqs = {}
     for key in H.request_keys(hp):
         body = work / f"body_{key}.spice"
-        if ref and key.startswith(H.SPARAM):
-            cid = key[len(H.SPARAM):]
-            body.write_text(SS.body_text(tb, H.sparam_deck(hp, fixture_text, dut, cid),
-                                         cid, float(n["vdd_v"])))
+        body.write_text(H.body_for_key(hp, lp, key, dut, refs=refs))
+        if refs is not None and key.startswith(H.SPARAM):
             sentinel_name, sentinel_node = "lna_rail_v", "v(vdd)"
         else:
-            body.write_text(H.body_for_key(hp, lp, key, dut))
             sentinel_name, sentinel_node = "lin_sentinel_v", "v(p2)"
         req = work / f"request_{key}.json"
         req.write_text(json.dumps(klt_driver.klt_request(
@@ -163,9 +159,60 @@ def _f(x, fmt="{:.2f}") -> str:
     return "n/a" if x is None or isinstance(x, str) else fmt.format(x)
 
 
+def _baseline_placements(baseline: dict, reference: str) -> list[str]:
+    return [
+        f"  - {name}: first violation {c['first_violation_pin_dbm']} dBm ({c['identity']}) vs {reference} "
+        f"{c['historical_first_violation_pin_dbm']} dBm ({c['historical_identity']}); max Q2 V_CE peak delta "
+        f"{c['max_vce_q2_peak_delta_v'] * 1e3:.2f} mV, max delivered-power delta {c['max_delivered_power_delta_db']:.3f} dB: "
+        f"{'ok' if c['reproduced'] else 'FAIL'}"
+        for name, c in baseline["per_placement"].items()
+    ]
+
+
+def _dc_allocation(candidates: dict) -> list[str]:
+    lines = ["", "## DC voltage allocation (nominal)", "",
+             "| cand | R2b | Rd | Vc1 | Vb2 | V_CE Q1 | V_CE Q2 | V_BE Q2 | Ic(Q1) mA | gates failed |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for cid, c in candidates.items():
+        d, k = c["dc"], c["candidate"]
+        lines.append(f"| {cid} | {k['r2b_ohm']:g} | {k['rd_ohm']:g} | {d['vc1_v']:.3f} | {d['vb2_v']:.3f} | "
+                     f"{d['vce_q1_v']:.3f} | {d['vce_q2_v']:.3f} | {d['vbe_q2_v']:.3f} | "
+                     f"{d['ic_q1_ma_from_re1']:.2f} | {', '.join(c['gates']['failed']) or 'none'} |")
+    return lines
+
+
+def _gain_vs_stress(candidates: dict, gate: str) -> list[str]:
+    lines = ["", "## Gain versus stress tradeoff (relative to C00)", "",
+             "| cand | worst stress-free dBm | headroom gain dB (input-referred) | min gain loss dB | "
+             f"net OUTPUT headroom dB | {gate} failed |", "|---|---|---|---|---|---|"]
+    for cid, c in candidates.items():
+        m = c["metrics"]
+        loss = [v for v in (c["gates"]["gain_loss_db"] or {}).values() if v is not None]
+        lines.append(f"| {cid} | {_f(m['worst_stress_free_pin_dbm'], '{:g}')} | {_f(m['headroom_gain_db'], '{:+.1f}')} | "
+                     f"{_f(max(loss) if loss else None, '{:.2f}')} (worst) | {_f(m['net_output_headroom_db'], '{:+.1f}')} | "
+                     f"{', '.join(c[gate]['failed']) or 'none'} |")
+    return lines
+
+
+def _provenance_lines(rid: str, rec: dict, *, refined: bool) -> list[str]:
+    env = rec["environment"]
+    lines = ["", "## Provenance and raw artifacts",
+             f"- Git: commit `{env['git']['commit']}` (dirty: {str(env['git']['dirty']).lower()}), "
+             "minted by `python3 sim/lna-headroom/run.py collect`.",
+             f"- Client: `{env['klt_client']}`; PDK artifact pin sha256 `{env['pdk_artifact_sha256']}`."]
+    for r in rec["klt_requests"]:
+        lines.append(f"- request `{r['key']}`: backend {r['backend']}, status {r['status']}, engine {r['engine']} "
+                     f"{r['engine_version']}, models_lib_sha256 `{r['models_lib_sha256']}`, remote {json.dumps(r['remote'], sort_keys=True)}")
+    extra = ", small-signal fixture/manifest" if refined else ""
+    point = "sweep point" if refined else "point"
+    lines += [f"- Raw logs `corners/{rid}/<request>.log.gz`; frozen plan, DUT, variants{extra}, bodies, requests, "
+              f"reports `netlist-snapshots/{rid}/`; every {point} `records/{rid}-sweeps.json.gz`. Re-derive with "
+              "`python3 sim/lna-headroom/run.py verify`.", ""]
+    return lines
+
+
 def render_md(rid: str, status: str, rec: dict) -> str:
     hp, rk, bl = rec["plan_declaration"], rec["ranking"], rec["baseline_reproduction"]
-    tgt = hp["targets"]["p1db_dbm"]
     L = [f"# lna-headroom record {rid}", "", f"- **Status: {status}**",
          "- **Experiment**: lna-headroom (issue #123), stage 1 screening", f"- **Started (UTC)**: {rec['started_utc']}", "",
          f"**Claim**: {hp['scope']}", "",
@@ -183,16 +230,8 @@ def render_md(rid: str, status: str, rec: dict) -> str:
          f"- ngspice analytic cubic control (identical generated block and extractor, klt batch): {'PASS' if rec['ngspice_control']['pass'] else 'FAIL'} "
          f"(P1dB error {rec['ngspice_control']['error_db']:+.3f} dB, tol {rec['ngspice_control']['tol_db']}; gain error {rec['ngspice_control']['gain_error_db']:+.3f} dB, tol {rec['ngspice_control']['gain_tol_db']})",
          f"- Baseline C00 vs `{bl['record']}`: **{'REPRODUCED' if bl['reproduced'] else 'NOT REPRODUCED'}** (tolerances {bl['tolerances']})"]
-    for n, c in bl["per_placement"].items():
-        L.append(f"  - {n}: first violation {c['first_violation_pin_dbm']} dBm ({c['identity']}) vs historical {c['historical_first_violation_pin_dbm']} dBm "
-                 f"({c['historical_identity']}); max Q2 V_CE peak delta {c['max_vce_q2_peak_delta_v'] * 1e3:.2f} mV, max delivered-power delta "
-                 f"{c['max_delivered_power_delta_db']:.3f} dB: {'ok' if c['reproduced'] else 'FAIL'}")
-    L += ["", "## DC voltage allocation (nominal)", "",
-          "| cand | R2b | Rd | Vc1 | Vb2 | V_CE Q1 | V_CE Q2 | V_BE Q2 | Ic(Q1) mA | gates failed |", "|---|---|---|---|---|---|---|---|---|---|"]
-    for cid, c in rec["candidates"].items():
-        d, k = c["dc"], c["candidate"]
-        L.append(f"| {cid} | {k['r2b_ohm']:g} | {k['rd_ohm']:g} | {d['vc1_v']:.3f} | {d['vb2_v']:.3f} | {d['vce_q1_v']:.3f} | {d['vce_q2_v']:.3f} | "
-                 f"{d['vbe_q2_v']:.3f} | {d['ic_q1_ma_from_re1']:.2f} | {', '.join(c['gates']['failed']) or 'none'} |")
+    L += _baseline_placements(bl, "historical")
+    L += _dc_allocation(rec["candidates"])
     L += ["", "## Single-tone stress-qualified outcomes (all candidates, rejected ones included)", "",
           "Stress-free power = last swept available power before the first limit violation. P1dB is a number only where the 1 dB crossing is bracketed by "
           "stress-valid points; otherwise `> x` is a one-sided bound. 'gap' = how far (dB) the stress-free power is below the unchanged -25 dBm target.", "",
@@ -205,26 +244,13 @@ def render_md(rid: str, status: str, rec: dict) -> str:
             L.append(f"| {cid} | {n} | {_f(p['baseline_gain_db'])} | {_f(s['stress_free_pin_dbm'], '{:g}')} | "
                      f"{_f(s['first_violation_pin_dbm'], '{:g}')} | {s['limit_identity'] or 'none in sweep'} | "
                      f"{_f(p['gain_drop_at_stress_free_db'], '{:.3f}')} | {pd} | {_f(p['gap_to_row8_target_db'], '{:.0f}')} |")
-    L += ["", "## Gain versus stress tradeoff (relative to C00)", "",
-          "| cand | worst stress-free dBm | headroom gain dB (input-referred) | min gain loss dB | net OUTPUT headroom dB | gates failed |", "|---|---|---|---|---|---|"]
-    for cid, c in rec["candidates"].items():
-        m, g = c["metrics"], c["gates"]
-        loss = [v for v in (g["gain_loss_db"] or {}).values() if v is not None]
-        L.append(f"| {cid} | {_f(m['worst_stress_free_pin_dbm'], '{:g}')} | {_f(m['headroom_gain_db'], '{:+.1f}')} | "
-                 f"{_f(max(loss) if loss else None, '{:.2f}')} (worst) | {_f(m['net_output_headroom_db'], '{:+.1f}')} | {', '.join(g['failed']) or 'none'} |")
+    L += _gain_vs_stress(rec["candidates"], "gates")
     L += ["", "## Ranking, shortlist and outcome (rules from the frozen plan)",
           f"- Ranked (G_dc, G_gain, G_base all pass): {', '.join(rk['admitted']) or 'none'}",
           f"- Shortlist for refinement (headroom gain >= {hp['shortlist']['min_headroom_gain_db']:g} dB and net output headroom > 0): {', '.join(rk['shortlist']) or 'EMPTY'}",
-          f"- Not ranked: " + ("; ".join(f"{k}: {', '.join(v)}" for k, v in rk["not_ranked"].items()) or "none"),
-          f"- **Outcome class: `{rk['outcome_class']}`**", "",
-          "## Provenance and raw artifacts",
-          f"- Git: commit `{rec['environment']['git']['commit']}` (dirty: {str(rec['environment']['git']['dirty']).lower()}), minted by `python3 sim/lna-headroom/run.py collect`.",
-          f"- Client: `{rec['environment']['klt_client']}`; PDK artifact pin sha256 `{rec['environment']['pdk_artifact_sha256']}`."]
-    for r in rec["klt_requests"]:
-        L.append(f"- request `{r['key']}`: backend {r['backend']}, status {r['status']}, engine {r['engine']} {r['engine_version']}, "
-                 f"models_lib_sha256 `{r['models_lib_sha256']}`, remote {json.dumps(r['remote'], sort_keys=True)}")
-    L += [f"- Raw logs `corners/{rid}/<request>.log.gz`; frozen plan, DUT, variants, bodies, requests, reports `netlist-snapshots/{rid}/`; every point "
-          f"`records/{rid}-sweeps.json.gz`. Re-derive with `python3 sim/lna-headroom/run.py verify`.", ""]
+          "- Not ranked: " + ("; ".join(f"{k}: {', '.join(v)}" for k, v in rk["not_ranked"].items()) or "none"),
+          f"- **Outcome class: `{rk['outcome_class']}`**"]
+    L += _provenance_lines(rid, rec, refined=False)
     return "\n".join(L)
 
 
@@ -232,7 +258,7 @@ def render_md_v2(rid: str, status: str, rec: dict) -> str:
     hp, rk, bl = rec["plan_declaration"], rec["ranking"], rec["baseline_reproduction"]
     ref = hp["refinement"]
     ctl = rec["ngspice_control"]
-    tgt, itgt = hp["targets"]["p1db_dbm"], hp["targets"]["iip3_dbm"]
+    itgt = hp["targets"]["iip3_dbm"]
     L = [f"# lna-headroom record {rid}", "",
          f"- **Status: {status}**",
          "- **Experiment**: lna-headroom (issue #132), stage 2 refinement of the stage-1 shortlist",
@@ -266,19 +292,8 @@ def render_md_v2(rid: str, status: str, rec: dict) -> str:
          _ctl_line("two tone (IIP3)", ctl["evaluations"]["two"]),
          f"- Reference candidate C00 vs stage-1 record `{bl['record']}`: **{'REPRODUCED' if bl['reproduced'] else 'NOT REPRODUCED'}** "
          f"(tolerances {bl['tolerances']})"]
-    for n, c in bl["per_placement"].items():
-        L.append(f"  - {n}: first violation {c['first_violation_pin_dbm']} dBm ({c['identity']}) vs stage-1 "
-                 f"{c['historical_first_violation_pin_dbm']} dBm ({c['historical_identity']}); max Q2 V_CE peak delta "
-                 f"{c['max_vce_q2_peak_delta_v'] * 1e3:.2f} mV, max delivered-power delta {c['max_delivered_power_delta_db']:.3f} dB: "
-                 f"{'ok' if c['reproduced'] else 'FAIL'}")
-    L += ["", "## DC voltage allocation (nominal)", "",
-          "| cand | R2b | Rd | Vc1 | Vb2 | V_CE Q1 | V_CE Q2 | V_BE Q2 | Ic(Q1) mA | gates failed |",
-          "|---|---|---|---|---|---|---|---|---|---|"]
-    for cid, c in rec["candidates"].items():
-        d, k = c["dc"], c["candidate"]
-        L.append(f"| {cid} | {k['r2b_ohm']:g} | {k['rd_ohm']:g} | {d['vc1_v']:.3f} | {d['vb2_v']:.3f} | {d['vce_q1_v']:.3f} | "
-                 f"{d['vce_q2_v']:.3f} | {d['vbe_q2_v']:.3f} | {d['ic_q1_ma_from_re1']:.2f} | "
-                 f"{', '.join(c['gates']['failed']) or 'none'} |")
+    L += _baseline_placements(bl, "stage-1")
+    L += _dc_allocation(rec["candidates"])
     L += ["", "## Single-tone refinement and convergence", "",
           "Base outcome per placement (stress boundary and P1dB from the base timing), then the frozen convergence "
           "controls: both refinements must reproduce the base estimator outcome or the placement is unconverged. "
@@ -344,29 +359,12 @@ def render_md_v2(rid: str, status: str, rec: dict) -> str:
                      f"sweep kmin in band {m['sw_kmin_lo']:.3f}..{m['sw_kmin_hi']:.3f}, mu_min {m['sw_mumin']:.3f}, "
                      f"n_unstable {m['sw_nunst']:g}")
             L.append("")
-    L += ["", "## Gain versus stress tradeoff (relative to C00)", "",
-          "| cand | worst stress-free dBm | headroom gain dB (input-referred) | min gain loss dB | net OUTPUT headroom dB | validity failed |",
-          "|---|---|---|---|---|---|"]
-    for cid, c in rec["candidates"].items():
-        m, g = c["metrics"], c["validity"]
-        loss = [v for v in (c["gates"]["gain_loss_db"] or {}).values() if v is not None]
-        L.append(f"| {cid} | {_f(m['worst_stress_free_pin_dbm'], '{:g}')} | {_f(m['headroom_gain_db'], '{:+.1f}')} | "
-                 f"{_f(max(loss) if loss else None, '{:.2f}')} (worst) | {_f(m['net_output_headroom_db'], '{:+.1f}')} | "
-                 f"{', '.join(g['failed']) or 'none'} |")
+    L += _gain_vs_stress(rec["candidates"], "validity")
     L += ["", "## Ranking, validity and outcome (rules from the frozen plan)",
           f"- Ranked (V_conv pass, controls and stage-1 reproduction ok): {', '.join(rk['ranked']) or 'none'}",
           "- Not ranked: " + ("; ".join(f"{k}: {', '.join(v)}" for k, v in rk["not_ranked"].items()) or "none"),
-          f"- **Outcome class: `{rk['outcome_class']}`**", "",
-          "## Provenance and raw artifacts",
-          f"- Git: commit `{rec['environment']['git']['commit']}` (dirty: {str(rec['environment']['git']['dirty']).lower()}), "
-          "minted by `python3 sim/lna-headroom/run.py collect`.",
-          f"- Client: `{rec['environment']['klt_client']}`; PDK artifact pin sha256 `{rec['environment']['pdk_artifact_sha256']}`."]
-    for r in rec["klt_requests"]:
-        L.append(f"- request `{r['key']}`: backend {r['backend']}, status {r['status']}, engine {r['engine']} "
-                 f"{r['engine_version']}, models_lib_sha256 `{r['models_lib_sha256']}`, remote {json.dumps(r['remote'], sort_keys=True)}")
-    L += [f"- Raw logs `corners/{rid}/<request>.log.gz`; frozen plan, DUT, variants, small-signal fixture/manifest, bodies, "
-          f"requests, reports `netlist-snapshots/{rid}/`; every sweep point `records/{rid}-sweeps.json.gz`. Re-derive with "
-          "`python3 sim/lna-headroom/run.py verify`.", ""]
+          f"- **Outcome class: `{rk['outcome_class']}`**"]
+    L += _provenance_lines(rid, rec, refined=True)
     return "\n".join(L)
 
 
@@ -429,14 +427,16 @@ def collect(args) -> int:
     return finalize(hp, lp, work, reqs, texts, reports, pdk, started, args)
 
 
+def load_baseline_historical(hp: dict) -> tuple[dict, dict]:
+    if H.refinement(hp):
+        return H.load_stage1_historical(hp)
+    return H.load_historical(HIST_ID)
+
+
 def finalize(hp, lp, work, reqs, texts, reports, pdk, started, args) -> int:
     refined = bool(H.refinement(hp))
-    if refined:
-        refs = SS.load_refs(hp)
-        hist, hist_sw = H.load_stage1_historical(hp)
-    else:
-        refs = None
-        hist, hist_sw = H.load_historical(HIST_ID)
+    refs = SS.load_refs(hp) if refined else None
+    hist, hist_sw = load_baseline_historical(hp)
     res = H.analyze(hp, lp, texts, hist, hist_sw, refs=refs)
     if res["problems"]:
         for p in res["problems"][:40]:
@@ -510,21 +510,18 @@ def verify_record(rid: str) -> list[str]:
     snap = SNAPS / rid
     hp = json.loads((snap / "plan.json").read_text())
     lp = json.loads((snap / "linearity-plan-v2.json").read_text())
-    if H.sha256_bytes((snap / "linearity-plan-v2.json").read_bytes()) != hp["linearity_plan"]["sha256"]:
+    if sha256_file(snap / "linearity-plan-v2.json") != hp["linearity_plan"]["sha256"]:
         return ["frozen linearity plan does not match the hash declared in the frozen plan"]
     rec = json.loads((RECORDS / f"{rid}.json").read_text())
     texts = {}
     for key in H.request_keys(hp):
         with gzip.open(LOGS / rid / f"{key}.log.gz", "rt", encoding="utf-8") as fh:
             texts[key] = fh.read()
+    refs = None
     if H.refinement(hp):
         refs = ((snap / "sparam_fixture.spice").read_text(), json.loads((snap / "sparam_tb.json").read_text()))
-        hist, hist_sw = H.load_stage1_historical(hp)
-        res = H.analyze(hp, lp, texts, hist, hist_sw, refs=refs)
-    else:
-        refs = None
-        hist, hist_sw = H.load_historical(HIST_ID)
-        res = H.analyze(hp, lp, texts, hist, hist_sw)
+    hist, hist_sw = load_baseline_historical(hp)
+    res = H.analyze(hp, lp, texts, hist, hist_sw, refs=refs)
     if res["problems"]:
         return res["problems"]
     sweeps = res.pop("sweeps")
@@ -541,11 +538,7 @@ def verify_record(rid: str) -> list[str]:
         out.append("record plan_declaration differs from the frozen plan")
     dut = (snap / "lna_stage1.spice").read_text()
     for key in H.request_keys(hp):
-        if H.refinement(hp) and key.startswith(H.SPARAM):
-            cid = key[len(H.SPARAM):]
-            body = SS.body_text(refs[1], H.sparam_deck(hp, refs[0], dut, cid), cid, float(lp["nominal"]["vdd_v"]))
-        else:
-            body = H.body_for_key(hp, lp, key, dut)
+        body = H.body_for_key(hp, lp, key, dut, refs=refs)
         if (snap / f"body_{key}.spice").read_text() != body:
             out.append(f"frozen body_{key}.spice does not regenerate from the frozen plan and DUT")
     for c in H.candidates(hp):
