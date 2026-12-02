@@ -360,17 +360,20 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
 
 
 def submit_request(req: Path, report: Path, key: str, backend: str, klt_cmd: str,
-                   work: Path, wait_for_capacity: int | None = None) -> Path:
+                   work: Path, wait_for_capacity: int | None = None, *,
+                   dry_run: bool = False, reuse_existing: bool = True) -> Path:
     """Strict one-request ``klt sim`` for the per-study collect drivers.
 
-    Reuses *report* when it already holds ``corners`` (an interrupted
-    collection resumes). Otherwise runs the request on the explicit *backend*,
-    writes ``stderr_<key>.log`` into *work*, and on any non-zero exit renames
-    the report to ``report_<key>.failed.json`` and raises
+    When *reuse_existing* is true (default), reuses *report* when it already
+    holds ``corners`` (an interrupted collection resumes). When *dry_run* is
+    true, prints the command that would run and returns *report* without
+    launching a subprocess or writing the report. Otherwise runs the request on
+    the explicit *backend*, writes ``stderr_<key>.log`` into *work*, and on any
+    non-zero exit renames the report to ``report_<key>.failed.json`` and raises
     :class:`CollectionError` -- there is no local fallback. Unlike
     :func:`submit` (the grid runner) exit 3/4 is a failure here.
     """
-    if report.is_file():
+    if not dry_run and reuse_existing and report.is_file():
         try:
             if "corners" in json.loads(report.read_text()):
                 print(f"  reuse {report.name}", flush=True)
@@ -383,6 +386,8 @@ def submit_request(req: Path, report: Path, key: str, backend: str, klt_cmd: str
     if backend == "batch" and wait_for_capacity is not None:
         cmd += ["--wait-for-capacity", str(wait_for_capacity)]
     print("$ " + " ".join(cmd), flush=True)
+    if dry_run:
+        return report
     with report.open("w") as fh:
         proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, text=True)
     if proc.stderr:
@@ -470,6 +475,40 @@ def corner_log_path(corner: dict, report_path: Path) -> Path | None:
         return None
     path = Path(log)
     return path if path.is_absolute() else (report_path.parent / path).resolve()
+
+
+def read_unit(report: Path) -> tuple[dict, str]:
+    """Read a single-corner klt report JSON and its corner log text."""
+    data = json.loads(report.read_text())
+    if "corners" not in data or len(data["corners"]) != 1:
+        raise CollectionError(f"{report.name}: expected exactly one corner unit ({data.get('error')})")
+    corner = data["corners"][0]
+    path = corner_log_path(corner, report)
+    if path is None:
+        raise CollectionError(f"{report.name}: no log returned ({corner.get('diagnostics')})")
+    return data, path.read_text()
+
+
+def read_units(report: Path) -> tuple[dict, list[dict]]:
+    """Read a multi-corner klt report's metadata and per-corner log texts."""
+    data = json.loads(report.read_text())
+    if "corners" not in data:
+        raise CollectionError(f"{report.name}: no corners in klt report ({data.get('error')})")
+    units = []
+    for corner in data["corners"]:
+        path = corner_log_path(corner, report)
+        if path is None:
+            raise CollectionError(f"{report.name}: {corner.get('process')}/{corner.get('temperature_c')}: "
+                                  f"no log ({corner.get('diagnostics')})")
+        units.append({
+            "process": corner["process"],
+            "temp_c": float(corner["temperature_c"]),
+            "status": corner.get("status"),
+            "log_path": path,
+            "text": path.read_text(),
+        })
+    meta = {k: data.get(k) for k in ("status", "environment", "provenance")}
+    return meta, units
 
 
 def _corner_log(corner: dict, report_path: Path) -> str | None:

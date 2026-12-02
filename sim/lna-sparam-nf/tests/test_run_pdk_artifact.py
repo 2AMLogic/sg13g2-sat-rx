@@ -44,7 +44,7 @@ def unverified(monkeypatch):
     monkeypatch.setattr(run, "_pdk", lambda: FAKE_PDK)
     monkeypatch.setattr(run.pdkartifact, "verified_identity", _unverified)
     # Anything that submits work or touches the evidence tree must not run.
-    monkeypatch.setattr(run.subprocess, "run", _boom)
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", _boom)
     monkeypatch.setattr(run, "allocate_record_id", _boom)
     monkeypatch.setattr(run, "build_record", _boom)
     monkeypatch.setattr(run, "write_record", _boom)
@@ -76,7 +76,7 @@ def test_characterize_hands_its_verified_identity_to_ingest(monkeypatch, tmp_pat
     class Done:
         returncode, stderr = 0, ""
 
-    monkeypatch.setattr(run.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", lambda *a, **k: Done())
     monkeypatch.setattr(run, "SCRATCH", tmp_path)
     monkeypatch.setattr(run.store_mod, "preflight", lambda *a, **k: None)
 
@@ -100,7 +100,7 @@ def test_ingest_passes_identity_to_build_record():
 def test_dry_run_needs_no_verified_install(monkeypatch, tmp_path):
     monkeypatch.setattr(run, "_pdk", _boom)
     monkeypatch.setattr(run, "SCRATCH", tmp_path)
-    monkeypatch.setattr(run.subprocess, "run", _boom)
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", _boom)
     assert run.main(["characterize", "--dry-run"]) == 0
 
 
@@ -418,7 +418,7 @@ def test_ingest_binds_record_to_offhost_models_not_local_install(local_install_m
 
 def test_characterize_refuses_unstaged_submission(monkeypatch):
     monkeypatch.setattr(run, "_pdk", _boom)
-    monkeypatch.setattr(run.subprocess, "run", _boom)
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", _boom)
     assert run.main(["characterize", "--no-stage-models"]) == 3
 
 

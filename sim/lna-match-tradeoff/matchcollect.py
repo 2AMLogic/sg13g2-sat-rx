@@ -126,20 +126,7 @@ def submit(spec: RequestSpec, req: Path, work: Path, args) -> Path:
                                      getattr(args, "wait_for_capacity", None))
 
 
-def read_units(report: Path) -> tuple[dict, list[dict]]:
-    data = json.loads(report.read_text())
-    if "corners" not in data:
-        raise CollectionError(f"{report.name}: no corners in klt report ({data.get('error')})")
-    units = []
-    for corner in data["corners"]:
-        path = klt_driver.corner_log_path(corner, report)
-        if path is None:
-            raise CollectionError(f"{report.name}: {corner.get('process')}/{corner.get('temperature_c')}: "
-                                  f"no log ({corner.get('diagnostics')})")
-        units.append({"process": corner["process"], "temp_c": float(corner["temperature_c"]),
-                      "status": corner.get("status"), "text": path.read_text()})
-    meta = {k: data.get(k) for k in ("status", "environment", "provenance")}
-    return meta, units
+read_units = klt_driver.read_units
 
 
 def _r(x, sig: int = 7):
