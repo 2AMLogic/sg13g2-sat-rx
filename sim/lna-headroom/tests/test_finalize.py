@@ -29,6 +29,14 @@ def load_run():
     return mod
 
 
+@pytest.mark.parametrize("rid", ["20261011-053527-d60e79a", "20261031-222819-864b44f"])
+def test_committed_markdown_regenerates_byte_for_byte(rid):
+    run = load_run()
+    rec = json.loads((run.RECORDS / f"{rid}.json").read_text())
+    render = run.render_md_v2 if rec["stage"] == 2 else run.render_md
+    assert render(rid, rec["status"], rec).encode("utf-8") == (run.RECORDS / f"{rid}.md").read_bytes()
+
+
 def mint_record(R, tmp_path: Path, monkeypatch, hp: dict, texts: dict) -> str:
     """Run the real write_requests + finalize on fakes into tmp_path; return the record id."""
     work = tmp_path / "work"
