@@ -201,6 +201,14 @@ class NegativeControls(LnaPassiveBase):
         path.write_text(json.dumps(rec))
         self.assertTrue(any("outside the frozen plan" in p for p in self.problems()))
 
+    def test_non_object_plan_json_records_a_problem(self) -> None:
+        (self.exp / "testbench" / "plan.json").write_text("[]")
+        self.assertTrue(any("JSON top level is not an object" in p for p in self.problems()))
+
+    def test_non_object_record_json_records_a_problem(self) -> None:
+        (self.exp / "records" / f"{RID}.json").write_text("null")
+        self.assertTrue(any("JSON top level is not an object" in p for p in self.problems()))
+
 
 if __name__ == "__main__":
     unittest.main()

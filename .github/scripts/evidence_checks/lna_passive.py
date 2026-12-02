@@ -31,8 +31,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .artifact_manifests import load_manifest, stored_table, MANIFEST_DIR
-from .common import Problems, rel
+from .artifact_manifests import check_stored_manifest_table
+from .common import (SOLVER_ARTIFACTS_DIR, Problems, has_section, load_json_object, reject_foreign_dirs,
+                     rel, sha256_of)
 
 BENCH = "lna-passive-study"
 STATUSES = ("COLLECTED", "CONTROLS_FAILED", "PREMATCH_FAILED")
@@ -68,43 +69,26 @@ def _expected_log_names(plan: dict, variants: list[str], rid: str) -> list[str]:
 
 
 def _snapshot_names(plan: dict, variants: list[str], rid: str) -> list[str]:
+    """The required snapshot members. The prematch probe/grid raw decks are
+    not among them: the frozen OUTCOME (testbench/prematch.json, always
+    required) is what the collection consumes; the probe jobs ran in the
+    study's development iteration and ride the manifest only when their
+    reports were part of the collected run."""
     names = [
         f"netlist-snapshots/{rid}/plan.json",
         f"netlist-snapshots/{rid}/prematch.json",
         f"netlist-snapshots/{rid}/control_V00.spice",
     ]
-    for vid in variants:
-        names.append(f"netlist-snapshots/{rid}/variant_{vid}.spice")
+    for deck in ["V00"] + list(variants):
+        if deck != "V00":
+            names.append(f"netlist-snapshots/{rid}/variant_{deck}.spice")
         for vdd in plan.get("supplies_v", []):
-            key = f"{vid}_{vdd:.2f}v"
+            key = f"{deck}_{vdd:.2f}v"
             names.append(f"netlist-snapshots/{rid}/body_{key}.spice")
             names.append(f"netlist-snapshots/{rid}/request_{key}.json")
             names.append(f"netlist-snapshots/{rid}/report_{key}.json")
-    for vdd in plan.get("supplies_v", []):
-        key = f"V00_{vdd:.2f}v"
-        names += [
-            f"netlist-snapshots/{rid}/body_{key}.spice",
-            f"netlist-snapshots/{rid}/request_{key}.json",
-            f"netlist-snapshots/{rid}/report_{key}.json",
-        ]
-    names.append(f"netlist-snapshots/{rid}/body_probe.spice")
-    names.append(f"netlist-snapshots/{rid}/request_probe.json")
-    names.append(f"netlist-snapshots/{rid}/report_probe.json")
-    names.append(f"netlist-snapshots/{rid}/body_grid.spice")
-    names.append(f"netlist-snapshots/{rid}/request_grid.json")
-    names.append(f"netlist-snapshots/{rid}/report_grid.json")
     names.append(f"records/{rid}-cells.json.gz")
     return names
-
-
-#: The prematch probe/grid raw decks are optional snapshot members: the frozen
-#: OUTCOME (testbench/prematch.json, always required) is what the collection
-#: consumes; the probe jobs ran in the study's development iteration and ride
-#: the manifest only when their reports were part of the collected run.
-OPTIONAL_SNAPSHOT_SUFFIXES = (
-    "body_probe.spice", "request_probe.json", "report_probe.json",
-    "body_grid.spice", "request_grid.json", "report_grid.json",
-)
 
 
 def check_lna_passive(problems: Problems, root: Path, exp_dir: Path) -> None:
@@ -112,11 +96,8 @@ def check_lna_passive(problems: Problems, root: Path, exp_dir: Path) -> None:
     if not plan_path.is_file():
         problems.add(rel(root, exp_dir), "lna-passive-study has no testbench/plan.json declaration")
         return
-    try:
-        import json
-        plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    except ValueError as exc:
-        problems.add(rel(root, plan_path), f"plan.json is not valid JSON: {exc}")
+    plan = load_json_object(problems, root, plan_path)
+    if plan is None:
         return
     scope = plan.get("scope", "")
     for needle in ("IDEAL", "no spec row", "selects nothing", "comparative deltas only"):
@@ -130,7 +111,6 @@ def check_lna_passive(problems: Problems, root: Path, exp_dir: Path) -> None:
     records = exp_dir / "records"
     ids: set[str] = set()
     if records.is_dir():
-        import json
         for p in sorted(records.iterdir()):
             m = RECORD_FILE_RE.match(p.name)
             if not m:
@@ -146,15 +126,13 @@ def check_lna_passive(problems: Problems, root: Path, exp_dir: Path) -> None:
                 continue
             md = md_path.read_text(encoding="utf-8", errors="replace")
             where = rel(root, md_path)
-            try:
-                rec = json.loads(js_path.read_text(encoding="utf-8"))
-            except ValueError as exc:
-                problems.add(rel(root, js_path), f"not valid JSON: {exc}")
+            rec = load_json_object(problems, root, js_path)
+            if rec is None:
                 continue
             if md.splitlines()[:1] != [f"# {BENCH} record {rid}"]:
                 problems.add(where, f"first line must be '# {BENCH} record {rid}'")
             for sec in REQUIRED_SECTIONS:
-                if f"## {sec}" not in md:
+                if not has_section(md, sec):
                     problems.add(where, f"missing required section '## {sec}'")
             if rec.get("record_id") != rid:
                 problems.add(rel(root, js_path), f"JSON record_id {rec.get('record_id')!r} != {rid!r}")
@@ -177,28 +155,13 @@ def check_lna_passive(problems: Problems, root: Path, exp_dir: Path) -> None:
                 deck = folder / f"{vid}.spice"
                 if not deck.is_file():
                     problems.add(rel(root, deck), f"committed variant deck of {vid} is missing")
-                elif rec.get("variant_deck_sha256", {}).get(vid) != _sha(deck):
+                elif rec.get("variant_deck_sha256", {}).get(vid) != f"sha256:{sha256_of(deck)}":
                     problems.add(where, f"{vid}: deck sha256 disagrees with the sidecar")
             # the stored-evidence manifest must cover exactly the declared grid
-            mpath = root / MANIFEST_DIR / f"{BENCH}-{rid}.manifest.json"
-            if not mpath.is_file():
-                problems.add(where, f"stored-evidence record but {rel(root, mpath)} is missing")
+            checked = check_stored_manifest_table(problems, root, BENCH, rid, where, md)
+            if checked is None:
                 continue
-            manifest = load_manifest(problems, root, mpath)
-            if manifest is None:
-                continue
-            names = {e["name"]: e for e in manifest["entries"]}
-            table = stored_table(md)
-            for name, e in names.items():
-                if not name.startswith(f"sim/{BENCH}/"):
-                    problems.add(rel(root, mpath), f"entry {name!r} is outside sim/{BENCH}/")
-                row = table.get(name)
-                if row is None:
-                    problems.add(where, f"Stored evidence table has no row for manifest entry {name!r}")
-                elif row != (e["size"], e["sha256"]):
-                    problems.add(where, f"Stored evidence row for {name!r} disagrees with the manifest")
-            for name in sorted(set(table) - set(names)):
-                problems.add(where, f"Stored evidence row {name!r} has no manifest entry")
+            mwhere, names, _ = checked
             prefix = f"sim/{BENCH}/"
             expected_logs = [prefix + n
                              for n in _expected_log_names(plan, variants, rid)]
@@ -206,22 +169,13 @@ def check_lna_passive(problems: Problems, root: Path, exp_dir: Path) -> None:
                          for n in names if n.startswith(prefix + "corners/") and n.endswith(".log")}
             want_logs = {n[len(prefix + "corners/"):-len(".log")] for n in expected_logs}
             for miss in sorted(want_logs - have_logs):
-                problems.add(rel(root, mpath), f"no stored log for declared cell {miss}")
+                problems.add(mwhere, f"no stored log for declared cell {miss}")
             for extra in sorted(have_logs - want_logs):
-                problems.add(rel(root, mpath), f"stored log {extra} is not a declared cell")
+                problems.add(mwhere, f"stored log {extra} is not a declared cell")
             for snap in _snapshot_names(plan, variants, rid):
-                if snap.rsplit("/", 1)[-1] in OPTIONAL_SNAPSHOT_SUFFIXES:
-                    continue
                 if prefix + snap not in names:
-                    problems.add(rel(root, mpath), f"no stored entry for {snap}")
+                    problems.add(mwhere, f"no stored entry for {snap}")
             if rec.get("status") == "COLLECTED" and not rec.get("gates", {}).get("pass"):
                 problems.add(rel(root, js_path), "status COLLECTED but the sidecar's gates did not pass")
-    for sub in ("corners", "netlist-snapshots", "probe-logs", "solver-artifacts"):
-        if (exp_dir / sub).exists():
-            problems.add(rel(root, exp_dir / sub), f"{sub}/ is not part of the {BENCH} evidence layout "
-                          "(stored evidence lives in the artifact store)")
-
-
-def _sha(path: Path) -> str:
-    import hashlib
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    reject_foreign_dirs(problems, root, exp_dir, BENCH,
+                        ("corners", "netlist-snapshots", "probe-logs", SOLVER_ARTIFACTS_DIR))
