@@ -29,9 +29,7 @@ import gzip
 import io
 import json
 import math
-import shlex
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -377,23 +375,20 @@ def cmd_characterize(args) -> int:
                                               args.timeout_s, stage_models=not args.no_stage_models,
                                               runner_version_check=args.runner_version_check),
                                   indent=2) + "\n")
-        out = work / f"out_{tag}"  # absolute: klt runs ngspice with cwd=<corner dir>
         resp = work / f"report_{tag}.json"
-        cmd = shlex.split(args.klt_cmd) + ["sim", str(req), "--backend", args.backend, "-o", str(out),
-                                           "--format", "json"]
-        print("$ " + " ".join(cmd), flush=True)
-        if args.dry_run:
-            continue
-        with resp.open("w") as fh:
-            proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, text=True)
-        if proc.stderr:
-            (work / f"stderr_{tag}.log").write_text(proc.stderr)
-        print(f"  klt exit {proc.returncode}; report {resp}", flush=True)
-        if proc.returncode not in (0,):
-            print(proc.stderr[-4000:], file=sys.stderr)
-            print(f"characterize: klt sim failed for supply {tag} (exit {proc.returncode}); "
+        try:
+            klt_driver.submit_request(
+                req, resp, tag, args.backend, args.klt_cmd, work,
+                wait_for_capacity=None, dry_run=args.dry_run, reuse_existing=False,
+            )
+        except klt_driver.CollectionError as exc:
+            print(str(exc), file=sys.stderr)
+            print(f"characterize: klt sim failed for supply {tag}; "
                   "no record written. Requests/bodies kept under " + str(work), file=sys.stderr)
             return 1
+        if args.dry_run:
+            continue
+        print(f"  klt exit 0; report {resp}", flush=True)
         reports.append((vdd, resp))
     if args.dry_run:
         print(f"--dry-run: requests and bodies written under {work}; nothing submitted")

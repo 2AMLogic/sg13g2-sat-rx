@@ -42,8 +42,7 @@ SCOPE = ("ideal-element core-variant feasibility screen; no spec row is claimed 
          "screens, not compliance)")
 
 
-class CollectionError(mc.CollectionError):
-    pass
+CollectionError = klt_driver.CollectionError
 
 
 def check_inputs(dec: cs.Declaration) -> None:

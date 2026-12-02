@@ -339,7 +339,7 @@ def _stub_characterize(monkeypatch, tmp_path, cmds):
         cmds.append(list(cmd))
         return Done()
 
-    monkeypatch.setattr(run.subprocess, "run", fake_run)
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", fake_run)
     monkeypatch.setattr(run, "SCRATCH", tmp_path)
     monkeypatch.setattr(run.store_mod, "preflight", lambda *a, **k: None)
     monkeypatch.setattr(run, "ingest", lambda *a, **k: 0)
@@ -367,3 +367,50 @@ def test_local_backend_submit_omits_wait_for_capacity(monkeypatch, tmp_path):
     assert run.main(["characterize", "--backend", "local"]) == 0
     for cmd in (c for c in cmds if "sim" in c):
         assert "--wait-for-capacity" not in cmd
+
+
+def test_dry_run_prints_commands_with_wait_for_capacity_without_submitting(monkeypatch, tmp_path, capsys):
+    cmds = []
+    _stub_characterize(monkeypatch, tmp_path, cmds)
+    assert run.main(["characterize", "--backend", "batch", "--dry-run"]) == 0
+    assert cmds == []
+    previews = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("$ ")]
+    assert len(previews) == 3
+    for line in previews:
+        assert "--wait-for-capacity 600" in line
+
+
+def test_characterize_submits_even_when_report_already_exists(monkeypatch, tmp_path):
+    real_dt = run._dt.datetime
+
+    class FixedDatetime:
+        @staticmethod
+        def now(tz=None):
+            return real_dt(2026, 1, 2, 3, 4, 5, tzinfo=tz)
+
+    monkeypatch.setattr(run, "_pdk", lambda: FAKE_PDK)
+    monkeypatch.setattr(run.pdkartifact, "verified_identity", lambda pdk, sim: IDENTITY)
+    monkeypatch.setattr(run._dt, "datetime", FixedDatetime)
+    work = tmp_path / "klt-20260102-030405"
+    work.mkdir()
+    for tag in ("2.25v", "2.50v", "2.75v"):
+        (work / f"report_{tag}.json").write_text('{"corners": []}')
+    cmds = []
+    _stub_characterize(monkeypatch, tmp_path, cmds)
+    assert run.main(["characterize", "--backend", "batch"]) == 0
+    assert len(cmds) == 3
+
+
+def test_characterize_failure_renames_report_and_returns_1(monkeypatch, tmp_path, capsys):
+    class Failed:
+        returncode, stderr = 3, "fleet error"
+
+    monkeypatch.setattr(run, "_pdk", lambda: FAKE_PDK)
+    monkeypatch.setattr(run.pdkartifact, "verified_identity", lambda pdk, sim: IDENTITY)
+    monkeypatch.setattr(run.klt_driver.subprocess, "run", lambda *a, **k: Failed())
+    monkeypatch.setattr(run, "SCRATCH", tmp_path)
+    monkeypatch.setattr(run.store_mod, "preflight", lambda *a, **k: None)
+    assert run.main(["characterize", "--backend", "batch"]) == 1
+    assert "fleet error" in capsys.readouterr().err
+    failed = list(tmp_path.glob("klt-*/report_*.failed.json"))
+    assert len(failed) == 1

@@ -77,6 +77,98 @@ def test_submit_request_failure_renames_report_and_raises(tmp_path, monkeypatch)
     assert not report.exists() and (tmp_path / "report_k.failed.json").is_file()
 
 
+def test_submit_request_dry_run_prints_command_without_running(tmp_path, monkeypatch, capsys):
+    report = tmp_path / "report_k.json"
+    calls = _fake_run(monkeypatch, 0, '{"corners": []}')
+    got = kd.submit_request(tmp_path / "r.json", report, "k", "batch", "klt", tmp_path,
+                            wait_for_capacity=600, dry_run=True, reuse_existing=False)
+    assert got == report
+    assert calls == []
+    assert not report.exists()
+    out = capsys.readouterr().out
+    assert "$ klt sim " in out and "--wait-for-capacity 600" in out
+
+
+def test_submit_request_no_reuse_submits_when_report_has_corners(tmp_path, monkeypatch):
+    report = tmp_path / "report_k.json"
+    report.write_text('{"corners": []}')
+    calls = _fake_run(monkeypatch, 0, '{"corners": [{"process": "hbt_typ"}]}')
+    got = kd.submit_request(tmp_path / "r.json", report, "k", "batch", "klt", tmp_path,
+                            reuse_existing=False)
+    assert got == report
+    assert len(calls) == 1
+    assert "hbt_typ" in report.read_text()
+
+
+def test_read_unit_returns_report_and_log_text(tmp_path):
+    import json
+    log = tmp_path / "out" / "corner.log"
+    log.parent.mkdir()
+    log.write_text("m_gain = 12.3\n")
+    report = tmp_path / "report_a.json"
+    payload = {"status": "pass", "corners": [{"process": "hbt_typ", "artifacts": {"log": "out/corner.log"}}]}
+    report.write_text(json.dumps(payload))
+    data, text = kd.read_unit(report)
+    assert data == payload
+    assert text == "m_gain = 12.3\n"
+
+
+def test_read_unit_rejects_wrong_corner_count_or_missing_log(tmp_path):
+    import json
+    report = tmp_path / "report_a.json"
+    report.write_text(json.dumps({"error": "no corners"}))
+    with pytest.raises(kd.CollectionError, match="expected exactly one corner unit"):
+        kd.read_unit(report)
+
+    report.write_text(json.dumps({"corners": [{"artifacts": {}}, {"artifacts": {}}]}))
+    with pytest.raises(kd.CollectionError, match="expected exactly one corner unit"):
+        kd.read_unit(report)
+
+    report.write_text(json.dumps({"corners": [{"artifacts": {}, "diagnostics": "failed"}]}))
+    with pytest.raises(kd.CollectionError, match="no log returned"):
+        kd.read_unit(report)
+
+
+def test_read_units_returns_meta_and_corner_entries(tmp_path):
+    import json
+    log_a = tmp_path / "a.log"
+    log_b = tmp_path / "sub" / "b.log"
+    log_b.parent.mkdir()
+    log_a.write_text("log A")
+    log_b.write_text("log B")
+    report = tmp_path / "report_m.json"
+    payload = {
+        "status": "pass",
+        "environment": {"engine": "ngspice"},
+        "provenance": {"git": "abc"},
+        "corners": [
+            {"process": "hbt_typ", "temperature_c": 27, "status": "pass",
+             "artifacts": {"log": str(log_a)}},
+            {"process": "hbt_bcs", "temperature_c": -40.0, "status": "ok",
+             "artifacts": {"log": "sub/b.log"}},
+        ],
+    }
+    report.write_text(json.dumps(payload))
+    meta, units = kd.read_units(report)
+    assert meta == {"status": "pass", "environment": {"engine": "ngspice"}, "provenance": {"git": "abc"}}
+    assert units == [
+        {"process": "hbt_typ", "temp_c": 27.0, "status": "pass", "log_path": log_a, "text": "log A"},
+        {"process": "hbt_bcs", "temp_c": -40.0, "status": "ok", "log_path": log_b.resolve(), "text": "log B"},
+    ]
+
+
+def test_read_units_rejects_missing_corners_or_log(tmp_path):
+    import json
+    report = tmp_path / "report_m.json"
+    report.write_text(json.dumps({"error": "bad"}))
+    with pytest.raises(kd.CollectionError, match="no corners in klt report"):
+        kd.read_units(report)
+
+    report.write_text(json.dumps({"corners": [{"process": "hbt_wcs", "temperature_c": 85, "artifacts": {}}]}))
+    with pytest.raises(kd.CollectionError, match="hbt_wcs/85: no log"):
+        kd.read_units(report)
+
+
 def test_corner_log_path_resolves_relative_against_report_dir(tmp_path):
     report = tmp_path / "sub" / "report.json"
     assert kd.corner_log_path({"artifacts": {"log": "c.log"}}, report) == (tmp_path / "sub" / "c.log").resolve()

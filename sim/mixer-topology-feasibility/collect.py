@@ -227,18 +227,7 @@ def submit(spec: RequestSpec, req: Path, work: Path, args) -> Path:
 
 def read_units(report: Path) -> list[dict]:
     """The per-corner entries of a klt report with their log text."""
-    data = json.loads(report.read_text())
-    if "corners" not in data:
-        raise CollectionError(f"{report.name}: no corners in klt report ({data.get('error')})")
-    units = []
-    for corner in data["corners"]:
-        path = klt_driver.corner_log_path(corner, report)
-        if path is None:
-            raise CollectionError(f"{report.name}: {corner.get('process')}/{corner.get('temperature_c')}: "
-                                  f"klt returned no log ({corner.get('diagnostics')})")
-        units.append({"process": corner["process"], "temp_c": float(corner["temperature_c"]),
-                      "log_path": path, "text": path.read_text()})
-    return units
+    return klt_driver.read_units(report)[1]
 
 
 def corner_id(process: str, temp: float, vdd: float) -> str:
@@ -389,17 +378,17 @@ def run_collection(study, tb_options, work: Path, args) -> Collected:
             return
         report = submit(spec, req, work, args)
         reports.append(report)
-        data = json.loads(report.read_text())
+        meta, units = klt_driver.read_units(report)
         # what actually ran (backend and unit count per request) is recorded
         # here so the record's data-provenance text is derived, never assumed
-        klt_meta.append({"request": spec.key, "report": report.name, "status": data.get("status"),
+        klt_meta.append({"request": spec.key, "report": report.name, "status": meta.get("status"),
                          "matrix": spec.matrix, "candidate": spec.candidate,
                          "stage": 1 if spec.matrix == "lo_select" else 2,
                          "backend": backend_for(spec, args), "units": len(spec.corners) * len(spec.temps),
-                         "environment": data.get("environment", {})})
+                         "environment": meta.get("environment") or {}})
         expected_units = {(c, t) for c in spec.corners for t in spec.temps}
         got = set()
-        for unit in read_units(report):
+        for unit in units:
             key = (unit["process"], unit["temp_c"])
             if key in got:
                 problems.append(f"{spec.key}: duplicate unit {key}")

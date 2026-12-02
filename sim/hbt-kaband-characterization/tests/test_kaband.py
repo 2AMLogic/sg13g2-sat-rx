@@ -440,3 +440,78 @@ def test_source_elements_realise_requested_impedance():
         assert z.imag == pytest.approx(x, abs=0.02)  # the 1 nF DC block's -0.008 ohm
     assert cmath.isclose(kaband.applied_impedance(50, 1e-15, 1e-9, 1e10),
                          complex(50, 2 * math.pi * 1e10 * 1e-15 - 1 / (2 * math.pi * 1e10 * 1e-9)))
+
+
+# ---------------------------------------------------------------------------
+# characterize submission driver (klt_driver.submit_request delegation)
+# ---------------------------------------------------------------------------
+
+
+def _load_kaband_run():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("hbt_kaband_run", BENCH / "run.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_kaband_dry_run_prints_commands_without_submitting(monkeypatch, tmp_path, capsys):
+    run_mod = _load_kaband_run()
+    calls = []
+
+    def boom(*a, **k):
+        calls.append(a)
+        raise AssertionError("subprocess must not run on --dry-run")
+
+    monkeypatch.setattr(run_mod, "SCRATCH", tmp_path)
+    monkeypatch.setattr(run_mod.klt_driver.subprocess, "run", boom)
+    assert run_mod.main(["characterize", "--backend", "batch", "--dry-run"]) == 0
+    assert calls == []
+    previews = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("$ ")]
+    assert len(previews) == 3
+    for line in previews:
+        assert "--backend batch" in line and "--wait-for-capacity" not in line
+
+
+def test_kaband_characterize_submits_even_when_report_already_exists(monkeypatch, tmp_path):
+    run_mod = _load_kaband_run()
+    real_dt = run_mod._dt.datetime
+
+    class FixedDatetime:
+        @staticmethod
+        def now(tz=None):
+            return real_dt(2026, 1, 2, 3, 4, 5, tzinfo=tz)
+
+    class Done:
+        returncode, stderr = 0, ""
+
+    cmds = []
+
+    def fake_run(cmd, *a, **k):
+        cmds.append(list(cmd))
+        return Done()
+
+    monkeypatch.setattr(run_mod, "SCRATCH", tmp_path)
+    monkeypatch.setattr(run_mod._dt, "datetime", FixedDatetime)
+    monkeypatch.setattr(run_mod.klt_driver.subprocess, "run", fake_run)
+    monkeypatch.setattr(run_mod, "ingest", lambda *a, **k: 0)
+    work = tmp_path / "klt-20260102-030405"
+    work.mkdir()
+    for tag in ("2.25v", "2.50v", "2.75v"):
+        (work / f"report_{tag}.json").write_text('{"corners": []}')
+    assert run_mod.main(["characterize", "--backend", "batch"]) == 0
+    assert len(cmds) == 3
+
+
+def test_kaband_characterize_failure_renames_report_and_returns_1(monkeypatch, tmp_path, capsys):
+    run_mod = _load_kaband_run()
+
+    class Failed:
+        returncode, stderr = 3, "ka fleet error"
+
+    monkeypatch.setattr(run_mod, "SCRATCH", tmp_path)
+    monkeypatch.setattr(run_mod.klt_driver.subprocess, "run", lambda *a, **k: Failed())
+    assert run_mod.main(["characterize", "--backend", "batch"]) == 1
+    assert "ka fleet error" in capsys.readouterr().err
+    failed = list(tmp_path.glob("klt-*/report_*.failed.json"))
+    assert len(failed) == 1

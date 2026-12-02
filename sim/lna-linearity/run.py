@@ -199,15 +199,7 @@ def submit(key: str, req: Path, work: Path, backend: str, args) -> Path:
                                      wait_for_capacity=args.wait_for_capacity)
 
 
-def read_unit(report: Path) -> tuple[dict, str]:
-    data = json.loads(report.read_text())
-    if "corners" not in data or len(data["corners"]) != 1:
-        raise CollectionError(f"{report.name}: expected exactly one corner unit ({data.get('error')})")
-    corner = data["corners"][0]
-    path = klt_driver.corner_log_path(corner, report)
-    if path is None:
-        raise CollectionError(f"{report.name}: no log returned ({corner.get('diagnostics')})")
-    return data, path.read_text()
+read_unit = klt_driver.read_unit
 
 
 def cmd_build(args) -> int:
