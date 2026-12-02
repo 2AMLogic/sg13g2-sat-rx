@@ -367,7 +367,7 @@ def render_toolchain_pins(sim_dir: Path) -> str:
 
 def write_toolchain_pins(sim_dir: Path) -> Path:
     path = sim_dir / TOOLCHAIN_FILENAME
-    path.write_text(render_toolchain_pins(sim_dir))
+    path.write_bytes(render_toolchain_pins(sim_dir).encode("utf-8"))
     return path
 
 

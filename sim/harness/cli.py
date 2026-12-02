@@ -239,7 +239,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     if drifts and not args.allow_toolchain_drift:
         print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
         return 3
-    tc_summary = toolchain_mod.summary(drifts, pins, allowed=args.allow_toolchain_drift)
 
     # --corners defaults to the testbench's OWN declared corner set (tb.json's
     # "corners" field), exactly as cmd_selftest below does, NOT to the generic
@@ -385,6 +384,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(toolchain_mod.format_drifts(remote_drifts), file=sys.stderr)
             print("off-host engine drifts from the pins; nothing recorded", file=sys.stderr)
             return 3
+        drifts.extend(remote_drifts)
         if not args.no_write:
             # The record's artifact identity is that of the models the off-host
             # jobs received, proven from the reports (issue #103) -- checked
@@ -437,6 +437,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 1
 
     wall_seconds = (_dt.datetime.now(_dt.timezone.utc) - started).total_seconds()
+    tc_summary = toolchain_mod.summary(drifts, pins, allowed=args.allow_toolchain_drift)
     record = build_record(
         tb, pdk, points, results, record_ngspice, SIM_DIR.parent, record_id,
         started.isoformat(), wall_seconds, claim=args.claim or tb.claim,

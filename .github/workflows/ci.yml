@@ -182,7 +182,7 @@ jobs:
 
       - name: Integrity-gate unit tests (tamper / missing / unknown-marker fixtures)
         run: |
-          pip install pytest
+          pip install -r requirements-test.txt
           python -m pytest sim/harness/tests/test_pdkartifact.py sim/harness/tests/test_ci_pins.py -q
 
       - name: Negative control - a tampered model file must stop characterize.sh before any simulator runs

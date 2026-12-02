@@ -33,7 +33,12 @@ def test_load_pins_rejects_malformed(tmp_path, text):
 
 
 def test_committed_pins_load_and_are_nonempty():
-    assert tc.load_pins(SIM_DIR) == PINS
+    manifest = pdkartifact.load_manifest(SIM_DIR)
+    assert tc.load_pins(SIM_DIR) == {
+        "pdk_version": manifest["install_marker"]["value"],
+        "ngspice_min_major": manifest["ngspice"]["major"],
+        "python_min": manifest["python"]["min"],
+    }
 
 
 def test_parse_ngspice_major():
@@ -109,9 +114,14 @@ def _render_env_only(toolchain_env, monkeypatch=None):
 # --- derivation from pdk-artifact.json ------------------------------------
 
 def _manifest(**over):
-    m = json.loads((SIM_DIR / "pdk-artifact.json").read_text())
-    m.update(over)
-    return m
+    return {
+        "upstream": {"commit": "a" * 40},
+        "files": {"model.lib": "b" * 64},
+        "install_marker": {"value": "0.3.0"},
+        "ngspice": {"major": 46},
+        "python": {"min": "3.11"},
+        **over,
+    }
 
 
 def test_derive_matches_manifest():
@@ -130,11 +140,11 @@ def test_derive_rejects_malformed(over):
 
 
 def test_write_is_idempotent_and_loadable(tmp_path):
-    (tmp_path / "pdk-artifact.json").write_text((SIM_DIR / "pdk-artifact.json").read_text())
+    (tmp_path / "pdk-artifact.json").write_text(json.dumps(_manifest()))
     path = pdkartifact.write_toolchain_pins(tmp_path)
-    first = path.read_text()
+    first = path.read_bytes()
     pdkartifact.write_toolchain_pins(tmp_path)
-    assert path.read_text() == first == pdkartifact.render_toolchain_pins(tmp_path)
+    assert path.read_bytes() == first == pdkartifact.render_toolchain_pins(tmp_path).encode("utf-8")
     assert tc.load_pins(tmp_path) == PINS
 
 
@@ -150,6 +160,8 @@ def _boom(*a, **k):
 
 @pytest.fixture
 def staged(monkeypatch, tmp_path):
+    (tmp_path / "toolchain.json").write_text(json.dumps(PINS))
+    monkeypatch.setattr(cli, "SIM_DIR", tmp_path)
     tb = SimpleNamespace(corners=["hbt"], temperatures_c=[27], nominal_supply_v=2.5,
                          supply_tolerance=0.1, experiment_dir=tmp_path, name="t", params={})
     state = SimpleNamespace(version="0.3.0", ngspice="ngspice-46")
