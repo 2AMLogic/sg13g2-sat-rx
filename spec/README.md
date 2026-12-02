@@ -32,8 +32,9 @@ spec/
     0010-iip3-intercept-definition-reference.md   IIP3 intercept reference
                               (proposed; recommends iip3t, selects nothing)
     0011-lna-stage1-passive-realization.md   LNA stage-1 resistor/capacitor
-                              realization (proposed; sized + re-simulated
-                              options, selects nothing — operator call)
+                              realization (ratified 2026-11-30). Compares
+                              sized and re-simulated candidates for the
+                              operator's pending implementation choice.
 ```
 
 ## Status: partially ratified — targets, not compliance

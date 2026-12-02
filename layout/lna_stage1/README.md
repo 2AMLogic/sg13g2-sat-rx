@@ -128,32 +128,30 @@ a floorplan study of the right device *count*, and not the designed geometry.
 The same missing shim is why no PDK-parametrized `rsil` or `cmim` could be
 instanced even once a flavour and geometry were chosen. `klt gen`'s own
 built-in `res_array` / `cap_array` generators do support this PDK family (they
-draw an `rsil`/`rppd`/`rhigh` body and a MiM stack from base layers), so the
-tooling is not the binding constraint — the missing ratified decision is.
+draw an `rsil`/`rppd`/`rhigh` body and a MiM stack from base layers). Using
+those generators for this stage still requires a choice of passive implementation.
 
 ## What would unblock item 2
 
-A `spec/` decision record covering **passive realization for the LNA stage**,
-not only the inductors:
+Ratified [DR-0011](../../spec/decision-records/0011-lna-stage1-passive-realization.md)
+documents candidate resistor and capacitor sets sized from the PDK models
+([sizing table](passive_sizing.json), issue #340). Layout still depends on
+the operator's implementation choices for the stage.
 
-1. which PDK primitive realizes each resistor, and at what W/L — or that the
-   resistors move off-chip — **now prepared**: the PDK-model sizing table
-   [`passive_sizing.json`](passive_sizing.json) (issue #340, part 1 of the
-   **proposed** [DR-0011](../../spec/decision-records/0011-lna-stage1-passive-realization.md),
-   which still selects nothing and turns no key);
-2. which MIM primitive realizes each capacitor, and what happens to `Cb2` and
+1. Which PDK primitive and W/L to use for each resistor, or whether to move
+   resistors off-chip.
+2. Which MIM primitive realizes each capacitor, and what happens to `Cb2` and
    `Cblk_in`, whose values no 2-terminal PDK primitive declares a range for
    (a circuit change, an `rfcmim` with its substrate node admitted into the
-   schematic, or the elements moving off-chip);
-3. how `Lin`, `Lfeed` and `Le1` are realized — re-designed to
+   schematic, or the elements moving off-chip).
+3. How `Lin`, `Lfeed` and `Le1` are realized — re-designed to
    single-turn-realizable values, moved off-chip with boundary ports, or
    EM-extracted as custom structures.
 
-**Filing or ratifying that decision record is out of scope for issue #198 and
-is an operator call.** Each of these changes the circuit, so each would
-invalidate the characterization #250 is about to run on the post-#79 core;
-#110 (the EM passive campaign) is the evidence half for (3). Per this repo's
-own rule, an agent does not pick one to make a result pass.
+Choosing an implementation was outside the scope of the #198 layout study.
+Adopting one would change the circuit characterized in #250 (the post-#79
+core) and require fresh characterization. The EM campaign in #110 remains
+open for the inductors.
 
 ## What is drawn, and what the chain measured
 

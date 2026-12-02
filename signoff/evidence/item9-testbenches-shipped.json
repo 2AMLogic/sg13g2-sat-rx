@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:a0dc2ca3682112aee61bc8297d74c351df43980ed1dfa53b74a5a219d9098239"
+        "content_hash": "sha256:9688ab9a9cff2a9553052d7cc647251783852d8893633dc92bf7ee711458d2f9"
       },
       {
         "check": "present",
