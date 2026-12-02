@@ -23,16 +23,21 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
 BENCH_DIR = Path(__file__).resolve().parent
 SIM_DIR = BENCH_DIR.parent
 REPO_ROOT = SIM_DIR.parent
+SP_DIR = SIM_DIR / "lna-sparam-nf"
 
-# the sizing table's inversion helpers (layout/lna_stage1 sibling)
-import sys as _sys  # noqa: E402
+# sibling helpers: layout/lna_stage1 (sizing inversion) and sim/lna-sparam-nf
+# (reused measurement log parser); appended so sibling run.py never shadows ours
+for _p in (str(REPO_ROOT / "layout" / "lna_stage1"), str(SP_DIR), str(SIM_DIR)):
+    if _p not in sys.path:
+        sys.path.append(_p)
 
-_sys.path.insert(0, str(REPO_ROOT / "layout" / "lna_stage1"))
+import lna_nf  # noqa: E402
 
 #: The committed DUT netlist (the same authority realizability.py parses).
 DUT_PATH = REPO_ROOT / "design" / "netlist" / "lna_stage1.spice"
@@ -316,18 +321,7 @@ def control_cell_key(process: str, temp_c: float, vdd: float) -> str:
 # log parsing / measurements
 # ---------------------------------------------------------------------------
 
-_MEAS_RE = re.compile(r"^\s*m_(\w+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$")
-
-
-def parse_log(text: str) -> dict[str, float]:
-    """The lna_nf log grammar: every ``m_<name> = <value>`` line the body's
-    ``print`` emitted."""
-    out: dict[str, float] = {}
-    for line in text.splitlines():
-        m = _MEAS_RE.match(line)
-        if m:
-            out[m.group(1)] = float(m.group(2))
-    return out
+parse_log = lna_nf.parse_log
 
 
 #: The measures the delta table reports (the reused method's names).

@@ -222,6 +222,17 @@ def test_parse_log_roundtrip() -> None:
     assert PS.parse_log(log) == {"s21_db_mid": 17.90494, "nf_db_mid": 2.86545}
 
 
+def test_parse_log_reuses_lna_nf_and_rejects_malformed_values() -> None:
+    sp_dir = str(REPO / "sim" / "lna-sparam-nf")
+    if sp_dir not in sys.path:
+        sys.path.append(sp_dir)
+    import lna_nf
+
+    assert PS.parse_log is lna_nf.parse_log
+    with pytest.raises(ValueError):
+        PS.parse_log("m_x = 2\nm_x = 1.2.3\n")
+
+
 def test_requests_use_per_section_corner_bundles() -> None:
     req = PS.klt_request("body.spice", ["typ", "res_wcs__cap_bcs"], [27.0], 600,
                          "/abs/r3_cmc.osdi")
