@@ -79,9 +79,9 @@ def _snapshot_names(plan: dict, variants: list[str], rid: str) -> list[str]:
         f"netlist-snapshots/{rid}/prematch.json",
         f"netlist-snapshots/{rid}/control_V00.spice",
     ]
+    for vid in variants:
+        names.append(f"netlist-snapshots/{rid}/variant_{vid}.spice")
     for deck in ["V00"] + list(variants):
-        if deck != "V00":
-            names.append(f"netlist-snapshots/{rid}/variant_{deck}.spice")
         for vdd in plan.get("supplies_v", []):
             key = f"{deck}_{vdd:.2f}v"
             names.append(f"netlist-snapshots/{rid}/body_{key}.spice")
