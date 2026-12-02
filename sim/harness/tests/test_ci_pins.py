@@ -201,3 +201,37 @@ def test_every_bench_tests_file_is_run_by_ci():
     # Positive control: the same command, uncommented, does cover it.
     assert _not_run_by("        run: python -m pytest sim/new-bench/tests -q", new) == []
     assert _not_run_by("          python3 -m pytest sim/new-bench/tests  # bench", new) == []
+
+
+def test_committed_toolchain_pins_are_generated_from_manifest():
+    """sim/toolchain.json is derived, never a second hand-kept pin source."""
+    from harness import pdkartifact
+
+    assert (SIM_DIR / "toolchain.json").read_text() == pdkartifact.render_toolchain_pins(SIM_DIR)
+
+
+def test_toolchain_pins_negative_controls():
+    import pytest
+
+    from harness import pdkartifact
+
+    m = json.loads((SIM_DIR / "pdk-artifact.json").read_text())
+    base = pdkartifact.derive_toolchain_pins(m)
+    for mutate, key in (
+        (lambda x: x["install_marker"].update(value="9.9.9"), "pdk_version"),
+        (lambda x: x["ngspice"].update(major=99), "ngspice_min_major"),
+        (lambda x: x["python"].update(min="3.99"), "python_min"),
+    ):
+        mm = json.loads(json.dumps(m))
+        mutate(mm)
+        assert pdkartifact.derive_toolchain_pins(mm)[key] != base[key]
+    with pytest.raises(pdkartifact.ArtifactManifestError):
+        pdkartifact.derive_toolchain_pins({})
+
+
+def test_workflow_python_versions_match_manifest_floor():
+    wf = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    m = json.loads((SIM_DIR / "pdk-artifact.json").read_text())
+    found = re.findall(r"python-version: '([^']+)'", wf)
+    assert found, "no python-version found: parse is vacuous"
+    assert set(found) == {m["python"]["min"]}

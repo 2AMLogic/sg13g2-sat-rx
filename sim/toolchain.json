@@ -1,0 +1,6 @@
+{
+  "_comment": "GENERATED from sim/pdk-artifact.json -- do not edit. Regenerate: cd sim && python3 -m harness.pdkartifact --write-toolchain",
+  "pdk_version": "0.3.0",
+  "ngspice_min_major": 46,
+  "python_min": "3.11"
+}

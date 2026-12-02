@@ -22,6 +22,10 @@
     "libs.tech/ngspice/models/sg13g2_hbt_mod_mismatch.lib": "1e493f25150b25b64985acd3f1e7ed2eb2e6ca4b712adf45b2de2ce2ba1a0eb2",
     "libs.tech/ngspice/models/sg13g2_hbt_stat.lib": "80d1893eb06a3417d05400335d8e58c8309b9c80061ca96ceff8f8fd68c9a7db"
   },
+  "python": {
+    "min": "3.11",
+    "note": "Floor for the Python running the harness (matches every python-version in .github/workflows/ci.yml; enforced by sim/harness/toolchain.py through the generated sim/toolchain.json)."
+  },
   "ngspice": {
     "major": 46,
     "version": "46",

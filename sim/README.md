@@ -79,6 +79,9 @@ What is checked, and when (`harness/pdkartifact.py`):
    git fetch --depth 1 --filter=blob:none origin 5cccb161f7492697cfa52eb14dc03beb00bdca9e
    git checkout FETCH_HEAD
    export SG13G2_PDK_PATH=$PWD/ihp-sg13g2
+   # the sparse checkout carries no .fetched-version; write the marker the
+   # manifest records, or the toolchain gate sees the PDK version as "unknown"
+   python3 -c "import json;print(json.load(open('$OLDPWD/sim/pdk-artifact.json'))['install_marker']['value'])" > ihp-sg13g2/.fetched-version
    ```
    (A full IHP-Open-PDK install at that commit, e.g. `~/share/pdk/ihp-sg13g2`,
    works equally; its `.fetched-version` should read `0.3.0`.)
@@ -115,7 +118,10 @@ deliberate pin change (next section).
    `files` hash in `sim/pdk-artifact.json` (`sha256sum` the closure; add or
    drop files if the closure changed), plus `IHP_PDK_COMMIT` in
    `.github/workflows/ci.yml` (`harness/tests/test_ci_pins.py` fails if the
-   two disagree). The same procedure applies to ngspice
+   two disagree), then regenerate `sim/toolchain.json` with
+   `cd sim && python3 -m harness.pdkartifact --write-toolchain` (it is derived
+   from the manifest: `install_marker.value`, `ngspice.major`, `python.min`;
+   the same test fails if it is stale). The same procedure applies to ngspice
    (`ngspice.*` in the manifest and `NGSPICE_*` in the workflow, and bump the
    cache key's `-v2` suffix).
 3. Existing records under `sim/*/records/` are append-only evidence taken
