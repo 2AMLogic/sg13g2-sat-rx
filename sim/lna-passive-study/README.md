@@ -1,11 +1,11 @@
 # lna-passive-study (issue #340)
 
-**NON-CLAIMING substituted-primitive study** of `design/lna_stage1`, feeding the
-proposed decision record DR-0011 (`spec/decision-records/0011-lna-stage1-passive-realization.md`):
-at most four candidate sets that replace the stage's generic `res.sym`/`capa.sym`
-elements with PDK-modelled primitives (`rsil`/`rppd`/`rhigh`, `cap_cmim`/`cap_rfcmim`),
-measured with the **reused lna-sparam-nf method** (fixture and whole `.control`
-block pinned by sha256 in `testbench/plan.json`) as **comparative deltas only**
+This **non-claiming study** of `design/lna_stage1` provides comparative evidence
+for ratified [DR-0011](../../spec/decision-records/0011-lna-stage1-passive-realization.md).
+Four candidate sets replace the stage's generic `res.sym`/`capa.sym` elements
+with PDK-modelled primitives (`rsil`/`rppd`/`rhigh`, `cap_cmim`/`cap_rfcmim`).
+The study uses the **lna-sparam-nf method** (fixture and whole `.control`
+block pinned by sha256 in `testbench/plan.json`) to measure **comparative deltas only**
 against a same-deck control (the committed ideal-passive DUT) at the bound corners
 of ratified rows 2, 3, 4 and 6.
 
