@@ -46,10 +46,13 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   125 °C, 2.25 V), margin +0.041 dB, an ideal-element screen claiming no spec
   row (`sim/lna-core-variants/records/20261114-031930-fbdf13c.md`). The
   small-signal bench has been re-run on the post-#79 core
-  (`sim/lna-sparam-nf/records/20261114-211735-8a92c6e.md`, #250); the
-  linearity, headroom and match-tradeoff records still describe the pre-#79
-  core by recorded disposition (`design/lna_stage1.md`), with the linearity
-  re-run filed as #273.
+  (`sim/lna-sparam-nf/records/20261114-211735-8a92c6e.md`, #250), and its
+  29 stored objects were live-verified against the artifact store from a
+  fleet worker
+  (`manifests/verifications/lna-sparam-nf-20261114-211735-8a92c6e.md`, #230);
+  the linearity, headroom and match-tradeoff records still describe the
+  pre-#79 core by recorded disposition (`design/lna_stage1.md`), with the
+  linearity re-run filed as #273.
 - **LNA headroom** (`sim/lna-headroom`, stages 1 and 2, PR #242): variant C08
   buys +10 dB input-referred stress-free headroom for 4.4 dB gain and about
   0.06 dB NF; single-tone P1dB is still a one-sided bound, so row 8 is
@@ -113,13 +116,6 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   Blocked and waiting).
 - **Post-layout re-simulation (T1 item 7)** and the **AREA / AREA-EFF rows
   (19, 20)** via `klt economy`. Unblocked by the layout.
-- **Live-verify the stored harness manifest (#230).** The event gate is met:
-  `manifests/artifacts/` holds its first manifest
-  (`lna-sparam-nf-20261114-211735-8a92c6e.manifest.json`). The issue still
-  carries `loom:blocked` on a 2026-10-23 park record naming #110 (the openEMS
-  runner) — a park the manifest's arrival supersedes, and clearing it is the
-  first step. What remains is the live fleet-worker `klt artifact verify` and
-  its evidence record.
 - **Headroom table below Rd = 200 ohm.** Needs its own frozen plan version
   (`design/lna_headroom_study.md`), and should be drawn on the post-#79 core.
 
