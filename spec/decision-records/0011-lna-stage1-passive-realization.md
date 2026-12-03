@@ -1,6 +1,6 @@
 # 0011: LNA stage-1 passive realization — resistors and capacitors (proposal, selects nothing)
 
-- **Status**: proposed
+- **Status**: **ratified** — corrected post-merge (ratified by the operator, rjwalters, 2026-11-30: [operator decision on #344](https://github.com/2AMLogic/sg13g2-sat-rx/pull/344#issuecomment-7290995474), at reviewed head `55b86c2`, with both reviewer keys posted on that head; PR #344 merged as [`9ed9ada6d`](https://github.com/2AMLogic/sg13g2-sat-rx/commit/9ed9ada6d05da7614f74b32685694c71e52c4642)). The proposal wording below, including "neither key has been turned", is historical: the original pre-ratification text, kept as written.
 - **Date**: 2026-11-21
 - **Decided by**: — (written by the Builder of issue #340; an agent writes the
   record, argues it and leaves it `proposed`; ratification stays with the operator)
