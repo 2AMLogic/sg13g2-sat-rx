@@ -24,6 +24,11 @@ sessions on fleet workers; optionally `$KLT_ARTIFACT_REPO`), never from a file.
   staged bytes. There is no flag that commits bytes instead.
 - Check a manifest against the store from a fleet worker:
   `klt artifact verify manifests/artifacts/<bench>-<run-id>.manifest.json`.
+- A live verify's result is evidence: commit it append-only as
+  `manifests/verifications/<bench>-<run-id>.md` (tool version, exact command,
+  manifest sha256, exit code, verbatim output, UTC time, commit; no storage
+  location). First record:
+  `manifests/verifications/lna-sparam-nf-20261114-211735-8a92c6e.md` (#230).
 - CI (`.github/scripts/check_evidence_formats.py`, module
   `evidence_checks/artifact_manifests.py`) validates the schema, accepts only
   `artifact:` URIs, refuses any text naming a bucket or account under this
