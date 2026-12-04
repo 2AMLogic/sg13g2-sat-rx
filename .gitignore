@@ -118,3 +118,9 @@ sim/hbt-mismatch-pair/probe-logs/*/out_*/
 # (per-point logs, frozen snapshots) here before `klt artifact put`. Scratch,
 # never committed; only manifests/artifacts/*.manifest.json and the record are.
 sim/.work/
+
+# Repo Skills machine-local install metadata (absolute source path + timestamp)
+.claude/skills/repo/.install-local.json
+
+# Repo Skills Codex-side machine-local install metadata (never committed)
+.agents/skills/repo/.install-local.json
