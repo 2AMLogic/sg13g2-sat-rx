@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "file": {
+    "path": "layout/lna_stage1/lna_stage1_devices.gds",
+    "scope": "repo"
+  },
+  "layers": [
+    [
+      14,
+      0
+    ]
+  ],
+  "region_um": null,
+  "cells": null,
+  "dbu_um": 0.001,
+  "status": "continuous",
+  "violation_count": 0,
+  "violations": [],
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:46c6b87e9a37c8e6605964dc595e26222db7f29a12e03b9963138039a4ed98a8",
+      "role": "layout"
+    }
+  }
+}

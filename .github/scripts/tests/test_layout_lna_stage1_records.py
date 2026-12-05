@@ -55,6 +55,10 @@ EXPECTED = {
     "ringcheck_m1": ("continuous", 0),
     "economy": (None, 0),  # economy reports no `status` field
     "lvs-devices": ("mismatch", 3),
+    # The PDK's own runset (engine `klayout-runset`) recognises the HBT the
+    # curated deck does not; at klt 0.10.0 that compare reaches `match`
+    # (issue #342). Only runs/klt-0.10.0/ carries it.
+    "lvs-devices-runset": ("match", 0),
 }
 
 ABSOLUTE_PATH_RE = re.compile(r"(?:/home/|/Users/|/root/)[A-Za-z0-9._-]")

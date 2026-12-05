@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "file": {
+    "path": "layout/probe-readiness/probe.gds",
+    "scope": "repo"
+  },
+  "layers": [
+    [
+      1,
+      0
+    ]
+  ],
+  "region_um": null,
+  "cells": null,
+  "dbu_um": 0.001,
+  "status": "continuous",
+  "violation_count": 0,
+  "violations": [],
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:9759f9eeb84b259ab2579d147a7f485315fc9da7291fcabd1ec34ddb6a62db0b",
+      "role": "layout"
+    }
+  }
+}

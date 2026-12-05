@@ -318,6 +318,70 @@ Item 4 is out of scope for issue #198 (it is #260's, which bumps the klt pin to
 real device set, which is what the probe measured with one HBT, now confirmed
 with seventeen.
 
+## Re-run at klt `0.10.0`: the runset-engine compare reaches `match` (2026-12-05, issue #342) — supersedes the LVS verdict above
+
+`layout/toolchain.json` now pins `klayout-tools==0.10.0`, the first release
+that converts `subckt-call` references into the native cards IHP's `sg13g2.lvs`
+reader pairs (klayout-tools#7855, PR #7871). The whole chain was re-run at
+that pin into `runs/klt-0.10.0/` (16 files), and `run_checks.sh` gained a
+seventh step: the same reference on the **runset engine** — the PDK's own
+runset, passed only via `--deck-file` — which is the route the curated deck
+closed (G1, declined by ruling). Still **non-claiming**: this is 3 of the
+stage's 18 elements, `signoff/` is byte-unchanged, and no T1 item is cited.
+
+| Record | Result at 0.10.0 | Exit |
+|---|---|---|
+| `drc.json` | `clean`, 0 violations — over a bigger deck: 18 rules checked (was 15), 50 skipped (was 47), 7 in-stream layers without rules (was 9) | 0 |
+| `extract.json`, `extracted.spice` | `extracted`, `device_count: 0` — the curated deck still recognises no bipolar; netlist byte-identical | 0 |
+| `erc.json` | `erc_status: clean`, 0 findings, the same three checks — unchanged | 4 |
+| `ringcheck_{activ,psd,m1}.json` | `continuous` ×3 — unchanged, now with a `provenance` block (G5 below) | 0 |
+| `economy.json` | 29.74 % utilisation, 80.44 × 61.72 µm — unchanged | 0 |
+| `lvs-devices.json` | `mismatch` on the **curated deck** — same verdict, `error_count` 19: 17 `reference.unresolved_subckt_call`, one per HBT (`mismatch_count` 21 -> 22 is one added warning) | 3 |
+| `lvs-devices-runset.json` | **`match`** on the **runset engine** | **0** |
+
+The eight exit codes of the 0.8.0 run reproduce exactly; the ninth row is new.
+
+### What the `match` is made of (`lvs-devices-runset.json`)
+
+- `mismatch_count: 0`, `error_count: 0`, `category_counts: {}`.
+- `counts`: devices 3 / 3 / 3 and nets 9 / 9 / 9 (layout / reference /
+  matched). Three, not seventeen, because the runset's device simplification
+  is on by default (`SIMPLIFY` in `sg13g2.lvs`) and folds each group of
+  parallel `Nx=1` units into one device: `device_census` is `{npn13G2: 3}`
+  against `{NPN13G2: 3}`, while `reference_source` counts the 17 cards.
+- `npn13G2` is recognised on **both** sides (`recognized_device_classes`) and
+  is absent from `declared_not_recognized`; `reference_conversion` echoes
+  `form: subckt-call` with `passthrough_callees: []`.
+- All nine nets pair under their own names — `net_correspondence` is
+  `c1`/`C1`, `b1`/`B1`, `e1`/`E1`, `oc`/`OC`, `b2`/`B2`, `nr`/`NR`,
+  `br`/`BR`, `er`/`ER`, `gnd`/`GND` — and the runset's strict top-port mode
+  (`flag_missing_ports`, on by default) has nothing to flag (`xref_log: []`).
+  That is the pin identity measured from the PDK cell's own `E`/`B`/`C` text
+  holding up under an independent comparer; the probe cell's assumed labels
+  do not (`layout/probe-readiness/README.md`).
+- Provenance: `provenance.runset.content_hash` =
+  `sha256:e01bcb1ec5858e8069bade8f7fd7ec28c1026fc2fd0590e8f611d3398a5bbbd7`,
+  the digest on klt's `PINNED_RUNSETS` allowlist, whose entry names PDK commit
+  `5cccb161f7492697cfa52eb14dc03beb00bdca9e` — the `sim/pdk-artifact.json`
+  pin. Run on the standalone KLayout 0.30.12, under klt 0.10.0 (commit
+  `9152898a2cde84ba0ec2d95b1053ba3274053108`) from a throwaway venv. The
+  record is bound to the committed stream (`provenance.input.content_hash` =
+  the `lna_stage1_devices.gds` sha256) and to the unchanged reference
+  (`reference_sha256` equal to the 0.8.0 record's).
+
+**What this does not establish.** `power_connectivity.status` is
+`"unchecked"` here too, for the reason quoted above: a `subckt-call`
+reference carries its own power pins. So a `match` on this engine has not
+asked whether the block's supplies are connected — one more thing a real
+item-4 citation must answer some other stated way. And the stream is three
+device groups and a guard ring, not the stage: the `match` says the HBTs are
+drawn and wired as the reference says, and nothing about the fifteen elements
+that are not here. Items 2, 3, 4 and 11 stay `unmet` / `no_evidence`, and the
+gate is unchanged — the `spec/` decision on passive realization.
+
+Host-path hygiene: `klt env-provenance lint-envelope runs/klt-0.10.0/*.json`
+-> `clean: 0 absolute path(s) in 11 file(s)`.
+
 ## Gaps found
 
 **Already filed upstream, not re-filed.** `klt ring-check`'s JSON record
@@ -325,6 +389,13 @@ carries no `provenance` block at all — confirmed again here: none of
 `ringcheck_activ.json` / `ringcheck_psd.json` / `ringcheck_m1.json` has one, so
 those three records cannot be attributed to a tool build from the record alone.
 That is gap G5, 2AMLogic/klayout-tools#5650.
+
+**G5 at klt 0.10.0 — fixed.** The three `ringcheck_*.json` in
+`runs/klt-0.10.0/` are `schema_version: 2` and each carries a `provenance`
+block (klt version, commit, bundled klayout, input hash) and an anchored
+`file`, so at the current pin these records can be attributed to a tool build
+from the record alone. klayout-tools#5650 closed 2026-11-16; the 0.8.0
+records above are kept as they were.
 
 **G6 — declined upstream by ruling; recorded here, not re-filed.** `klt erc`'s
 two tie-degeneracy tests are jointly unsatisfiable for a native-substrate block
@@ -372,7 +443,7 @@ The host `klt` is never used for these records. From the repository root:
 ```sh
 # 1. a throwaway environment at this repo's declared pin (never the host tool)
 uv venv /tmp/klt-pin
-uv pip install --python /tmp/klt-pin/bin/python "klayout-tools==0.8.0"
+uv pip install --python /tmp/klt-pin/bin/python "klayout-tools==0.10.0"
 
 # 2. check the pin, the PDK and the primitive cells are all present
 python3 layout/toolchain_pin.py --check --klt /tmp/klt-pin/bin/klt --extra erc
@@ -385,12 +456,17 @@ python3 layout/toolchain_pin.py --check --klt /tmp/klt-pin/bin/klt --extra erc
     --reference /tmp/regen.spice
 sha256sum /tmp/regen.gds layout/lna_stage1/lna_stage1_devices.gds
 
-# 5. the whole check chain, rewriting runs/klt-0.8.0/
+# 5. the whole check chain, rewriting runs/klt-<klt version>/ -- at the pin
+#    above, runs/klt-0.10.0/
 layout/lna_stage1/run_checks.sh --klt /tmp/klt-pin/bin/klt
 ```
 
 Every run here is a single layout and a single corner, so all of it stays
 **local** — it is not a `klt sim` grid and must not be expressed as one.
+Step 7, the runset-engine compare, also needs the pinned PDK's own LVS runset
+(`libs.tech/klayout/tech/lvs/sg13g2.lvs`); the runner resolves it from the
+same PDK install and fails loudly, before writing any record, when it is
+absent.
 `generate.py` fails loudly, naming the missing piece, when the pinned PDK is
 absent, when a primitive cell is missing from it, or when a labelled net lands
 on more than one disconnected conductor (that last check is not decoration: it
@@ -406,5 +482,6 @@ DRC passed and `klt extract` reported only as a `split_net_labels` warning).
 | `lna_stage1_devices.gds` | The committed stream. Non-claiming. |
 | `reference-devices.spice` | **Derived** — the SPICE reference holding exactly the devices the stream draws. Regenerate with `generate.py`. |
 | `erc-supply-spec.json` | The `klt erc` supply spec (`vdd`/`gnd`, stackup, `ties[]`). |
-| `run_checks.sh` | Runs the whole chain into `runs/<klt version>/` and records every exit code. |
-| `runs/klt-0.8.0/` | The records, at this repo's declared pin. Append-only. |
+| `run_checks.sh` | Runs the whole chain — the curated-deck checks, then the runset-engine compare — into `runs/<klt version>/` and records every exit code. |
+| `runs/klt-0.8.0/` | The records at the 0.8.0 pin. Append-only. |
+| `runs/klt-0.10.0/` | The records at this repo's declared pin, the first with a runset-engine `match`. Append-only. |

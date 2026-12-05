@@ -60,6 +60,10 @@ cd "$HERE"
 # convention, implemented once in layout/toolchain_pin.py).
 python3 "$HERE/../toolchain_pin.py" --check --klt "$KLT" --extra erc >/dev/null
 
+# The PDK's own LVS runset for the runset-engine compare in step 7. Resolved
+# here, before any record is written, so a missing runset fails loudly.
+RUNSET="$(python3 "$HERE/../toolchain_pin.py" --print-lvs-runset)"
+
 KLT_VERSION="$("$KLT" --version | awk '{print $2}')"
 OUT="${OUT_ROOT:-runs/klt-$KLT_VERSION}"
 mkdir -p "$OUT"
@@ -118,6 +122,20 @@ if [ -f "$REFERENCE" ]; then
 }
 JSON
   run lvs-devices "$KLT" lvs "$OUT/lvs-devices.request.json" --format json
+
+  # 7. The same reference on the runset engine -- the PDK's own runset, the
+  #    route that recognises the HBT the curated deck does not. The runset is
+  #    passed only via --deck-file; klt refuses one whose content hash is not
+  #    on its allowlist.
+  cat >"$OUT/lvs-devices-runset.request.json" <<JSON
+{
+  "engine": "klayout-runset",
+  "layout": {"file": "../../$GDS", "top": "lna_stage1_devices"},
+  "reference": {"netlist": "../../$REFERENCE", "form": "subckt-call", "deck": "sg13g2"}
+}
+JSON
+  run lvs-devices-runset "$KLT" lvs "$OUT/lvs-devices-runset.request.json" \
+    --deck-file "$RUNSET" --format json
 fi
 
 echo
