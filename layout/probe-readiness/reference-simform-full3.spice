@@ -1,0 +1,11 @@
+* probe-readiness reference, PDK xschem simulation form (issue #342 re-run, 3-terminal rsil)
+* The full cell -- HBT + rsil + cap_cmim -- with the rsil call written the
+* way resistors_mod.lib defines it (rsil 1 2 bn), as in
+* reference-simform-recognized-cap-rsil3.spice. reference-simform-full.spice
+* carries a 2-terminal rsil and is kept unedited as evidence (see README.md).
+.SUBCKT probe_readiness CB CT E RB C B RA GND
+XQ1 C B E GND npn13G2 Nx=1
+XR1 RA RB GND rsil w=0.5e-6 l=0.5e-6 m=1 b=0
+XC1 CB CT cap_cmim w=6.99e-6 l=6.99e-6 m=1
+.ENDS probe_readiness
+.END

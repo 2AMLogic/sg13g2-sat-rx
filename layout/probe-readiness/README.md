@@ -8,6 +8,165 @@ added to `signoff/block-manifest.json` from this probe, and neither
 results are append-only evidence: later runs supersede these by adding a record,
 never by editing one.
 
+## Re-run at klt `0.10.0` — the release that converts subckt-call references (2026-12-05, issue #342) — supersedes the section below
+
+The pin moves to the first klayout-tools release that carries the fix for the
+reference-side conversion gap the section below ends on (klayout-tools#5796,
+PR #6131) and the SG13G2 native passive cards (klayout-tools#7855, PR #7871):
+`layout/toolchain.json` -> `klt_install: "klayout-tools==0.10.0"`. The whole
+probe was re-run at that pin, and the runset-engine compare was repeated three
+times to separate a tool gap from this probe's own doing. Still a
+**non-claiming** probe: `signoff/block-manifest.json` and
+`signoff/tier-report.json` are byte-unchanged and no T1 item cites this.
+
+**The answer first: the full compare does not reach `match` on this probe
+cell, and none of the three remaining reasons is the one the section below
+names.** Given a well-formed full reference (`reference-simform-full3.spice`),
+all three device classes — `npn13G2`, `cap_cmim` and `rsil` — are recognised
+on *both* sides, and with `reference.deck` omitted all three devices pair
+under the runset engine (`lvs-runset-simform-full3-nodeck.json`: devices 3/3,
+nets 8/8, pins 8/8). What is left is two authoring defects of this probe and
+one new klt gap, each isolated by one record in the table below. On the
+device-group stream of `layout/lna_stage1`, whose pin labels were measured
+from the PDK cell, the same engine and the same runset reach `status: match`
+at this pin (`layout/lna_stage1/runs/klt-0.10.0/lvs-devices-runset.json`).
+
+| Item | Value |
+|---|---|
+| klt | `0.10.0` — the release pin, i.e. klayout-tools tag `v0.10.0` = commit `9152898a2cde84ba0ec2d95b1053ba3274053108`, re-derived at run time by dereferencing the upstream annotated tag (not copied). Run from a throwaway venv (`klayout-tools==0.10.0`); the **host** tool was not used and not modified. |
+| `probe.gds` | regenerated with `generate_probe.py` under that install (`--pr-gds` pointing at the pinned PDK's primitive GDS): **byte-identical** to the committed file, sha256 `9759f9eeb84b259ab2579d147a7f485315fc9da7291fcabd1ec34ddb6a62db0b`. No layout change committed — mislabelled ports included, see below. |
+| klayout (bundled) | 0.30.14 (was 0.30.13), while klt 0.10.0 declares it was tested against 0.30.13: `drc.json`, `extract.json` and the six curated-deck `lvs-*.json` carry `provenance.klayout_version_mismatch: true`, and `drc`, `extract` and `lvs` each printed the engine-version disclosure warning (verdict unaffected per that warning). `klayout_package_min` stays `0.30` — 0.10.0's own requirement is still `klayout>=0.30`. The standalone `/usr/bin/klayout` (0.30.12) enters only under the runset engine, as before. |
+| deck | `sg13g2`, content hash `sha256:9ba87a3f12dbc2349064c47b6805ba9166b0cec1d09e807789f754f81222e3d1` (was `sha256:1c95db40…6dd15`), `released: true`. |
+| PDK runset | `libs.tech/klayout/tech/lvs/sg13g2.lvs` from the installed ihp-sg13g2 v0.3.0 tree, re-hashed at run time: `sha256:e01bcb1ec5858e8069bade8f7fd7ec28c1026fc2fd0590e8f611d3398a5bbbd7` — identical to the `PINNED_RUNSETS` allowlist digest, whose entry still names commit `5cccb161f7492697cfa52eb14dc03beb00bdca9e` = the `sim/pdk-artifact.json` pin (install marker `.fetched-version` = `0.3.0`). `runset_not_pinned` / `runset_hash_mismatch` did not fire. |
+| Records | `runs/klt-0.10.0/`, 25 files; `exit-codes.txt` has 14 rows — the twelve of the 0.9.0 run in their order, then two added runset compares. |
+
+### The eleven commands of the 0.9.0 run: every verdict-bearing field reproduces
+
+The first twelve `exit-codes.txt` rows are identical to 0.9.0 (`drc 0`,
+`extract 0`, `ringcheck_activ 0`, `ringcheck_m1 0`, `economy 0`, five
+curated-deck `lvs-*` rows at 3, `lvs-simform-recognized-cap-rsil3 0`,
+`lvs-runset-simform-full 3`), and each exit code agrees with its record's
+`status`.
+
+| Command | Status at 0.10.0 | Evidence (`runs/klt-0.10.0/`) |
+|---|---|---|
+| `klt drc --deck sg13g2` | `clean`, 0 violations — over a **bigger deck**: 27 rules checked (was 24; new `cont.ongrid.1`, `metal1.enclosing.cont.1`, `metal2.enclosing.via1.1`), 41 skipped (was 38), 16 in-stream layers without rules (was 18 — `7/21` and `63/0` now have rules), `deck_scope` 25 chapters (was 19). `clean` inside the deck's own scope only. | `drc.json` |
+| `klt extract --deck sg13g2` | `device_count: 2` (`cap_cmim`, `rsil`); extracted netlist byte-identical to every earlier run (`netlist_sha256` prefix `859630d83757f00e…`). **The curated deck still extracts no bipolar — G1 unchanged, as ruled.** | `extract.json`, `probe_extracted.spice` |
+| `klt ring-check` x2 | both `continuous`, 0 violations — and now `schema_version: 2` **with a `provenance` block and an anchored `file`**: **G5 is fixed at this release** (klayout-tools#5650, closed 2026-11-16), so these records can be attributed to a tool build. | `ringcheck_activ.json`, `ringcheck_m1.json` |
+| `klt economy` | utilization 20.95 %, bbox 43.78 × 32.08 µm — identical. | `economy.json` |
+| `klt lvs` (six curated-deck records) | every `status`, `counts`, `mismatch_count`, `error_count` and category count identical to 0.9.0 (`lvs-simform-recognized-cap-rsil3` `match`, exit 0, 8/8 nets, 2/2 devices; the other five `mismatch`, exit 3, `lvs-simform-full` still naming `reference.unresolved_subckt_call` for `NPN13G2`). Record `schema_version` 2 -> 3. | the six `lvs-*.json` + their `*.request.json` (copied unchanged) |
+
+### The runset-engine LVS: three records
+
+All three pass the runset **only** via `--deck-file` and compare the same
+layout (`layout_sha256` `9759f9ee…`); they differ only in the reference file
+and in whether the request sets `reference.deck`.
+
+| Record | Reference | `reference.deck` | `status` | `counts.devices` layout / reference / matched | `counts.nets` matched | What is left |
+|---|---|---|---|---|---|---|
+| `lvs-runset-simform-full` | `reference-simform-full.spice` (the committed request, unchanged) | `"sg13g2"` | `mismatch`, exit 3 (`mismatch_count` 16, `error_count` 10) | 3 / 1 / 1 | 3 of 6 | `reference.unresolved_subckt_call` for `RSIL`; layout `rsil` and `cap_cmim` `device.unmatched` |
+| `lvs-runset-simform-full3` | `reference-simform-full3.spice` (new: the same cell with a **three-terminal** `rsil`) | `"sg13g2"` | `mismatch`, exit 3 (`mismatch_count` 9, `error_count` 5) | 3 / 2 / 2 | 6 of 8 | layout `cap_cmim` `device.unmatched` and its two nets — nothing else |
+| `lvs-runset-simform-full3-nodeck` | `reference-simform-full3.spice` | *(unset)* | `mismatch`, exit 3 (`mismatch_count` 5, `error_count` 5) | 3 / 3 / 3 | 8 of 8 | five `port.name_mismatch` — port *names* only |
+
+In all three, `coverage.recognized_device_classes` is `[cap_cmim, npn13G2,
+rsil]` on the layout side, none of the three is in
+`declared_not_recognized`, and `reference_conversion` carries the two keys
+klayout-tools#5796 added — `passthrough_callees: []` and `passthrough_cards:
+0`, present even when empty, which is what that fix was for. It is an
+observability fix, not a device map: the pinned IHP runset declares no
+`DEVICE_LIST`, so nothing passes through. What moved this compare from 0.9.0
+is the **native-card conversion** of PR #7871: at 0.10.0 the HBT call becomes
+a `Q` card and pairs, where it was `device.unmatched` at 0.9.0.
+
+### What stands between this probe and `match` — three findings, each isolated by one record
+
+1. **A 2-terminal `rsil` call in `reference-simform-full.spice` — this repo's
+   reference, not the tool.** The 0.7.1 section below already recorded that
+   this file "carried a 2-terminal `rsil` that was never going to pair". At
+   0.10.0 that is exactly what it costs: the SG13G2 conversion writes a poly
+   resistor only with three terminals (`a b <body>`, as `resistors_mod.lib`
+   defines `rsil`), so the 2-terminal call stays an `X` card and is reported
+   as `reference.unresolved_subckt_call` (`details.pin_count: 2`) while its
+   sibling calls still compare. Records 1 and 2 differ in nothing but this
+   line, and correcting it is what moves `RSIL` from unresolved to paired
+   (`net_correspondence` `RA`/`RA`, `RB`/`RB`, `GND`/`GND`). The old file is
+   kept unedited as evidence; `reference-simform-full3.spice` is the corrected
+   full reference.
+2. **A `reference.deck` entry makes klt purge the reference capacitor — a klt
+   gap, filed: klayout-tools#8981.** With `reference.deck: "sg13g2"` (the
+   shape every earlier request in this directory uses, and the shape of klt's
+   own worked example for these devices), klt first writes the native
+   `cap_cmim` card PR #7871 introduced and then lets the generic conversion
+   rewrite it back to `A=`/`P=` with no `w`/`l` — the very card that PR
+   replaced, because the runset's `min_caps(1e-18)` purges it before
+   `compare`. So `CAP_CMIM` is in `device_census.reference` and in
+   `recognized_device_classes.reference`, but not in `counts.devices.reference`,
+   and the layout capacitor is `device.unmatched`. Records 2 and 3 differ in
+   nothing but `reference.deck`, and removing it is what moves the capacitor
+   from unmatched to paired. Before filing, checked against klayout-tools#5406
+   and #5405 (both closed; both about the `DEVICE_LIST` passthrough) and
+   against #7855 (closed by PR #7871; its criterion "no `A=`/`P=` rewrite
+   happens" holds only without `reference.deck`). Workaround until it is
+   fixed: omit `reference.deck` on the native runset.
+3. **The probe's own top-level port names disagree with the reference — this
+   layout, not the tool.** In record 3 the runset's own compare has every
+   device and every net paired; the only errors left are its strict top-port
+   mode (`flag_missing_ports`, the default in `sg13g2.lvs`) refusing five port
+   pairs whose names differ: `E`/`B`, `B`/`C`, `C`/`E`, and `CB`/`CT` in both
+   directions. The HBT three are the misassignment `layout/lna_stage1/README.md`
+   already records for this generator — the PDK cell's centre Metal2 stack is
+   the emitter, the lower Metal1 strip the base and the upper Metal1 strip the
+   collector, the reverse of what `generate_probe.py`'s labels say — and
+   `net_correspondence` is the measurement: layout `E` pairs with reference
+   `B`, `B` with `C`, `C` with `E`. The capacitor's two plate nets pair
+   crossed the same way. Neither shows in the curated-deck records: that deck
+   extracts no HBT, and its cap-only reference matched at v0.7.0 with these
+   same labels. Correcting this means regenerating the probe with measured pin
+   labels, which changes `probe.gds` and with it the input hash of every
+   earlier record, so it is not done in this re-run; the measured labels
+   already exist in `layout/lna_stage1`.
+
+**So, is the T1 item 4 route open?** On the device-group stream, as far as a
+non-claiming stream can show: `layout/lna_stage1/runs/klt-0.10.0/` has the
+same engine and runset at `status: match`, 3/3 devices and 9/9 nets, every
+net paired under its own name. On this probe cell one klt gap remains
+(finding 2, with a one-line workaround) beside the cell's own two defects
+(findings 1 and 3); with that workaround applied, the runset's compare pairs
+every device and every net, and only the cell's port names fail it.
+
+**What a future item-4 claim would still need** (this probe claims nothing):
+
+- a drawn LNA stage layout — still gated on the operator's passive-realization
+  choice (DR-0011); nothing under `layout/` is the block;
+- a reference in the runset's dialect: three-terminal poly-resistor calls, and
+  no `reference.deck` while klayout-tools#8981 is open;
+- port labels that agree with the schematic's net names — measured from the
+  PDK cell, as `layout/lna_stage1` does, not assumed;
+- an answer to `power_connectivity`, which is `unchecked` in every record here
+  (a `subckt-call` reference carries its own power pins) — per T1 item 4's
+  text "unchecked" means the question was never asked, so a claim must
+  establish supply connectivity some other stated way;
+- the deck-vs-runset engine decision recorded beside the claim, per the #2864
+  ruling.
+
+### Hygiene of this run
+
+`klt env-provenance lint-envelope runs/klt-0.10.0/*.json` -> `clean: 0
+absolute path(s) in 23 file(s)`, **bare** — no `--allow-prefix` declaration,
+where the 0.9.0 run needed two to reach clean. klayout-tools#5795 (closed
+2026-11-19) is fixed at this release: `deck_file` is echoed as the
+`$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/lvs/sg13g2.lvs` token and
+`environment.klayout_binary` is the bare `klayout`.
+
+The three runset records were produced from this directory with
+
+```sh
+klt lvs runs/klt-0.10.0/<name>.request.json --deck-file <pdk-root>/ihp-sg13g2/libs.tech/klayout/tech/lvs/sg13g2.lvs --format json
+```
+
+one `<name>` per row of the table above; the other eleven commands are the
+ones the "Reproducing" block below states.
+
 ## Re-run at klt `0.9.0` + the PDK-runset LVS route (2026-11-15, issue #260) — supersedes the section below
 
 This run does two things: re-runs the full eleven-command probe at the bumped

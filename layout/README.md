@@ -27,8 +27,9 @@ What is here:
   ring — the only elements of the stage that resolve to a PDK primitive —
   drawn deterministically, with the whole chain run over them at the pinned
   klt (`drc` **clean**, `erc` supply half **clean**, `ring-check`
-  **continuous** on three layers, `economy`, plus the expected `lvs`
-  `mismatch`). Its main product is the recorded, machine-regenerable
+  **continuous** on three layers, `economy`, the curated-deck `lvs`
+  `mismatch`, and — at klt 0.10.0, issue #342 — a **`match`** on the
+  PDK-runset engine). Its main product is the recorded, machine-regenerable
   derivation of **why items 2 and 3 are not claimed** and what `spec/`
   decision would unblock them. It is not the LNA layout and cites nothing.
 - `toolchain.json` — the capability pin for the layout/ verification flow

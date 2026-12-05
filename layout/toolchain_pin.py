@@ -27,6 +27,9 @@ What it checks, and why each is a *loud* failure rather than a skipped check:
 ``resolve_pr_gds()``
     the pinned PDK's primitive GDS is present at all.
 
+``resolve_lvs_runset()``
+    the pinned PDK's own LVS runset is present at all.
+
 Standard library only, so a runner can import it before any third-party
 package is known to be installed. Nothing here runs ``klt``'s *checks* -- it
 only establishes that the pinned tool and PDK are the ones in front of us.
@@ -58,6 +61,10 @@ TOOLCHAIN_JSON = "layout/toolchain.json"
 #: their devices from. Kept here rather than in each generator so a PDK
 #: re-layout moves one string.
 PR_GDS_RELPATH = "libs.ref/sg13g2_pr/gds/sg13g2_pr.gds"
+
+#: PDK-install-relative location of the PDK's own KLayout LVS runset -- the
+#: deck ``klt lvs`` runs for ``engine: "klayout-runset"`` via ``--deck-file``.
+LVS_RUNSET_RELPATH = "libs.tech/klayout/tech/lvs/sg13g2.lvs"
 
 #: Search order for the PDK install root, after $PDK_ROOT/$PDK_PATH. These are
 #: the roots this repo's own simulation harness already resolves against.
@@ -255,6 +262,17 @@ def resolve_pr_gds(explicit: str | None = None) -> str:
     return path
 
 
+def resolve_lvs_runset() -> str:
+    """Absolute path of the pinned PDK's own LVS runset, or raise."""
+    path = os.path.join(pdk_install(), LVS_RUNSET_RELPATH)
+    if not os.path.isfile(path):
+        raise ToolchainError(
+            f"the pinned PDK install has no {LVS_RUNSET_RELPATH}; expected it "
+            f"at {path}"
+        )
+    return path
+
+
 def require_pdk_cells(layout, names) -> None:
     """Assert every cell in ``names`` exists in the already-read ``layout``.
 
@@ -289,9 +307,18 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="comma-separated extra commands to require beyond the pin",
     )
+    parser.add_argument(
+        "--print-lvs-runset",
+        action="store_true",
+        help="print the resolved path of the pinned PDK's own LVS runset "
+        "and exit, instead of running the check",
+    )
     args = parser.parse_args(argv)
 
     try:
+        if args.print_lvs_runset:
+            print(resolve_lvs_runset())
+            return 0
         pin = load_pin()
         extra = tuple(name for name in args.extra.split(",") if name)
         checked = require_commands(pin, extra, klt=args.klt)

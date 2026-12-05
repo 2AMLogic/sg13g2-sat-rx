@@ -20,7 +20,7 @@ klt 0.8.0, re-graded by `signoff.yml`): **tier none, T1 3/11 items met.**
 | 1 Design sources | met | `design/lna_stage1.sch` + derived netlist, LNA first stage only; the mixer has no design source (`signoff/block-coverage.json`) |
 | 2 Layout | unmet | `layout/lna_stage1` (#198) records why it does not claim: 1 of 18 stage elements is drawable at its designed value; the gate is a `spec/` decision record on passive realization |
 | 3 DRC clean | unmet | as item 2; the probe cell and the #198 device-group GDS both run DRC clean but cite nothing |
-| 4 LVS clean | unmet | the curated deck extracts no bipolar at any run and that route is declined by ruling; the PDK runset **does** recognise `npn13G2` as a layout device class (klt 0.9.0, #260), but reference-side conversion has no device map for subckt-call references ([klayout-tools#5796](https://github.com/2AMLogic/klayout-tools/issues/5796)), so the full compare does not reach `match` |
+| 4 LVS clean | unmet | the curated deck extracts no bipolar at any run and that route is declined by ruling. The PDK-runset route now works end to end on a real device set: at klt 0.10.0 (#342) the runset-engine compare is `match` on the `layout/lna_stage1` device-group stream, with `npn13G2` recognised on both sides. That stream is non-claiming (3 of 18 elements; `power_connectivity` `unchecked`), so what is missing for the item is the block layout; one klt gap stays open with a workaround ([klayout-tools#8981](https://github.com/2AMLogic/klayout-tools/issues/8981)) |
 | 5 Corner verification vs ratified spec | unmet | every row in `spec/row-coverage.json` is `placeholder_circuit`, `method_absent` or `no_bench` |
 | 6 Monte Carlo evidence | unmet | method qualified (`sim/hbt-mismatch-pair`, `MC_METHOD_WORKS`); row 15 is the one statistical row (DR-0007, proposed) and has no mixer to sample |
 | 7 Post-layout verification | unmet | needs items 2-4 |
@@ -64,24 +64,25 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   conversion-matrix interface probes are method feasibility only.
 - **Passives** (`sim/passive-p1`): analysis chain and synthetic controls pass;
   the EM solves are `CAPABILITY_UNAVAILABLE` (no openEMS runner).
-- **Layout chain** (`layout/probe-readiness`): the probe re-ran at the pinned
-  release klt 0.8.0 (#246) and again at 0.9.0 with the first runset-engine
-  LVS (#260, which also moved `layout/toolchain.json` to
-  `klayout-tools==0.9.0`; `signoff/` was left byte-unchanged — the tier
-  report above still grades at 0.8.0). The probe cell stays DRC clean and
-  the curated deck still extracts no bipolar at either pin, so the
+- **Layout chain** (`layout/probe-readiness`, `layout/lna_stage1`): the
+  probe re-ran at klt 0.8.0 (#246), 0.9.0 (#260) and 0.10.0 (#342, which
+  moved `layout/toolchain.json` to `klayout-tools==0.10.0`; `signoff/` was
+  left byte-unchanged — the tier report above still grades at 0.8.0). At
+  0.10.0 every curated-deck verdict reproduces: the probe cell stays DRC
+  clean and the curated deck still extracts no bipolar, so the
   curated-deck route (G1) stays **declined by ruling** and closed — a later
-  reader should not wait on it. The runset route is now measured, not
-  pending: the PDK's own runset recognises `npn13G2` as a layout device
-  class (`coverage.recognized_device_classes.layout` includes `npn13G2`, and
-  `declared_not_recognized` does not, in
-  `layout/probe-readiness/runs/klt-0.9.0/lvs-runset-simform-full.json`),
-  while the reference side has no device map for subckt-call references
-  ([klayout-tools#5796](https://github.com/2AMLogic/klayout-tools/issues/5796)),
-  so the full compare does not reach `match` and T1 item 4 stays unmet.
-  Also still open at 0.9.0: `klt ring-check` records carry no provenance
-  block
-  ([klayout-tools#5650](https://github.com/2AMLogic/klayout-tools/issues/5650)).
+  reader should not wait on it. The runset route is now measured to
+  **`match`**: on the `lna_stage1` device-group stream the PDK's own runset
+  compares all three device groups and all nine nets
+  (`layout/lna_stage1/runs/klt-0.10.0/lvs-devices-runset.json`). On the probe
+  cell the compare pairs every device and net once the request omits
+  `reference.deck`, and then fails only on the cell's own mislabelled ports
+  (`layout/probe-readiness/runs/klt-0.10.0/`). Two tool gaps closed with the
+  release: `klt ring-check` records now carry a `provenance` block
+  ([klayout-tools#5650](https://github.com/2AMLogic/klayout-tools/issues/5650))
+  and the runset envelope lints clean bare. One new gap is filed: a
+  `reference.deck` entry makes klt purge the reference capacitor
+  ([klayout-tools#8981](https://github.com/2AMLogic/klayout-tools/issues/8981)).
 - **LNA stage-1 layout study** (`layout/lna_stage1`, #198): non-claiming
   realizability study. Of the stage's 18 elements only one (`Xqr`) is drawable
   at its designed value: 8 resistors and 4 capacitors have no PDK primitive
@@ -143,7 +144,7 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
 | #38 auditor Python runtime | operator hold |
 | #4 T1 tracker | nothing — resting on `loom:blocked` as a tracking artifact by operator triage of 2026-10-15 (its park record); the body still quotes an older grade, and `signoff/tier-report.json` is the verdict |
 | LNA stage-1 passive realization — the T1 item 2/3 gate | The operator still needs to choose a resistor and capacitor implementation for layout. [DR-0011](../spec/decision-records/0011-lna-stage1-passive-realization.md), ratified on 2026-11-30, documents four candidate sets sized in `layout/lna_stage1/passive_sizing.json` and compared in `sim/lna-passive-study` (#340). Adopting a set changes the post-#79 circuit and requires fresh characterization. The study uses ideal inductors pending EM work in #110. |
-| Runset-engine reference-side conversion (the T1 item 4 gap after #260) | [klayout-tools#5796](https://github.com/2AMLogic/klayout-tools/issues/5796); upstream work, this repo files and waits |
+| T1 item 4 (LVS clean) — was waiting on the runset-engine reference conversion, [klayout-tools#5796](https://github.com/2AMLogic/klayout-tools/issues/5796), closed by PR #6131 | nothing upstream: at klt 0.10.0 the runset-engine compare is `match` on the device-group stream (#342), so the item now waits on the block layout, i.e. the passive-realization choice above. [klayout-tools#8981](https://github.com/2AMLogic/klayout-tools/issues/8981) (a `reference.deck` entry purges the reference `cap_cmim`) is open with a one-line workaround and does not block |
 
 ## Not planned
 
