@@ -8,7 +8,7 @@ _Generated: 2026-11-25T11:39:43Z (snapshot; compare against live labels)_
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a human merge decision is missing.
 
-- **#344**: passives(lna): PDK-modelled stage-1 passive-realization options, lna-passive-study record and proposed DR-0011
+_None._
 
 ## Very Important
 
@@ -32,7 +32,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#340**: spec/design: propose (select nothing) the stage-1 passive-realization decision record for resistors and capacitors, with each option sized and re-simulated on PDK models
+_None._
 
 ## PRs Awaiting Review
 
@@ -44,19 +44,18 @@ _None._
 
 PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 
-- **#344**: passives(lna): PDK-modelled stage-1 passive-realization options, lna-passive-study record and proposed DR-0011
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#38**: Auditor Capability Request: Python runtime for local harness smoke validation *(curated)* *(held)*
 - **#110**: sim: execute the prepared p1 EM campaign and reproduce frozen results *(curated)* *(held)*
-- **#340**: spec/design: propose (select nothing) the stage-1 passive-realization decision record for resistors and capacitors, with each option sized and re-simulated on PDK models *(curated)*
+- **#38**: Auditor Capability Request: Python runtime for local harness smoke validation *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#252**: Remove the inert toolchain pin subsystem: sim/harness/toolchain.py checks a pins file that has never existed *(hermit)* *(held)*
+_None._
 
 ## Epics
 
@@ -66,14 +65,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 0 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 3 |
-| Architect / Hermit proposals | 1 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 2 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

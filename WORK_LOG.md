@@ -8,6 +8,47 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #377**: feat: pin klt 0.10.0 and record the runset-engine LVS match
+- **Issue #342** (closed): layout: re-run the runset-engine LVS probe at the klt release that carries klayout-tools#5796 (subckt-call reference device map) - the T1 item 4 route
+
+### 2026-12-04
+
+- **PR #376**: Install Repo Skills 0.27.8
+
+### 2026-12-03
+
+- **PR #364**: docs(spec): correct DR-0011 Status to ratified (operator, 2026-11-30)
+- **PR #375**: docs: record live klt artifact verify of first stored manifest
+- **Issue #362** (closed): Record status: decision record 0011 was ratified by operator on 2026-11-30 (PR #344); file still reads proposed
+- **Issue #230** (closed): Live-verify first stored harness manifest with klt artifact verify (event-gated)
+
+### 2026-12-02
+
+- **PR #374**: feat: derive sim/toolchain.json from pdk-artifact.json and enforce toolchain pins
+- **PR #373**: refactor: share headroom report sections and validate small-signal references once
+- **PR #371**: refactor: consolidate klt submit loops and report-unit readers
+- **PR #368**: refactor: share stored-manifest table check and move lna_passive onto common helpers
+- **PR #369**: refactor(lna-passive-study): reuse lna_nf.parse_log
+- **PR #365**: docs: clarify DR-0011 ratification and the pending layout choice
+- **Issue #252** (closed): Remove the inert toolchain pin subsystem: sim/harness/toolchain.py checks a pins file that has never existed
+- **Issue #372** (closed): Deduplicate stage-1/stage-2 Markdown rendering, file hashing, and linearity helpers in sim/lna-headroom
+- **Issue #370** (closed): Consolidate remaining klt sim submit loops and duplicated report-unit readers onto harness.klt_driver
+- **Issue #367** (closed): Consolidate duplicated evidence-checker helpers and dead snapshot filtering in lna_passive.py
+- **Issue #366** (closed): Reuse the S-parameter measurement parser in the LNA passive study
+- **Issue #363** (closed): Index and README descriptions still call DR-0011 proposed after its 2026-11-30 ratification
+
+### 2026-11-30
+
+- **PR #344**: passives(lna): PDK-modelled stage-1 passive-realization options, lna-passive-study record and proposed DR-0011
+- **Issue #340** (closed): spec/design: propose (select nothing) the stage-1 passive-realization decision record for resistors and capacitors, with each option sized and re-simulated on PDK models
+
+### 2026-11-29
+
+- **PR #361**: refactor: route seven klt --version queries through klt_driver
+- **Issue #360** (closed): Consolidate seven duplicate klt --version queries onto harness.klt_driver.klt_client_version
+
 ### 2026-11-28
 
 - **PR #357**: chore: resync installed Loom surfaces
