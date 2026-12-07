@@ -7,13 +7,18 @@ name: ci
 # negative-control modes; it commits/uploads no evidence. signoff.yml (the
 # manifest re-grade) is a separate workflow and is not touched by this one.
 #
-# Runs on every push and every pull request. No job cancels another run: a
-# slow correct job beats a clever fast one, and a distinct commit's verdict
-# must exist.
+# Runs on pushes to main and on every pull request (avoiding duplicate branch-
+# push + PR runs). A newer push to a PR supersedes the older PR run; runs on
+# main are never cancelled so every merged commit gets a verdict.
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -206,70 +211,71 @@ jobs:
       - name: Selftest (sabotaged-corner and bad-deck negative controls)
         run: sim/characterize.sh selftest
 
-      # mixer-topology-feasibility is NOT enumerated by sim/characterize.sh
-      # (issue #63); its local, non-recording controls run here as explicit
-      # steps, after the model-integrity verification above. The full `collect`
-      # campaign stays off hosted CI. Pure stdlib + the in-repo harness, so no
-      # extra pip install is needed. A nonzero exit fails the step; green means
-      # only that the decks netlist, simulate on the pinned models and extract
-      # correctly, not that any topology meets the spec or a drive was chosen.
-      - name: Mixer-topology smoke (real candidate decks, pinned models, analytic extraction; records nothing)
-        run: python3 sim/mixer-topology-feasibility/run.py smoke
-
-      - name: Mixer-topology selftest (analytic IIP3, process sensitivity, sabotage, mismatch seeds, invalid measurements; records nothing)
-        run: python3 sim/mixer-topology-feasibility/run.py selftest
-
-      # lna-match-tradeoff (issue #74): local single-point controls only (pad
-      # closed form at 27 / -40 C, baseline reproduction against the
-      # lna-sparam-nf record, bound model check, alterparam cross-check, op
-      # invariance, process sensitivity). Records nothing; the PVT campaign
-      # stays on the batch fleet.
-      - name: LNA match-tradeoff smoke (pinned models; records nothing)
-        run: python3 sim/lna-match-tradeoff/run.py smoke
-
-      # passive-p1 (issue #83): the synthetic numerical controls of the passive
-      # analysis chain (known-answer, wrong-value, malformed-input, synthetic
-      # pipeline). No openEMS, no PDK passive model; one local ngspice -b per
-      # check. NO --write-record, so nothing is published. A missing dependency
-      # (SciPy included), a crash or a failed control exits nonzero and fails the
-      # job. A pass does NOT establish EM convergence and does NOT qualify p1.
-      - name: Passive-p1 synthetic numerical controls (known-answer, wrong-value, malformed, pipeline; records nothing)
+      # Independent ngspice smoke and negative-control checks (issues #63, #74,
+      # #83, #104, #111, #122): each writes only to its own gitignored scratch
+      # or TemporaryDirectory and records nothing (NO --write-record). Run
+      # concurrently across up to 4 vCPUs with deterministic buffered logs;
+      # any non-zero exit fails the step.
+      - name: Independent ngspice smoke & control checks in parallel (records nothing)
         run: |
+          set -euo pipefail
           pip install -r requirements-sim.txt
-          python3 sim/passive-p1/scripts/controls.py all
+          logdir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/sim-smoke-logs.XXXXXX")"
+          trap 'rm -rf "$logdir"' EXIT
+          pids=()
+          labels=()
+          logs=()
 
-      # mixer-cm-interface-probe (issue #104): the real known-answer ideal-mixer
-      # control and its four sabotages (gain, drop_image, image_sign, wrong_lo) on
-      # the pinned ngspice, five sequential single-point runs (~1 min). The helper
-      # asserts structured control results (pinned executable ran, positive control
-      # passes, every sabotage fails on a measured check); run_probe.py's exit code
-      # cannot, since a missing binary exits 0. It asserts no overall interface
-      # status (BLOCKED/PARTIAL noise interfaces stay a legitimate outcome), writes
-      # under a temp dir only, and records nothing: not evidence, not METHOD_VALIDATION.
-      - name: Mixer CM-probe control + sabotages on pinned ngspice (records nothing)
-        run: python3 sim/mixer-cm-interface-probe/ci_assert.py
+          run_bg() {
+            local idx="$1" label="$2"
+            shift 2
+            local log="$logdir/$(printf '%02d' "$idx").log"
+            labels+=("$label")
+            logs+=("$log")
+            "$@" >"$log" 2>&1 &
+            pids+=($!)
+          }
 
-      # mixer-pumped-rf-admittance (issue #111): ONE controls-only ngspice run (passive
-      # RC + ideal modulated known answers, no DUT, no PDK models, ~20 s), then the
-      # positive controls and the current_sign / omit_image / no_baseline extraction
-      # sabotages are evaluated on that log. Asserts structured results (pinned
-      # executable ran, controls pass, every sabotage fails an expected measured
-      # check). Temp dir only; records nothing; says nothing about the DUT or row 5.
-      - name: Mixer pumped RF-admittance controls + sabotages on pinned ngspice (records nothing)
-        run: python3 sim/mixer-pumped-rf-admittance/ci_assert.py
+          # Wait until fewer than $max_jobs children are active (portable bash).
+          throttle() {
+            local max_jobs="$1"
+            while [ "$(jobs -rp | wc -l)" -ge "$max_jobs" ]; do
+              sleep 0.2
+            done
+          }
 
-      # lna-linearity (issue #122): ONE reduced cubic-only control deck (the plan's
-      # analytic control circuit on a reduced sweep subset), generated by the bench's
-      # own generator and executed in ONE pinned ngspice process (~2 min, no DUT, no
-      # PDK models, bounded timeout). The measured log goes through the bench's own
-      # extractor against the closed-form known answers (IIP3, P1dB, gain), and two
-      # extraction-side sabotages (amplitude scale, power-axis shift) must each fail
-      # their intended measured check. Asserts pinned executable identity, completion
-      # and finite marks: a missing simulator, wrong version or truncated output fails.
-      # Temp dir only; records nothing. Green qualifies the measurement method between
-      # fleet campaigns only -- not a record, not a DUT result, not a row-7/8 claim.
-      - name: LNA cubic-linearity control + sabotages on pinned ngspice (records nothing)
-        run: python3 sim/lna-linearity/ci_assert.py
+          max_jobs="$(nproc 2>/dev/null || echo 4)"
+          [ "$max_jobs" -gt 4 ] && max_jobs=4
+
+          # Each check runs in its own isolated temp/scratch dir; none writes evidence.
+          throttle "$max_jobs"; run_bg 1 "Mixer CM-probe control + sabotages" \
+            python3 sim/mixer-cm-interface-probe/ci_assert.py
+          throttle "$max_jobs"; run_bg 2 "Mixer-topology smoke" \
+            python3 sim/mixer-topology-feasibility/run.py smoke
+          throttle "$max_jobs"; run_bg 3 "Mixer-topology selftest" \
+            python3 sim/mixer-topology-feasibility/run.py selftest
+          throttle "$max_jobs"; run_bg 4 "LNA cubic-linearity control + sabotages" \
+            python3 sim/lna-linearity/ci_assert.py
+          throttle "$max_jobs"; run_bg 5 "Mixer pumped RF-admittance controls + sabotages" \
+            python3 sim/mixer-pumped-rf-admittance/ci_assert.py
+          throttle "$max_jobs"; run_bg 6 "Passive-p1 synthetic numerical controls" \
+            python3 sim/passive-p1/scripts/controls.py all
+          throttle "$max_jobs"; run_bg 7 "LNA match-tradeoff smoke" \
+            python3 sim/lna-match-tradeoff/run.py smoke
+
+          failed=0
+          for i in "${!pids[@]}"; do
+            rc=0
+            wait "${pids[$i]}" || rc=$?
+            echo "::group::${labels[$i]} (exit ${rc})"
+            cat "${logs[$i]}"
+            echo "::endgroup::"
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::${labels[$i]} failed with exit ${rc}"
+              failed=1
+            fi
+          done
+          exit "$failed"
 
       - name: No evidence record or tracked file was created or changed
         run: |

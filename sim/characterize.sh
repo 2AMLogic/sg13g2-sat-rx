@@ -101,6 +101,22 @@ if ! python3 -m harness.cli verify-pdk "${VERIFY_ARGS[@]}"; then
   exit 2
 fi
 
+# Local concurrency for non-recording modes (smoke/selftest): up to 2 workers
+# per grid (harness.cli's MAX_LOCAL_JOBS), plus --parallel-halves on selftest
+# when >= 4 CPUs are available so normal and sabotaged grids run concurrently
+# in their disjoint _selftest/{normal,sabotaged} workdirs.
+CPUS=1
+if command -v nproc >/dev/null 2>&1; then
+  CPUS="$(nproc)"
+elif command -v sysctl >/dev/null 2>&1; then
+  CPUS="$(sysctl -n hw.ncpu 2>/dev/null || echo 1)"
+fi
+LOCAL_JOBS="${HARNESS_LOCAL_JOBS:-$(( CPUS >= 2 ? 2 : 1 ))}"
+SELFTEST_EXTRA=()
+if [ "${LOCAL_JOBS}" -ge 2 ] && [ "${CPUS}" -ge 4 ]; then
+  SELFTEST_EXTRA+=(--parallel-halves)
+fi
+
 FAILURES=0
 
 for exp in "${HARNESS_EXPERIMENTS[@]}"; do
@@ -121,7 +137,7 @@ for exp in "${HARNESS_EXPERIMENTS[@]}"; do
       # gate failure refuses the record.
       SMOKE_TEMPS=()
       [ "${exp}" = "mixer-conversion-iip3" ] && SMOKE_TEMPS=(--temperatures=-40.0,27.0)
-      python3 -m harness.cli run "${exp}" --corners hbt_typ "${SMOKE_TEMPS[@]}" --no-write --smoke-subset --backend local
+      python3 -m harness.cli run "${exp}" --corners hbt_typ "${SMOKE_TEMPS[@]}" --no-write --smoke-subset --backend local --jobs "${LOCAL_JOBS}"
       status=$?
       if [ "${status}" -ne 0 ]; then
         echo "--- ${exp}: smoke FAILED (exit ${status}) ---" >&2
@@ -135,7 +151,7 @@ for exp in "${HARNESS_EXPERIMENTS[@]}"; do
       python3 -m harness.cli run "${exp}" --corners hbt --backend "${HARNESS_BACKEND:-batch}"
       ;;
     selftest)
-      python3 -m harness.cli selftest "${exp}" --corners hbt
+      python3 -m harness.cli selftest "${exp}" --corners hbt --jobs "${LOCAL_JOBS}" "${SELFTEST_EXTRA[@]}"
       ;;
   esac
   status=$?
