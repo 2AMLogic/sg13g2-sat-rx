@@ -27,6 +27,7 @@ block-specific descendant.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import datetime as _dt
 import shutil
 import sys
@@ -489,8 +490,15 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         return 2
 
     workdir = Path(args.workdir) if args.workdir else tb.experiment_dir / "_selftest"
-    normal_results = run_grid(tb, pdk, normal_points, workdir / "normal", jobs=args.jobs)
-    sabotaged_results = run_grid(tb, pdk, sabotaged_points, workdir / "sabotaged", jobs=args.jobs)
+    if args.parallel_halves and args.jobs > 1:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_norm = pool.submit(run_grid, tb, pdk, normal_points, workdir / "normal", jobs=args.jobs)
+            f_sab = pool.submit(run_grid, tb, pdk, sabotaged_points, workdir / "sabotaged", jobs=args.jobs)
+            normal_results = f_norm.result()
+            sabotaged_results = f_sab.result()
+    else:
+        normal_results = run_grid(tb, pdk, normal_points, workdir / "normal", jobs=args.jobs)
+        sabotaged_results = run_grid(tb, pdk, sabotaged_points, workdir / "sabotaged", jobs=args.jobs)
 
     measure_names = list(tb.measure)
     normal_sensitivity = axis_sensitivity(normal_results, measure_names)
@@ -587,6 +595,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_selftest.add_argument("--jobs", type=int, default=1,
                             help=f"concurrent local ngspice processes (max {MAX_LOCAL_JOBS})")
+    p_selftest.add_argument(
+        "--parallel-halves", action="store_true",
+        help="run the normal and sabotaged grids concurrently in disjoint workdirs "
+             "(up to 2 * --jobs ngspice processes; intended for multi-vCPU CI runners)",
+    )
     p_selftest.add_argument("--workdir", default="")
     p_selftest.set_defaults(func=cmd_selftest)
 
