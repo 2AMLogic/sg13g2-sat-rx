@@ -24,7 +24,7 @@
         "role": "testbench",
         "path": "sim/characterize.sh",
         "passed": true,
-        "content_hash": "sha256:7f4eb4d33affe9a7acc669ad554a38988027cec8766fb8db04a17e69c7497361"
+        "content_hash": "sha256:d0d154e0b378d1bb17f41d143a3b7a6425c270cf96944f495b85084b79154a50"
       },
       {
         "check": "present",
