@@ -8,6 +8,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #379**: ci: deduplicate branch-push runs and parallelize sim-smoke ngspice controls
+
 ### 2026-12-05
 
 - **PR #377**: feat: pin klt 0.10.0 and record the runset-engine LVS match
