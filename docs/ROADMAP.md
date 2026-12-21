@@ -71,8 +71,9 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   `no acceptable drive in declared sweep`. NF method: `MODEL_ABSENT`
   (no intrinsic device noise in `.tran`). Pumped-admittance and
   conversion-matrix interface probes are method feasibility only.
-- **Passives** (`sim/passive-p1`): analysis chain and synthetic controls pass;
-  the EM solves are `CAPABILITY_UNAVAILABLE` (no openEMS runner).
+- **Passives** (`sim/passive-p1`): analysis chain and synthetic controls pass.
+  The recorded EM outcome is `CAPABILITY_UNAVAILABLE` because the runner
+  lacked openEMS.
   `sim/lna-passive-study` (#340) sized four candidate resistor and capacitor
   sets from the PDK models and re-simulated each against a same-deck
   ideal-passive control, with ideal inductors and no spec-row claim; it is the
@@ -96,16 +97,21 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
 
 ## Now
 
-Every open issue carries `loom:blocked` (tracker read 2026-12-21), so nothing
-here is dispatchable until one of the two gates below moves.
+Every open issue carries `loom:blocked` as of 2026-12-21. The two priorities
+below govern the LNA passives. The PCell work (#341) and the Auditor runtime
+check (#38) have independent prerequisites listed under **Blocked and waiting**.
 
-1. **Run the p1 EM campaign as a batch job** (#110). The operator ruled on
-   2026-12-06 (recorded on the issue): run the prepared openEMS campaign as a
-   repo-script job on the batch fleet rather than on a dedicated runner, and
-   commit the outputs, the job envelope and the spend; if openEMS is missing
-   from the job image, file that upstream and park on it. The issue still
-   carries `loom:blocked`. *Done when:* a real-solve record replaces
-   `CAPABILITY_UNAVAILABLE` in `sim/passive-p1/records/`, whatever its status.
+1. **Run the p1 EM campaign on Spot once the image is ready.** The operator
+   selected a Spot repo-script job on 2026-12-06. On December 7,
+   [#110](https://github.com/2AMLogic/sg13g2-sat-rx/issues/110) was parked on
+   [2AMLogic/2am#8027](https://github.com/2AMLogic/2am/issues/8027#issuecomment-7482556078).
+   Submit the campaign after the operator publishes the heavy AMI and records
+   a passing cold openEMS bootstrap and cavity smoke test on that image.
+   Commit the outputs, job envelope and spend. To complete #110, append the
+   real-solve outcome, whatever its status, to `sim/passive-p1/records/` with
+   its schema-2 frozen solver package. Independently reproduce the published
+   metrics and comparison from that package. The earlier
+   `CAPABILITY_UNAVAILABLE` record stays in place.
 2. **Choose the stage-1 passive set** (operator call, see Open direction
    questions). [DR-0011](../spec/decision-records/0011-lna-stage1-passive-realization.md)
    is ratified but selects nothing; it prefers `rppd` for the bias ladder and
@@ -147,14 +153,14 @@ here is dispatchable until one of the two gates below moves.
 
 | What | Waiting on |
 |---|---|
-| #110 p1 EM campaign | execution under the 2026-12-06 operator ruling (Now 1); the issue still rests on `loom:blocked` |
+| #110 p1 EM campaign | [2AMLogic/2am#8027](https://github.com/2AMLogic/2am/issues/8027) is open. Submit the Spot job after the operator publishes the heavy AMI and records a passing openEMS bootstrap and cavity smoke test on it. |
 | Stage-1 layout — the T1 item 2/3/4/11 gate | the operator's choice among the DR-0011 candidate sets (sized in `layout/lna_stage1/passive_sizing.json`, compared in `sim/lna-passive-study`); the inductor half is deferred to #110 / DR-0005 |
 | #341 draw `Xq1`/`Xq2` as the designed `npn13G2 Nx=8` | a PDK tree with a populated PCell shim on the workers (`klt pdk find` reporting `pcell_shim: present`); the issue names the upstream tracker. Independent of the passive choice, and non-claiming |
 | DR-0001, 0004, 0006, 0007, 0008, 0009, 0010 | two-key ratification; no key has been turned on any of them |
 | DR-0008 validation plan | separate authorization of simulation spend, which the record does not grant |
 | #38 auditor Python runtime | the next Auditor run's fresh-session check, per the operator ruling of 2026-12-06 on the issue |
 | #4 T1 tracker | nothing — resting on `loom:blocked` as a tracking artifact by operator triage of 2026-10-15; the body still quotes an older grade, and `signoff/tier-report.json` is the verdict |
-| T1 item 4 (LVS clean) | nothing upstream: at klt 0.10.0 the runset-engine compare is `match` on the device-group stream (#342), so the item waits on the block layout. [klayout-tools#8981](https://github.com/2AMLogic/klayout-tools/issues/8981) is open with a one-line workaround and does not block |
+| T1 item 4 (LVS clean) | The block layout. The device-group stream reached `match` under the PDK runset (#342). On this repo's pinned klt 0.10.0, the probe-cell run omitted `reference.deck` to pair the capacitor. Upstream closed [klayout-tools#8981](https://github.com/2AMLogic/klayout-tools/issues/8981) as completed on 2026-12-05. |
 
 ## Not planned
 
