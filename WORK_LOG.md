@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #389**: test: share lna-sparam-nf ingest fixtures and reports
+- **Issue #388** (closed): tests: share the lna-sparam-nf ingest setup between test_run_notes and test_run_pdk_artifact
+
 ### 2026-12-21
 
 - **PR #383**: docs: refresh the roadmap to 2026-12-21
@@ -200,28 +205,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #229** (closed): Follow-on from PR #227: live-verify stored harness evidence with klt artifact verify
 - **PR #227**: feat(sim): store new harness evidence in the artifact store, commit manifests
 - **Issue #226** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-22
-
-- **PR #224**: refactor(sim): share MARK-log parsing and pdk_integrity in harness.provenance
-- **Issue #223** (closed): Consolidate MARK-log parser and pdk_integrity duplicated across sim probe drivers
-
-### 2026-10-20
-
-- **PR #220**: refactor: drop unreachable hbt-mismatch-pair statuses and evaluate_failure
-- **Issue #219** (closed): Remove unreachable hbt-mismatch-pair statuses and the unused evaluate_failure()
-- **PR #216**: test: share run/commit/edit_json/assertFails helpers across evidence-checker tests
-- **Issue #215** (closed): Share duplicated run/commit/edit_json/assertFails helpers across evidence-checker tests
-- **PR #214**: test: surface git output when evidence-format fixture commands fail
-- **Issue #213** (closed): test flake: test_history_deleting_corner_log_fails errors in fixture git clone on evidence-formats job
-- **PR #210**: refactor: share record-commit check across evidence adapters, drop dead helpers
-- **Issue #209** (closed): Dedupe evidence-adapter commit check and remove dead imports/helpers
-- **PR #206**: refactor(sim): share klt corner-log resolution via klt_driver.corner_log_path
-- **Issue #204** (closed): Consolidate six copies of klt corner-log resolution into klt_driver
-- **PR #205**: docs(spec): record third source-retrieval attempt for DR-0008
-- **PR #203**: docs(spec): record second citation retrieval attempt for DR-0008 sources
-
-### 2026-10-19
-
-- **PR #201**: docs(spec): propose DR-0008 comparing mixer LO-drive paths (Part of #68)
 
