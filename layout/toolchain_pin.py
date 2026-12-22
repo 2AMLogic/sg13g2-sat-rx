@@ -66,11 +66,12 @@ PR_GDS_RELPATH = "libs.ref/sg13g2_pr/gds/sg13g2_pr.gds"
 #: deck ``klt lvs`` runs for ``engine: "klayout-runset"`` via ``--deck-file``.
 LVS_RUNSET_RELPATH = "libs.tech/klayout/tech/lvs/sg13g2.lvs"
 
-#: Search order for the PDK install root, after $PDK_ROOT/$PDK_PATH. These are
-#: the roots this repo's own simulation harness already resolves against.
+#: After $PDK_ROOT/$PDK_PATH, try the simulation harness's home and system
+#: roots, then the readiness probe's legacy Ubuntu install.
 PDK_ROOT_CANDIDATES = (
     "~/share/pdk",
     "/usr/share/pdk",
+    "/home/ubuntu/share/pdk",
 )
 
 #: Install subtree inside a PDK root (``sim/pdk-artifact.json``'s
