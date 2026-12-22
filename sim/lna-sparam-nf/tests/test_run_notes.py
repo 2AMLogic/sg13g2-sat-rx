@@ -18,122 +18,19 @@ No PDK, no simulator, no klt, no broker.
 from __future__ import annotations
 
 import argparse
-import importlib.util
-import json
-import sys
-from pathlib import Path
 
 import pytest
+from sparam_ingest_fakes import (
+    FAKE_PDK,
+    IDENTITY,
+    REAL_KLT_CLIENT_VERSION,
+    REAL_PREFLIGHT,
+    _write_reports,
+    run,
+)
+from sparam_ingest_fakes import local_install_matches as local_install_matches  # noqa: PLC0414 (pytest fixture)
 
-BENCH = Path(__file__).resolve().parents[1]
-SIM = BENCH.parent
-for p in (str(SIM), str(BENCH)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-from harness.corners import resolve_corners, supply_points  # noqa: E402
-from harness import pdkartifact  # noqa: E402
-from harness.testbench import load as load_tb  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location("lna_sparam_nf_run", BENCH / "run.py")
-run = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(run)
-
-FAKE_PDK = object()
-IDENTITY = {"status": "verified", "upstream_commit": "a" * 40, "manifest_sha256": "b" * 64}
 OLD_RECORD = "20261010-012923-6cad7fc"
-
-MANIFEST = json.loads((SIM / "pdk-artifact.json").read_text())
-PINNED = MANIFEST["files"]
-MODEL_LIB = MANIFEST["model_lib"]
-
-import importlib.util as _ilu  # noqa: E402
-
-_spec2 = _ilu.spec_from_file_location(
-    "harness_test_evidence_store", SIM / "harness" / "tests" / "test_evidence_store.py")
-_mod = _ilu.module_from_spec(_spec2)
-_spec2.loader.exec_module(_mod)
-fake_klt = _mod.fake_klt
-
-REAL_PREFLIGHT = run.store_mod.preflight  # captured before any test patches it
-REAL_PUT = run.store_mod.put_files  # captured before any test patches it
-REAL_KLT_CLIENT_VERSION = run.klt_driver.klt_client_version  # captured before any test patches it
-
-
-def _staged_assets():
-    out = []
-    for rel, digest in sorted(PINNED.items()):
-        name = rel.rsplit("/", 1)[-1]
-        if rel == MODEL_LIB:
-            out.append({"name": name, "field": "models.lib", "kind": "library",
-                        "sha256": "c" * 64, "rewritten": True, "source_sha256": digest})
-        else:
-            out.append({"name": name, "field": "models.lib", "kind": "dependency",
-                        "sha256": digest, "rewritten": False})
-    return out
-
-
-def _good_env(job="klt-sim-000000000001"):
-    return {
-        "engine": "ngspice", "engine_version": "46",
-        "models_lib_sha256": PINNED[MODEL_LIB],
-        "staged_model_inputs": _staged_assets(),
-        "remote": {"provider": "aws-batch-fleet", "job_id": job, "runner_klt_version": "0.7.0",
-                   "client_klt_version": "0.7.0", "runner_compatibility": "match"},
-    }
-
-
-class _TbIn:
-    """The real lna-sparam-nf testbench with its evidence tree moved to tmp."""
-
-    def __init__(self, tb, exp):
-        self._tb, self.experiment_dir = tb, exp
-
-    def __getattr__(self, name):
-        return getattr(self._tb, name)
-
-
-def _write_reports(tmp_path, tb):
-    """One klt report per supply, 9 corners each, logs with every measurement."""
-    reports = []
-    for vdd in supply_points(tb.nominal_supply_v, tb.supply_tolerance):
-        tag = f"{vdd:.2f}v"
-        out = tmp_path / f"out_{tag}"
-        out.mkdir()
-        corners = []
-        for c in resolve_corners(list(tb.corners)):
-            for t in tb.temperatures_c:
-                log = out / f"{c.name}_{t}.log"
-                log.write_text("\n".join(f"m_{n} = 1.0" for n in tb.measure) + "\n")
-                corners.append({"process": c.name, "temperature_c": t,
-                                "artifacts": {"log": str(log)}, "runtime_s": 1.0})
-        path = tmp_path / f"report_{tag}.json"
-        path.write_text(json.dumps({"status": "ok", "corners": corners,
-                                    "environment": _good_env(f"klt-sim-{tag}")}))
-        (tmp_path / f"body_{tag}.spice").write_text(run.klt_body(tb, vdd))
-        reports.append((vdd, path))
-    return reports
-
-
-@pytest.fixture
-def local_install_matches(monkeypatch, tmp_path):
-    """Local install on the pin; nothing may touch the real evidence tree."""
-    monkeypatch.setattr(run, "_pdk", lambda: FAKE_PDK)
-    monkeypatch.setattr(run.pdkartifact, "verified_identity", lambda pdk, sim: IDENTITY)
-    monkeypatch.setattr(run.klt_driver, "klt_client_version", lambda cmd: "klt 0.7.0")
-    monkeypatch.setattr(run, "ngspice_version", lambda: "ngspice-46")
-    monkeypatch.setattr(run, "git_provenance", lambda root: {"commit": "0" * 40, "short": "0000000"})
-    tb = _TbIn(load_tb(BENCH), tmp_path / "exp")
-    (tb.experiment_dir / "records").mkdir(parents=True)
-    monkeypatch.delenv("KLT_ARTIFACT_BROKER", raising=False)  # never the real store
-    monkeypatch.setattr(run.harness_cli, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(run.harness_cli, "STAGE_DIR", tmp_path / "stage")
-    monkeypatch.setattr(run.store_mod, "preflight", lambda *a, **k: None)
-    objects = {}
-    monkeypatch.setattr(
-        run.store_mod, "put_files",
-        lambda files, root, klt="klt": REAL_PUT(files, root, klt=klt, run=fake_klt(objects)))
-    return tb
 
 
 def _capture_record(monkeypatch):
