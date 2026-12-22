@@ -22,6 +22,10 @@ import argparse
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from toolchain_pin import ToolchainError, require_pdk_cells, resolve_pr_gds
+
 try:
     import klayout.db as kdb
 except ImportError:
@@ -46,27 +50,6 @@ DBU_PER_UM = 1000
 
 # PDK primitive cells this probe instances (from sg13g2_pr.gds)
 PR_CELLS = ("npn13G2", "cmim", "rsil", "ptap")
-
-DEFAULT_PR_GDS_CANDIDATES = (
-    "/home/ubuntu/share/pdk/ihp-sg13g2/libs.ref/sg13g2_pr/gds/sg13g2_pr.gds",
-    os.path.expanduser(
-        "~/share/pdk/ihp-sg13g2/libs.ref/sg13g2_pr/gds/sg13g2_pr.gds"
-    ),
-)
-
-
-def find_pr_gds(explicit):
-    if explicit:
-        if not os.path.isfile(explicit):
-            sys.exit(f"error: --pr-gds not found: {explicit}")
-        return explicit
-    for cand in DEFAULT_PR_GDS_CANDIDATES:
-        if os.path.isfile(cand):
-            return cand
-    sys.exit(
-        "error: sg13g2_pr.gds not found at any default candidate; pass "
-        "--pr-gds /path/to/ihp-sg13g2/libs.ref/sg13g2_pr/gds/sg13g2_pr.gds"
-    )
 
 
 def rect(cell, layer, x1, y1, x2, y2):
@@ -147,9 +130,7 @@ def build(pr_gds, out_path):
     # Read the PDK primitives into this layout so the pr cells can be
     # instanced directly; unused cells are pruned before writing.
     ly.read(pr_gds)
-    for name in PR_CELLS:
-        if ly.cell(name) is None:
-            sys.exit(f"error: cell '{name}' not found in {pr_gds}")
+    require_pdk_cells(ly, PR_CELLS)
 
     top = ly.create_cell("probe_readiness")
 
@@ -217,14 +198,19 @@ def build(pr_gds, out_path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pr-gds", default=None,
-                    help="path to sg13g2_pr.gds (default: search standard PDK roots)")
+                    help="path to sg13g2_pr.gds (default: search PDK_ROOT, "
+                         "PDK_PATH, then standard install locations)")
     ap.add_argument("--out", default=None,
                     help="output GDS path (default: probe.gds next to this script)")
     args = ap.parse_args()
-    pr_gds = find_pr_gds(args.pr_gds)
     out = args.out or os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe.gds")
-    build(pr_gds, out)
+    try:
+        build(resolve_pr_gds(args.pr_gds), out)
+    except ToolchainError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
