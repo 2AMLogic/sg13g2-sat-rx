@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-22
 
+- **PR #391**: fix(layout): share PDK discovery and primitive checks with the readiness probe
+- **Issue #385** (closed): layout: retire the readiness probe's separate PDK path and primitive checks
 - **PR #389**: test: share lna-sparam-nf ingest fixtures and reports
 - **Issue #388** (closed): tests: share the lna-sparam-nf ingest setup between test_run_notes and test_run_pdk_artifact
 
