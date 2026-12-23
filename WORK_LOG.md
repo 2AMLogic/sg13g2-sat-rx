@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #387**: Bump Repo Skills 0.29.20 -> 0.29.29
+
 ### 2026-12-22
 
 - **PR #391**: fix(layout): share PDK discovery and primitive checks with the readiness probe
@@ -200,11 +204,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #235**: chore: pin klayout-tools 0.8.0 for signoff grading and toolchain record
 - **Issue #234** (closed): Bump klayout-tools pin 0.5.0, 0.7.0, b770c86e0e96 → 0.8.0
 - **Issue #68** (closed): spec: decision-record proposal after #61 (no acceptable LO drive at any declared mixer-core sizing)
-
-### 2026-10-23
-
-- **PR #231**: docs(manifests): record klt artifact delete/prune gap with upstream link
-- **Issue #229** (closed): Follow-on from PR #227: live-verify stored harness evidence with klt artifact verify
-- **PR #227**: feat(sim): store new harness evidence in the artifact store, commit manifests
-- **Issue #226** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 

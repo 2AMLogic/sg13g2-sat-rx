@@ -2,6 +2,13 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-23
+
+- **PR #231**: docs(manifests): record klt artifact delete/prune gap with upstream link
+- **Issue #229** (closed): Follow-on from PR #227: live-verify stored harness evidence with klt artifact verify
+- **PR #227**: feat(sim): store new harness evidence in the artifact store, commit manifests
+- **Issue #226** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
+
 ### 2026-10-22
 
 - **PR #224**: refactor(sim): share MARK-log parsing and pdk_integrity in harness.provenance
