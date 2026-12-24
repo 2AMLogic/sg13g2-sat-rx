@@ -410,12 +410,12 @@ def _p1db_cell(q: dict) -> str:
 
 
 def _gap_cell(x) -> str:
-    return "n/a" if x is None else f"{x:g}"
+    return "n/a" if x is None else f"{x:.1f}"
 
 
 def _small_signal_tables(ss: dict, cids: list[str]) -> list[str]:
     ms = {cids[0]: ss["measurements"], cids[1]: ss["reference"]}
-    L = ["| quantity (analysis) |" + " | ".join(f"{c} lo / mid / hi (17.7 / 19.45 / 21.2 GHz)" for c in cids) + " |",
+    L = ["| quantity (analysis) | " + " | ".join(f"{c} lo / mid / hi (17.7 / 19.45 / 21.2 GHz)" for c in cids) + " |",
          "|---|" + "---|" * len(cids)]
     for label, pre in (("S11 dB (AC)", "s11_db"), ("S21 dB (AC)", "s21_db"), ("S22 dB (AC)", "s22_db"),
                        ("S12 dB (AC)", "s12_db"), ("k (AC)", "k"), ("|Delta| (AC)", "d"), ("mu (AC)", "mu"),
@@ -463,11 +463,14 @@ def render_md_v3(rid: str, status: str, rec: dict) -> str:
          _ctl_line("single tone (P1dB)", {**ctl, "result": {"status": "ok"}}),
          f"- Baseline C00 vs `{bl['record']}`: **{'REPRODUCED' if bl['reproduced'] else 'NOT REPRODUCED'}** (tolerances {bl['tolerances']})"]
     L += _baseline_placements(bl, "reference")
-    rejected = sum(len(c["points_outside_limits_dbm"]) for per in neg["per_placement"].values() for c in per.values())
-    bad = [f"{cid} {n}" for cid, per in neg["per_placement"].items() for n, c in per.items() if not c["ok"]]
+    per_all = [(cid, n, c) for cid, per in neg["per_placement"].items() for n, c in per.items()]
+    rejected = sum(len(c["points_outside_limits_dbm"]) for _, _, c in per_all)
+    bad = [f"{cid} {n}" for cid, n, c in per_all if not c["ok"]]
+    gapped = [f"{cid} {n}" for cid, n, c in per_all if c["points_outside_limits_dbm"] and not c["contiguous_from_first_violation"]]
     L += [f"- Negative control (a point outside the voltage limits is rejected and not fitted): **{'PASS' if neg['pass'] else 'FAIL'}** "
           f"({rejected} sweep points outside the limits in the table, every one excluded by the P1dB fit with the extractor's own "
-          f"reason, contiguous from each first violation, none inside a fit bracket; exercised: {str(neg['exercised']).lower()}"
+          f"reason, none inside a fit bracket; exercised: {str(neg['exercised']).lower()}"
+          f"{'; broken points not contiguous from the first violation at ' + ', '.join(gapped) if gapped else ''}"
           f"{'; failed at ' + ', '.join(bad) if bad else ''})"]
     L += _dc_allocation(rec["candidates"])
     L += ["", "## Single-tone stress-qualified outcomes (all candidates, gate-failing ones included)", "",
@@ -484,7 +487,7 @@ def render_md_v3(rid: str, status: str, rec: dict) -> str:
         k = c["candidate"]
         for n, p in c["placements"].items():
             s_, q, free = p["stress"], p["p1db"], p["limit_free_p1db"]
-            fc = _p1db_cell(free) + ("" if free["status"] == "ok" else f" (above sweep top)" if free["status"] == "bounded" else "")
+            fc = _p1db_cell(free) + (" (above sweep top)" if free["status"] == "bounded" else "")
             L.append(f"| {cid} | {k['r2b_ohm']:g} | {k['rd_ohm']:g} | {n} | {_f(p['baseline_gain_db'])} | "
                       f"{_f(c['gates']['gain_loss_db'].get(n), '{:.2f}')} | {_f(s_['stress_free_pin_dbm'], '{:g}')} | "
                       f"{_f(s_['first_violation_pin_dbm'], '{:g}')} | {s_['limit_identity'] or 'none in sweep'} | "
@@ -512,8 +515,8 @@ def render_md_v3(rid: str, status: str, rec: dict) -> str:
         L += _small_signal_tables(ext["small_signal"], [sel, bid])
         for c in (sel, bid):
             m = ext["small_signal"]["measurements" if c == sel else "reference"]
-            L += [f"| op: {c} V_CE Q1 / Q2 V (op) | {m['q1_vce']:.3f} / {m['q2_vce']:.3f} | | | |",
-                  f"| op: {c} Ic/(3 mA x Nx) Q1 / Q2 (op) | {m['q1_icfrac']:.3f} / {m['q2_icfrac']:.3f} | | | |"]
+            L += [f"| op: {c} V_CE Q1 / Q2 V (op) | {m['q1_vce']:.3f} / {m['q2_vce']:.3f} | |",
+                  f"| op: {c} Ic/(3 mA x Nx) Q1 / Q2 (op) | {m['q1_icfrac']:.3f} / {m['q2_icfrac']:.3f} | |"]
         L.append("")
         ss = ext["small_signal"]
         if ss["vs_baseline"] is not None:
@@ -545,15 +548,16 @@ def _row8_sentence(st: dict, rec: dict, tgt: float) -> str:
     gs = " / ".join(_gap_cell(gaps[n]) for n in ("low", "mid", "high"))
     sf = st["stress_free_pin_dbm"]
     base = (f"{cid}{gate}: stress-free {sf['low']:g} / {sf['mid']:g} / {sf['high']:g} dBm (worst {st['worst_stress_free_pin_dbm']:g} dBm, "
-            f"{st['gap_to_target_db']:+.0f} dB from {tgt:g} dBm), gain cost {loss['low']:.2f} / {loss['mid']:.2f} / {loss['high']:.2f} dB "
+            f"{abs(st['gap_to_target_db']):.0f} dB {'below' if st['gap_to_target_db'] > 0 else 'at or above'} {tgt:g} dBm), "
+            f"gain cost {loss['low']:.2f} / {loss['mid']:.2f} / {loss['high']:.2f} dB "
             f"against C00, input-referred headroom gain {st['headroom_gain_db']:+.1f} dB, net output headroom {st['net_output_headroom_db']:+.1f} dB; "
             f"gap to bracketing the 1 dB crossing, low / mid / high: {gs} dB (limit-free P1dB "
             + " / ".join(_p1db_cell(st["limit_free_p1db"][n]) for n in ("low", "mid", "high")) + " dBm, not a result).")
     if st["kind"] == "no_tested_setting_reaches_row8":
         return "no tested bias/load setting reaches -25 dBm within the voltage limits; best candidate of the table " + base
     if st["kind"] == "undetermined_remaining_gap":
-        return ("row 8 is still undetermined: the one-sided P1dB bound of " + base + " clears the target as a lower bound, "
-                "but no 1 dB crossing is bracketed by stress-valid points; the remaining gap is above.")
+        return ("row 8 is still undetermined: a one-sided P1dB bound clears the target as a lower bound, but no 1 dB crossing "
+                "is bracketed by stress-valid points; the remaining gap is the gap to bracketing above. " + base[0].upper() + base[1:])
     return base
 
 
