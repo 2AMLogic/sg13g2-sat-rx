@@ -1,10 +1,16 @@
-"""Cascode bias / collector-load headroom screening (issue #123).
+"""Cascode bias / collector-load headroom screening (issues #123, #132, #394).
 
 Pure logic, no simulator: candidate netlist variants, the generated klt bodies, the parsing of
 frozen logs into stress-qualified outcomes, the gates, the ranking and the outcome class. Every
 rule lives in ``testbench/plan.json`` (frozen before collection); the nonlinear method itself
 (available-power convention, P1dB extractor, operating limits, collector-current diagnostics) is
 the committed ``sim/lna-linearity`` code and plan, reused unchanged.
+
+Three plan stages share this module, each replayed from its own frozen plan: stage 1 (plan
+version 1) is the screening table; stage 2 (version 2) refines the named shortlist with the
+convergence controls, a two-tone check and the small-signal comparison; stage 3 (version 3,
+issue #394) screens the table on the current core and refines ONE candidate that the frozen
+selection rule picks from the screening numbers (convergence controls and small-signal only).
 """
 
 from __future__ import annotations
@@ -68,6 +74,8 @@ DUT_PATH = resolve_dut()
 VARIANTS_DIR = BENCH_DIR / "variants"
 CONTROL = "control"
 SPARAM = "sparam_"
+REF_ONE = "ref_one"
+SPARAM_REF = "sparam_ref"
 DC_NAMES = ("vc1", "ve1", "vb1", "vb2", "voc", "idd")
 RE_R1B = re.compile(r"^(R1b vdd b2 )(\S+)( m=1)$", re.M)
 RE_R2B = re.compile(r"^(R2b b2 gnd )(\S+)( m=1)$", re.M)
@@ -103,14 +111,36 @@ def candidates(hp: dict) -> list[dict]:
 
 
 def refinement(hp: dict) -> dict | None:
-    """The stage-2 refinement declaration (plan version 2), or None for the stage-1 screening plan."""
+    """The refinement declaration (plan versions 2 and 3), or None for the stage-1 screening plan."""
     return hp.get("refinement")
+
+
+def plan_stage(hp: dict) -> int:
+    """1: screening table only; 2: refinement of named candidates; 3: screening plus a refinement of
+    the candidate the frozen selection rule picks (issue #394)."""
+    ref = refinement(hp)
+    return 1 if not ref else int(ref["stage"])
+
+
+def deck_issue(hp: dict) -> str:
+    """The issue number a generated variant deck's comment header names: '123' for the version-1
+    and version-2 plans (their frozen decks were generated under that label), the plan's own issue
+    from version 3 on."""
+    return str(hp["issue"]) if int(hp["plan_version"]) >= 3 else "123"
+
+
+def linearity_snapshot_name(hp: dict) -> str:
+    """The file name a record freezes the referenced lna-linearity plan under ('plan-v2.json' ->
+    'linearity-plan-v2.json', the name every earlier snapshot already uses)."""
+    return f"linearity-{Path(hp['linearity_plan']['file']).stem}.json"
 
 
 def _refinement_problems(hp: dict) -> list[str]:
     ref = refinement(hp)
     out = []
     ids = {c["id"] for c in candidates(hp)}
+    if plan_stage(hp) == 3:
+        return _extension_problems(hp)
     if "candidates" not in ref or not ref["candidates"]:
         return ["the refinement block declares no candidates"]
     for cid in ref["candidates"]:
@@ -133,6 +163,46 @@ def _refinement_problems(hp: dict) -> list[str]:
         out.append("the refinement declares no stage-1 baseline record id")
     elif not (BENCH_DIR / "records" / f"{br['record_id']}.json").is_file():
         out.append("the refinement's stage-1 baseline record is missing")
+    return out
+
+
+def _extension_problems(hp: dict) -> list[str]:
+    """Coherence of the stage-3 refinement declaration: one selection rule, the convergence
+    controls, and at least one Rd below 200 ohm at two or more R2b settings in the table."""
+    ref = refinement(hp)
+    out = []
+    if sorted(ref["single_tone"]["variants"]) != sorted(L.VARIANTS) or ref["single_tone"]["kind"] != "one":
+        out.append("the stage-3 refinement must declare the base, half_step and double_window single-tone variants")
+    if "candidates" in ref:
+        out.append("a stage-3 refinement names no candidates: the selection rule picks one after the screening")
+    sel = ref.get("selection") or {}
+    for k in ("rule", "purpose"):
+        if not isinstance(sel.get(k), str) or not sel[k].strip():
+            out.append(f"the refinement selection block must declare {k}")
+    for v in ("validity", "outcome_classes"):
+        if not ref.get(v):
+            out.append(f"the stage-3 refinement must declare {v}")
+    for v in ("V_ctl", "V_repro", "V_screen", "V_conv", "verdict"):
+        if not (ref.get("validity") or {}).get(v):
+            out.append(f"the stage-3 validity block must declare {v}")
+    g = hp["gates"]
+    for k in ("gain_rule_lower_rd",):
+        if not g.get(k):
+            out.append(f"the gates must state how the gain gate applies to lower Rd ({k})")
+    if not (hp["shortlist"] or {}).get("application_to_lower_rd"):
+        out.append("the shortlist block must state how the shortlist rule applies to lower Rd")
+    if not (hp.get("row8_statement") or {}).get("rule"):
+        out.append("the plan must declare the row-8 statement rule")
+    for k in ("gain_cost_of_reaching_row8", "no_tested_setting_reaches_row8", "undetermined_remaining_gap"):
+        if not (hp.get("row8_statement") or {}).get(k):
+            out.append(f"the row-8 statement rule must declare {k}")
+    if not (hp.get("screening") or {}).get("negative_control"):
+        out.append("the screening block must declare the negative control")
+    low = {c["r2b_ohm"] for c in candidates(hp) if c["rd_ohm"] < 200}
+    if len(low) < 2:
+        out.append(f"plan version 3 needs Rd < 200 ohm at two or more R2b settings (found {sorted(low)})")
+    if not any(c["rd_ohm"] < 200 for c in candidates(hp)):
+        out.append("plan version 3 declares no Rd below 200 ohm")
     return out
 
 
@@ -196,17 +266,37 @@ def variant_text(dut_text: str, cand: dict, issue: str = "123") -> str:
 # ---------------------------------------------------------------------------
 
 
+def screening_keys(hp: dict) -> list[str]:
+    """The analytic control and one single-tone request per candidate (stages 1 and 3)."""
+    return [CONTROL] + [c["id"] for c in candidates(hp)]
+
+
 def request_keys(hp: dict) -> list[str]:
     """Stage 1: the control and one request per candidate. Stage 2: one control per kind plus,
     per refined candidate, the single-tone request (all declared variants), the two-tone request
-    (base only) and the small-signal request."""
+    (base only) and the small-signal request. Stage 3: the screening keys plus the refinement of
+    the selected candidate, named by fixed keys so the logs of a record are known before the
+    selection is re-derived: ``ref_one`` (single-tone convergence variants), ``sparam_ref`` and
+    the baseline's ``sparam_<C00>``."""
     ref = refinement(hp)
     if not ref:
-        return [CONTROL] + [c["id"] for c in candidates(hp)]
+        return screening_keys(hp)
+    if plan_stage(hp) == 3:
+        return screening_keys(hp) + [REF_ONE, SPARAM_REF, SPARAM + hp["candidates"]["baseline_id"]]
     keys = [f"{CONTROL}_{k}" for k in ("one", "two")]
     for cid in ref["candidates"]:
         keys += [f"{cid}_one", f"{cid}_two", f"{SPARAM}{cid}"]
     return keys
+
+
+def candidate_of_key(hp: dict, key: str, selected: str | None = None) -> str:
+    """The candidate whose deck a request key carries (stage 3's ``ref_one`` / ``sparam_ref``:
+    the selected candidate, passed by the caller)."""
+    if key.startswith(SPARAM):
+        return selected if plan_stage(hp) == 3 else key[len(SPARAM):]
+    if plan_stage(hp) == 2 and "_" in key:
+        return key.rsplit("_", 1)[0]
+    return selected if key == REF_ONE else key
 
 
 def runs_for_key(hp: dict, lp: dict, key: str) -> list[dict]:
@@ -219,9 +309,12 @@ def runs_for_key(hp: dict, lp: dict, key: str) -> list[dict]:
         for r in L.sweep_runs(lp, pl, kind, monitors=False, variants=("base",)):
             out.append(dict(r, id=f"ctl_{r['id']}", placement=pl["name"]))
         return out
-    if ref:
-        if key.startswith(SPARAM):
-            raise KeyError(key)
+    if key.startswith(SPARAM):
+        raise KeyError(key)
+    if ref and plan_stage(hp) == 3:
+        kind = "one"
+        variants = tuple(ref["single_tone"]["variants"]) if key == REF_ONE else ("base",)
+    elif ref:
         _, kind = key.rsplit("_", 1)
         if kind not in ("one", "two"):
             raise KeyError(key)
@@ -242,24 +335,29 @@ def dc_lines() -> list[str]:
             "  print m_dc_vc1 m_dc_ve1 m_dc_vb1 m_dc_vb2 m_dc_voc m_dc_idd"]
 
 
-def body_for_key(hp: dict, lp: dict, key: str, dut_text: str, refs: tuple[str, dict] | None = None) -> str:
-    """Build the request deck using the supplied small-signal references when replaying a record."""
+def body_for_key(hp: dict, lp: dict, key: str, dut_text: str, refs: tuple[str, dict] | None = None,
+                 selected: str | None = None) -> str:
+    """Build the request deck using the supplied small-signal references when replaying a record.
+
+    ``selected`` is the stage-3 refinement candidate (from the screening analysis at collection
+    time, re-derived from the frozen logs at verify time); it names the deck of ``ref_one`` and
+    ``sparam_ref``."""
     ref = refinement(hp)
     if ref and key.startswith(SPARAM):
         fixture, tb = refs if refs is not None else SS.load_refs(hp)
-        cid = key[len(SPARAM):]
+        cid = candidate_of_key(hp, key, selected)
         return SS.body_text(tb, sparam_deck(hp, fixture, dut_text, cid), cid, float(lp["nominal"]["vdd_v"]))
     runs = runs_for_key(hp, lp, key)
     is_control = is_control_key(hp, key)
-    kind = "one" if key == CONTROL else (key.rsplit("_", 1)[1] if ref else "one")
+    kind = "one" if key in (CONTROL, REF_ONE) else (key.rsplit("_", 1)[1] if ref and plan_stage(hp) == 2 else "one")
     if is_control:
         c = lp["controls"]
         circuit = L.control_circuit(c["a1"], c["a3"])
         title = f"lna-headroom {key}"
     else:
-        cid = key if not ref else key.rsplit("_", 1)[0]
+        cid = candidate_of_key(hp, key, selected)
         cand = next(c for c in candidates(hp) if c["id"] == cid)
-        circuit = L.dut_circuit(variant_text(dut_text, cand), lp["nominal"]["vdd_v"])
+        circuit = L.dut_circuit(variant_text(dut_text, cand, issue=deck_issue(hp)), lp["nominal"]["vdd_v"])
         title = f"lna-headroom {key}"
     circuit += "\n" + L.options_line(lp, kind)
     body = L.body_for_runs(title, circuit, runs).replace("sim/lna-linearity/run.py", "sim/lna-headroom/run.py")
@@ -455,12 +553,201 @@ def rank(hp: dict, cands: dict) -> dict:
             "not_ranked": {cid: c["gates"]["failed"] for cid, c in cands.items() if c["gates"]["failed"]}}
 
 
+def placement_result_v3(hp: dict, lp: dict, summs: list[dict]) -> dict:
+    """Stage-3 placement result: the screening result plus the fit's excluded points (the
+    negative control reads them) and the limit-free 1 dB crossing location, which is NOT A
+    RESULT and only tells how far the stress boundary is from bracketing the crossing."""
+    ex = lp["extraction"]
+    lim = ex["operating_limits"]
+    res = placement_result(hp, lp, summs)
+    rows = L.points_from_summaries(summs, "one")
+    res["p1db"]["excluded_points"] = (L.fit_p1db(rows, ex["p1db"], lim).get("excluded_points") or {})
+    free = L.fit_p1db(rows, ex["p1db"], lim, enforce_limits=False)
+    sf = res["stress"]["stress_free_pin_dbm"]
+    res["limit_free_p1db"] = {k: free.get(k) for k in ("status", "p1db_in_dbm", "p1db_in_dbm_gt", "bracket", "reason")}
+    res["gap_to_bracket_db"] = (free["p1db_in_dbm"] - sf) if sf is not None and free["status"] == "ok" else None
+    return res
+
+
+def negative_control(lp: dict, per_c: dict, rows_c: dict) -> dict:
+    """Stage-3 negative control: a point outside the operating limits is rejected and not fitted.
+
+    Per candidate and placement every sweep point that breaks a limit must be among the P1dB
+    fit's excluded points WITH the extractor's 'outside DUT operating limits' reason (a point
+    excluded for another reason, e.g. below the numerical floor, never reached the limit check),
+    and no fit bracket may contain one. A failed simulation is not a limit violation: it is
+    published separately and does not exercise the control. Whether the broken points form the
+    top of the sweep is published (``contiguous_from_first_violation``), not required. The control
+    must be exercised somewhere in the table to pass."""
+    lim = lp["extraction"]["operating_limits"]
+    checks, ok, exercised = {}, True, False
+    for cid, per in per_c.items():
+        for name, res in per.items():
+            rows = sorted(rows_c[cid][name], key=lambda r: r["pin_dbm"])
+            failed = [r["pin_dbm"] for r in rows if r.get("sim_failed")]
+            ran = [r for r in rows if not r.get("sim_failed")]
+            bad = [r["pin_dbm"] for r in ran
+                   if L.limit_violations(r.get("excursion_v"), lim, r.get("current_a"))]
+            excluded = {float(k): v for k, v in (res["p1db"]["excluded_points"] or {}).items()}
+            bracket = (res["p1db"].get("bracket") or {}).get("pin_dbm") or []
+            contiguous = (not bad) or all(r["pin_dbm"] in bad for r in ran if r["pin_dbm"] >= min(bad))
+            c = {"points_outside_limits_dbm": bad, "sim_failed_dbm": failed, "excluded_by_fit_dbm": sorted(excluded),
+                 "contiguous_from_first_violation": contiguous, "bracket_inside_limits": all(p not in bad for p in bracket)}
+            c["rejected"] = all(str(excluded.get(p, "")).startswith("outside DUT operating limits") for p in bad)
+            c["ok"] = c["rejected"] and c["bracket_inside_limits"]
+            exercised = exercised or bool(bad)
+            ok = ok and c["ok"]
+            checks.setdefault(cid, {})[name] = c
+    return {"pass": bool(ok and exercised), "exercised": exercised, "per_placement": checks}
+
+
+def _rank_key(cands: dict, cid: str):
+    c = cands[cid]
+    g = min(p["baseline_gain_db"] for p in c["placements"].values())
+    return (-c["metrics"]["worst_stress_free_pin_dbm"], -g, cid)
+
+
+def _usable(cands: dict, cid: str) -> bool:
+    c = cands[cid]
+    return c["gates"]["G_dc"] and c["gates"]["G_base"] and c["metrics"]["worst_stress_free_pin_dbm"] is not None
+
+
+def rank_extension(hp: dict, lp: dict, cands: dict, valid: bool, invalid_class: str = "BASELINE_NOT_REPRODUCED") -> dict:
+    """Stage-3 ranking, shortlist, outcome class and row-8 statement (plan version 3).
+
+    ``order_all`` ranks every candidate that passes G_dc and G_base by the ranking key with the
+    gain gate NOT applied: the outcome class, the row-8 statement and the refinement fallback
+    read it, so a lower-Rd candidate that gets furthest inside the limits is never hidden by
+    the gain gate. ``admitted`` and the shortlist apply the gates exactly as in stage 1."""
+    sl, tgt = hp["shortlist"], hp["targets"]["p1db_dbm"]
+    order_all = sorted((cid for cid in cands if _usable(cands, cid)), key=lambda cid: _rank_key(cands, cid))
+    not_ranked = {cid: cands[cid]["gates"]["failed"] for cid, c in cands.items() if cands[cid]["gates"]["failed"]}
+    if not valid:
+        return {"admitted": [], "shortlist": [], "order_all": [], "outcome_class": invalid_class,
+                "row8_statement": row8_statement(hp, lp, cands, "none", None), "not_ranked": not_ranked}
+    admitted = [cid for cid in order_all if cands[cid]["gates"]["G_gain"]]
+    short = [cid for cid in admitted
+             if cands[cid]["metrics"]["headroom_gain_db"] >= sl["min_headroom_gain_db"]
+             and (cands[cid]["metrics"]["net_output_headroom_db"] or 0.0) > 0][: sl["size"]]
+
+    def all_ok(cid):
+        return all(p["p1db"]["status"] == "ok" for p in cands[cid]["placements"].values())
+
+    reaching = [cid for cid in order_all if all_ok(cid) and all(p["p1db"]["p1db_in_dbm"] >= tgt for p in cands[cid]["placements"].values())]
+    lower = [cid for cid in order_all if cands[cid]["metrics"]["worst_stress_free_pin_dbm"] >= tgt]
+    if reaching:
+        cls = "stress_valid_p1db_meets_row8"
+    elif lower:
+        cls = "row8_lower_bound_pass_p1db_undetermined"
+    elif any(all_ok(cid) for cid in order_all):
+        cls = "stress_valid_p1db_below_row8"
+    elif short:
+        cls = "headroom_improved_p1db_undetermined"
+    else:
+        cls = "no_feasible_candidate"
+    kind, cid = "none", None
+    if cls == "stress_valid_p1db_meets_row8":
+        kind, cid = "gain_cost_of_reaching_row8", reaching[0]
+    elif cls == "row8_lower_bound_pass_p1db_undetermined":
+        kind, cid = "undetermined_remaining_gap", lower[0]
+    elif order_all:
+        kind, cid = "no_tested_setting_reaches_row8", order_all[0]
+    return {"admitted": admitted, "shortlist": short, "order_all": order_all, "outcome_class": cls,
+            "row8_statement": row8_statement(hp, lp, cands, kind, cid), "not_ranked": not_ranked}
+
+
+def row8_statement(hp: dict, lp: dict, cands: dict, kind: str, cid: str | None) -> dict:
+    """The one row-8 statement the frozen rule picks for the outcome class, about the tested
+    table only: the candidate, its gain cost, how far its stress boundary is from the target and
+    from bracketing the 1 dB crossing."""
+    tgt = hp["targets"]["p1db_dbm"]
+    out = {"kind": kind, "candidate": cid, "target_dbm": tgt, "sweep_top_dbm": lp["sweep"]["one"]["stop_dbm"]}
+    if cid is None:
+        return out
+    c, m = cands[cid], cands[cid]["metrics"]
+    loss = {n: v for n, v in c["gates"]["gain_loss_db"].items()}
+    worst = m["worst_stress_free_pin_dbm"]
+    out.update(
+        gain_loss_db=loss, max_gain_loss_db=max(loss.values()) if all(v is not None for v in loss.values()) else None,
+        outside_gain_gate=not c["gates"]["G_gain"], headroom_gain_db=m["headroom_gain_db"],
+        net_output_headroom_db=m["net_output_headroom_db"],
+        worst_stress_free_pin_dbm=worst, gap_to_target_db=(tgt - worst) if worst is not None else None,
+        stress_free_pin_dbm={n: p["stress"]["stress_free_pin_dbm"] for n, p in c["placements"].items()},
+        gap_to_bracket_db={n: p.get("gap_to_bracket_db") for n, p in c["placements"].items()},
+        limit_free_p1db={n: {k: p.get("limit_free_p1db", {}).get(k) for k in ("status", "p1db_in_dbm", "p1db_in_dbm_gt")}
+                         for n, p in c["placements"].items()})
+    return out
+
+
+def record_keys(hp: dict, selected: str | None) -> list[str]:
+    """The request keys a record has evidence for. The stage-3 refinement requests are
+    conditional: they exist only when the frozen selection rule named a candidate."""
+    if plan_stage(hp) == 3 and selected is None:
+        return screening_keys(hp)
+    return request_keys(hp)
+
+
+def select_refinement(hp: dict, cands: dict, ranking: dict, valid: bool) -> tuple[str, bool] | None:
+    """The frozen stage-3 selection: the first shortlisted candidate in ranking order; if the
+    shortlist is empty, the first of ``order_all`` (gain gate waived for this selection only).
+    Returns (candidate id, outside_gain_gate), or None when the study is invalid."""
+    if not valid:
+        return None
+    if ranking["shortlist"]:
+        cid = ranking["shortlist"][0]
+        return cid, False
+    if not ranking["order_all"]:
+        return None
+    cid = ranking["order_all"][0]
+    return cid, not cands[cid]["gates"]["G_gain"]
+
+
+def refinement_reproduction(lp: dict, cfg: dict, screen: dict, screen_rows: dict, base_rows: dict) -> dict:
+    """V_screen: the refinement request's base sweep reproduces the screening outcome of the
+    selected candidate at every placement (same boundary -- none in both sweeps included -- same
+    limit identity within one grid step, Q2 V_CE peak and delivered power within the tolerances)."""
+    checks, ok = {}, True
+    for name, res in screen.items():
+        s, got = res["stress"], stress_boundary(lp, base_rows[name])
+        a, b = s["first_violation_pin_dbm"], got["first_violation_pin_dbm"]
+        same = (a is None and b is None) or (a is not None and b is not None and abs(a - b) <= cfg["pin_tolerance_db"]
+                                              and s["limit_identity"] == got["limit_identity"])
+        worst_v = worst_g = 0.0
+        srows = {f"{r['pin_dbm']:g}": r for r in screen_rows[name]}
+        n = 0
+        for r in base_rows[name]:
+            hr = srows.get(f"{r['pin_dbm']:g}")
+            if hr is None or not hr.get("excursion_v") or not r.get("excursion_v"):
+                same = False
+                continue
+            n += 1
+            worst_v = max(worst_v, abs(r["excursion_v"]["vce_q2_max"] - hr["excursion_v"]["vce_q2_max"]))
+            if r.get("p_f0_dbm") is not None and hr.get("p_f0_dbm") is not None:
+                worst_g = max(worst_g, abs(r["p_f0_dbm"] - hr["p_f0_dbm"]))
+        good = same and worst_v <= cfg["vce_q2_peak_tol_v"] and worst_g <= cfg["gain_tol_db"]
+        ok = ok and good
+        checks[name] = {"screening_first_violation_pin_dbm": a, "first_violation_pin_dbm": b, "identity": got["limit_identity"],
+                        "max_vce_q2_peak_delta_v": worst_v, "max_delivered_power_delta_db": worst_g, "points_compared": n,
+                        "reproduced": good}
+    return {"reproduced": ok, "tolerances": {k: cfg[k] for k in ("pin_tolerance_db", "vce_q2_peak_tol_v", "gain_tol_db")},
+            "per_placement": checks}
+
+
 def analyze(hp: dict, lp: dict, texts: dict, historical: dict, hist_sweeps: dict, refs=None) -> dict:
+    if plan_stage(hp) == 3:
+        return analyze_extension(hp, lp, texts, historical, hist_sweeps, refs)
     if refinement(hp):
         return analyze_refined(hp, lp, texts, historical, hist_sweeps, refs)
+    return analyze_screening(hp, lp, texts, historical, hist_sweeps)
+
+
+def analyze_screening(hp: dict, lp: dict, texts: dict, historical: dict, hist_sweeps: dict, extended: bool = False) -> dict:
+    """The screening analysis of the control and every candidate (stage 1; the first half of
+    stage 3 when ``extended``). ``extended`` adds the stage-3 fields and rules; the stage-1
+    shape is untouched so the version-1 records keep re-deriving byte-identically."""
     problems = []
     summ, dcs = {}, {}
-    for key in request_keys(hp):
+    for key in screening_keys(hp):
         if key not in texts:
             problems.append(f"{key}: no log")
             continue
@@ -477,13 +764,14 @@ def analyze(hp: dict, lp: dict, texts: dict, historical: dict, hist_sweeps: dict
                               "expected_dbm": ev["expected_dbm"], "error_db": ev["error_db"],
                               "expected_gain_db": ev["expected_gain_db"], "gain_error_db": ev["gain_error_db"],
                               "tol_db": ev["tol_db"], "gain_tol_db": ev["gain_tol_db"]}
+    result = placement_result_v3 if extended else placement_result
     per_c, rows_c = {}, {}
     for c in candidates(hp):
         cid = c["id"]
         per, hold = {}, {}
         for pl in lp["placements"]:
             ss = [s for s in summ[cid] if s["placement"] == pl["name"]]
-            per[pl["name"]] = placement_result(hp, lp, ss)
+            per[pl["name"]] = result(hp, lp, ss)
             hold[pl["name"]] = L.points_from_summaries(ss, "one")
         per_c[cid], rows_c[cid] = per, hold
     bid = hp["candidates"]["baseline_id"]
@@ -498,9 +786,88 @@ def analyze(hp: dict, lp: dict, texts: dict, historical: dict, hist_sweeps: dict
                       "metrics": metrics(hp, per_c[cid], base_per)}
     out["baseline_reproduction"] = repro
     out["candidates"] = cands
+    out["sweeps"] = {cid: {n: rows_c[cid][n] for n in rows_c[cid]} for cid in rows_c}
+    if extended:
+        neg = negative_control(lp, per_c, rows_c)
+        out["negative_control"] = neg
+        if not repro["reproduced"]:
+            invalid = "BASELINE_NOT_REPRODUCED"
+        elif not neg["pass"]:
+            invalid = "NEGATIVE_CONTROL_FAILED"
+        else:
+            invalid = "CONTROLS_FAILED"
+        out["ranking"] = rank_extension(hp, lp, cands, bool(ev["pass"] and repro["reproduced"] and neg["pass"]), invalid)
+        return out
     out["ranking"] = rank(hp, cands) if repro["reproduced"] else {
         "admitted": [], "shortlist": [], "outcome_class": "BASELINE_NOT_REPRODUCED", "not_ranked": {}}
-    out["sweeps"] = {cid: {n: rows_c[cid][n] for n in rows_c[cid]} for cid in rows_c}
+    return out
+
+
+def analyze_extension(hp: dict, lp: dict, texts: dict, historical: dict, hist_sweeps: dict, refs=None) -> dict:
+    """Stage 3 (issue #394): the screening, then the refinement of the one candidate the frozen
+    selection rule names -- convergence controls on the single-tone sweep and the small-signal
+    comparison against C00. The screening result stands on its own; the refinement verdict says
+    whether it may be called 'refined'."""
+    out = analyze_screening(hp, lp, texts, historical, hist_sweeps, extended=True)
+    if out["problems"]:
+        return out
+    ref, cands, rk = refinement(hp), out["candidates"], out["ranking"]
+    valid = bool(out["ngspice_control"]["pass"] and out["baseline_reproduction"]["reproduced"] and out["negative_control"]["pass"])
+    sel = select_refinement(hp, cands, rk, valid)
+    ext = {"candidate": sel[0] if sel else None, "outside_gain_gate": sel[1] if sel else None,
+           "selection": "none" if sel is None else ("shortlist" if rk["shortlist"] else "fallback_order_all"),
+           "validity": {"V_ctl": out["ngspice_control"]["pass"], "V_repro": out["baseline_reproduction"]["reproduced"],
+                        "V_neg": out["negative_control"]["pass"], "V_screen": None, "V_conv": None},
+           "verdict": "invalid" if sel is None else None}
+    out["refinement"] = ext
+    if sel is None:
+        return out
+    cid = sel[0]
+    problems = []
+    if REF_ONE not in texts:
+        problems.append(f"{REF_ONE}: no log")
+        summ, dcs = None, None
+    else:
+        summ, dcs, problems = summaries(hp, lp, REF_ONE, texts[REF_ONE])
+    fixture_text, tb = refs if refs is not None else SS.load_refs(hp)
+    names = SS.measure_names(tb)
+    bid = hp["candidates"]["baseline_id"]
+    sp, sp_problems = {}, []
+    for key, who in ((SPARAM_REF, cid), (SPARAM + bid, bid)):
+        m, pr = SS.parse_measurements(texts.get(key), names)
+        sp[who] = m
+        sp_problems += [f"{key}: {p}" for p in pr]
+    problems += sp_problems
+    if problems:
+        out["problems"] = problems
+        return out
+    # ---- single-tone: base outcome, convergence verdicts, screening reproduction
+    lim, ex = lp["extraction"]["operating_limits"], lp["extraction"]
+    per, hold, conv = {}, {}, {}
+    for pl in lp["placements"]:
+        name = pl["name"]
+        hold[name] = {}
+        for v in ref["single_tone"]["variants"]:
+            hold[name][v] = L.points_from_summaries([s for s in summ if s["placement"] == name and s["variant"] == v], "one")
+        per[name] = placement_result_v3(hp, lp, [s for s in summ if s["placement"] == name and s["variant"] == "base"])
+        base_res = per[name]["p1db"]
+        conv[name] = [L.convergence_verdict(lp, "p1db", hold[name]["base"], base_res, hold[name][v],
+                                            L.fit_p1db(hold[name][v], ex["p1db"], lim), v)
+                      for v in ("half_step", "double_window")]
+    screen = cands[cid]["placements"]
+    repro = refinement_reproduction(lp, hp["baseline_reproduction"], screen, out["sweeps"][cid],
+                                    {n: hold[n]["base"] for n in hold})
+    v_screen = repro["reproduced"]
+    v_conv = all(c["ok"] for cs in conv.values() for c in cs)
+    failed = [k for k, v in (("V_screen", v_screen), ("V_conv", v_conv)) if not v]
+    ext.update(convergence=conv, screen_reproduction=repro,
+               validity={"V_ctl": out["ngspice_control"]["pass"], "V_repro": out["baseline_reproduction"]["reproduced"],
+                         "V_neg": out["negative_control"]["pass"], "V_screen": v_screen, "V_conv": v_conv, "failed": failed},
+               verdict=("converged" if not failed else "unconverged"),
+               small_signal={"measurements": sp[cid], "reference": sp[bid],
+                             "vs_baseline": SS.compare(sp[cid], sp[bid]) if cid != bid else None},
+               placements=per, dc=dc_allocation(dcs))
+    out["sweeps"][REF_ONE] = {n: dict(hold[n]) for n in hold}
     return out
 
 
@@ -520,7 +887,7 @@ def sparam_deck(hp: dict, fixture_text: str, dut_text: str, cid: str) -> str:
     if cid == hp["candidates"]["baseline_id"]:
         return fixture_text
     cand = next(c for c in candidates(hp) if c["id"] == cid)
-    return SS.variant_fixture(fixture_text, variant_text(dut_text, cand, issue="132"))
+    return SS.variant_fixture(fixture_text, variant_text(dut_text, cand, issue=str(refinement(hp)["issue"])))
 
 
 def load_stage1_historical(hp: dict) -> tuple[dict, dict]:
