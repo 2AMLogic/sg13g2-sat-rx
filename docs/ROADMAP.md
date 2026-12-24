@@ -135,9 +135,10 @@ check (#38) have independent prerequisites listed under **Blocked and waiting**.
 - **Headroom table below Rd = 200 ohm** (`design/lna_headroom_study.md`, stage 3).
   Frozen as plan version 3 on the post-#79 core with the stage-3 runner (#394): C00
   and C08 repeated, Rd 150 / 100 / 68 ohm at three R2b settings, one candidate refined
-  by a selection rule fixed before the data. The screening is submitted to the Spot
-  fleet and queued (no instance launched at the time of writing); the record and the
-  row-8 statement follow when the fleet admits the jobs.
+  by a selection rule fixed before the data. The screening was submitted to the Spot
+  fleet twice on 2026-12-24 and launched no instance either time (`not_launched`,
+  fleet capacity); the record and the row-8 statement follow when the fleet admits
+  the jobs.
 
 ## Later
 
