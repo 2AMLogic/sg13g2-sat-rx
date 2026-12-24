@@ -32,8 +32,9 @@ def headroom_stage(plan: dict) -> int:
 
 
 def headroom_keys(plan: dict) -> tuple[list[str], list[str]]:
-    """(request keys, candidate ids) a lna-headroom record must have evidence for, from the plan the
-    record was collected against (issue #394: never from the live plan.json, which moves on)."""
+    """(request keys, candidate ids) of a lna-headroom record, from the plan the record was
+    collected against (issue #394: never from the live plan.json, which moves on). For stage 3 the
+    refinement keys are conditional on the record naming a candidate (REFINEMENT_KEY_COUNT)."""
     table = [c.get("id") for c in (plan.get("candidates") or {}).get("table", [])]
     stage = headroom_stage(plan)
     if stage == 1:
@@ -47,6 +48,11 @@ def headroom_keys(plan: dict) -> tuple[list[str], list[str]]:
     for cid in ref_cand_ids:
         keys += [f"{cid}_one", f"{cid}_two", f"sparam_{cid}"]
     return keys, ref_cand_ids
+
+
+# The stage-3 keys after control + table (ref_one, sparam_ref, sparam_<baseline>): they exist only
+# when the record's refinement names a candidate.
+REFINEMENT_KEY_COUNT = 3
 
 
 def check_lna_headroom(problems: Problems, root: Path, exp_dir: Path) -> None:
@@ -102,6 +108,16 @@ def check_lna_headroom(problems: Problems, root: Path, exp_dir: Path) -> None:
                 for block in ("negative_control", "refinement"):
                     if not isinstance(rec.get(block), dict):
                         problems.add(rel(root, js), f"a stage-3 record must publish {block}")
+                ext = rec.get("refinement")
+                if isinstance(ext, dict) and cand_ids:
+                    sel = ext.get("candidate")
+                    if sel is None:
+                        # nothing refined is legitimate only if the study is invalid or no candidate was usable
+                        if rec.get("status") == "COLLECTED" and (rec.get("ranking") or {}).get("order_all"):
+                            problems.add(rel(root, js), "a COLLECTED stage-3 record with usable candidates must name a refined candidate")
+                        keys = keys[:-REFINEMENT_KEY_COUNT]
+                    elif sel not in cand_ids or rec.get("status") != "COLLECTED":
+                        problems.add(rel(root, js), f"refinement.candidate {sel!r} is not a declared candidate of a COLLECTED record")
             if rec is not None:
                 if rec.get("record_id") != rid:
                     problems.add(rel(root, js), f"JSON record_id {rec.get('record_id')!r} != {rid!r}")

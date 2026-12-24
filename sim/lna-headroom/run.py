@@ -465,11 +465,13 @@ def render_md_v3(rid: str, status: str, rec: dict) -> str:
     L += _baseline_placements(bl, "reference")
     per_all = [(cid, n, c) for cid, per in neg["per_placement"].items() for n, c in per.items()]
     rejected = sum(len(c["points_outside_limits_dbm"]) for _, _, c in per_all)
+    crashed = sum(len(c["sim_failed_dbm"]) for _, _, c in per_all)
     bad = [f"{cid} {n}" for cid, n, c in per_all if not c["ok"]]
     gapped = [f"{cid} {n}" for cid, n, c in per_all if c["points_outside_limits_dbm"] and not c["contiguous_from_first_violation"]]
     L += [f"- Negative control (a point outside the voltage limits is rejected and not fitted): **{'PASS' if neg['pass'] else 'FAIL'}** "
-          f"({rejected} sweep points outside the limits in the table, every one excluded by the P1dB fit with the extractor's own "
-          f"reason, none inside a fit bracket; exercised: {str(neg['exercised']).lower()}"
+          f"({rejected} sweep points outside the limits in the table; required: each excluded by the P1dB fit with the extractor's "
+          f"'outside DUT operating limits' reason and none inside a fit bracket; failed simulations, not counted as limit "
+          f"violations: {crashed}; exercised: {str(neg['exercised']).lower()}"
           f"{'; broken points not contiguous from the first violation at ' + ', '.join(gapped) if gapped else ''}"
           f"{'; failed at ' + ', '.join(bad) if bad else ''})"]
     L += _dc_allocation(rec["candidates"])
@@ -796,8 +798,11 @@ def verify_record(rid: str) -> list[str]:
     stage = H.plan_stage(hp)
     if rec.get("stage") != stage:
         return [f"record stage {rec.get('stage')!r} differs from its frozen plan's stage {stage}"]
+    # A stage-3 record that refined nothing has screening evidence only. A record that wrongly
+    # publishes no candidate fails below: the re-derived selection finds no refinement log.
+    keys = H.record_keys(hp, (rec.get("refinement") or {}).get("candidate"))
     texts = {}
-    for key in H.request_keys(hp):
+    for key in keys:
         with gzip.open(LOGS / rid / f"{key}.log.gz", "rt", encoding="utf-8") as fh:
             texts[key] = fh.read()
     refs = None
@@ -821,7 +826,7 @@ def verify_record(rid: str) -> list[str]:
         out.append("record plan_declaration differs from the frozen plan")
     dut = (snap / "lna_stage1.spice").read_text()
     selected = res["refinement"]["candidate"] if stage == 3 else None
-    for key in H.request_keys(hp):
+    for key in keys:
         body = H.body_for_key(hp, lp, key, dut, refs=refs, selected=selected)
         if (snap / f"body_{key}.spice").read_text() != body:
             out.append(f"frozen body_{key}.spice does not regenerate from the frozen plan and DUT")

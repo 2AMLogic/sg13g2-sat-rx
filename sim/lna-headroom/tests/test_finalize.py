@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 import headroom as H
-from test_extension import HP as HP3, stage3_texts
+from test_extension import A1, HP as HP3, stage3_texts
 from test_headroom import HP as HP1, LP, all_texts, hist_from as hist1_from
 from test_refinement import HP as HP2, LP as LP2, SNAP2, hist_from as hist2_from, stage2_texts
 
@@ -49,7 +49,7 @@ def mint_record(R, tmp_path: Path, monkeypatch, hp: dict, lp: dict, texts: dict,
     work.mkdir()
     args = types.SimpleNamespace(klt_cmd="echo", backend="batch", timeout_s=60, no_stage_models=True,
                                  runner_version_check="warn", wait_for_capacity=600, max_in_flight=1, capacity_retries=3)
-    reqs = R.write_requests(hp, lp, work, "batch", args, selected=selected)
+    reqs = R.write_requests(hp, lp, work, "batch", args, keys=H.record_keys(hp, selected), selected=selected)
     reports = {}
     for key in H.request_keys(hp):
         rep = {"status": "pass", "corners": [{}], "environment": {
@@ -144,6 +144,19 @@ def test_finalize_mints_a_stage3_record_that_verifies(tmp_path, monkeypatch, cap
         assert sec in md
     assert "`stress_valid_p1db_meets_row8`" in md and "**C08**" in md and "Negative control" in md
     assert "refined C08 (converged)" in capsys.readouterr().out
+    assert R.verify_record(rid) == []
+
+
+def test_finalize_mints_a_stage3_record_with_nothing_refined_that_verifies(tmp_path, monkeypatch):
+    R = load_run()
+    texts, hist = stage3_texts(control_kw=dict(a1=A1 * 1.5))  # the failing control refines nothing
+    monkeypatch.setattr(H, "load_historical", lambda rid: hist)
+    rid = mint_record(R, tmp_path, monkeypatch, HP3, LP, texts)
+    rec = json.loads((tmp_path / "records" / f"{rid}.json").read_text())
+    assert rec["status"] == "CONTROLS_FAILED" and rec["refinement"]["candidate"] is None
+    assert [r["key"] for r in rec["klt_requests"]] == H.screening_keys(HP3)
+    assert not (tmp_path / "corners" / rid / "ref_one.log.gz").exists()
+    assert "No candidate was refined" in (tmp_path / "records" / f"{rid}.md").read_text()
     assert R.verify_record(rid) == []
 
 

@@ -573,7 +573,10 @@ def negative_control(lp: dict, per_c: dict, rows_c: dict) -> dict:
     """Stage-3 negative control: a point outside the operating limits is rejected and not fitted.
 
     Per candidate and placement every sweep point that breaks a limit must be among the P1dB
-    fit's excluded points and no fit bracket may contain one. Whether the broken points form the
+    fit's excluded points WITH the extractor's 'outside DUT operating limits' reason (a point
+    excluded for another reason, e.g. below the numerical floor, never reached the limit check),
+    and no fit bracket may contain one. A failed simulation is not a limit violation: it is
+    published separately and does not exercise the control. Whether the broken points form the
     top of the sweep is published (``contiguous_from_first_violation``), not required. The control
     must be exercised somewhere in the table to pass."""
     lim = lp["extraction"]["operating_limits"]
@@ -581,14 +584,16 @@ def negative_control(lp: dict, per_c: dict, rows_c: dict) -> dict:
     for cid, per in per_c.items():
         for name, res in per.items():
             rows = sorted(rows_c[cid][name], key=lambda r: r["pin_dbm"])
-            bad = [r["pin_dbm"] for r in rows
-                   if r.get("sim_failed") or L.limit_violations(r.get("excursion_v"), lim, r.get("current_a"))]
-            excluded = {float(k) for k in (res["p1db"]["excluded_points"] or {})}
+            failed = [r["pin_dbm"] for r in rows if r.get("sim_failed")]
+            ran = [r for r in rows if not r.get("sim_failed")]
+            bad = [r["pin_dbm"] for r in ran
+                   if L.limit_violations(r.get("excursion_v"), lim, r.get("current_a"))]
+            excluded = {float(k): v for k, v in (res["p1db"]["excluded_points"] or {}).items()}
             bracket = (res["p1db"].get("bracket") or {}).get("pin_dbm") or []
-            contiguous = (not bad) or all(r["pin_dbm"] in bad for r in rows if r["pin_dbm"] >= min(bad))
-            c = {"points_outside_limits_dbm": bad, "excluded_by_fit_dbm": sorted(excluded),
+            contiguous = (not bad) or all(r["pin_dbm"] in bad for r in ran if r["pin_dbm"] >= min(bad))
+            c = {"points_outside_limits_dbm": bad, "sim_failed_dbm": failed, "excluded_by_fit_dbm": sorted(excluded),
                  "contiguous_from_first_violation": contiguous, "bracket_inside_limits": all(p not in bad for p in bracket)}
-            c["rejected"] = all(p in excluded for p in bad)
+            c["rejected"] = all(str(excluded.get(p, "")).startswith("outside DUT operating limits") for p in bad)
             c["ok"] = c["rejected"] and c["bracket_inside_limits"]
             exercised = exercised or bool(bad)
             ok = ok and c["ok"]
@@ -619,7 +624,7 @@ def rank_extension(hp: dict, lp: dict, cands: dict, valid: bool, invalid_class: 
     not_ranked = {cid: cands[cid]["gates"]["failed"] for cid, c in cands.items() if cands[cid]["gates"]["failed"]}
     if not valid:
         return {"admitted": [], "shortlist": [], "order_all": [], "outcome_class": invalid_class,
-                "row8_statement": {"kind": "none", "candidate": None}, "not_ranked": not_ranked}
+                "row8_statement": row8_statement(hp, lp, cands, "none", None), "not_ranked": not_ranked}
     admitted = [cid for cid in order_all if cands[cid]["gates"]["G_gain"]]
     short = [cid for cid in admitted
              if cands[cid]["metrics"]["headroom_gain_db"] >= sl["min_headroom_gain_db"]
@@ -672,6 +677,14 @@ def row8_statement(hp: dict, lp: dict, cands: dict, kind: str, cid: str | None) 
         limit_free_p1db={n: {k: p.get("limit_free_p1db", {}).get(k) for k in ("status", "p1db_in_dbm", "p1db_in_dbm_gt")}
                          for n, p in c["placements"].items()})
     return out
+
+
+def record_keys(hp: dict, selected: str | None) -> list[str]:
+    """The request keys a record has evidence for. The stage-3 refinement requests are
+    conditional: they exist only when the frozen selection rule named a candidate."""
+    if plan_stage(hp) == 3 and selected is None:
+        return screening_keys(hp)
+    return request_keys(hp)
 
 
 def select_refinement(hp: dict, cands: dict, ranking: dict, valid: bool) -> tuple[str, bool] | None:

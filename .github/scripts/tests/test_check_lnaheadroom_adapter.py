@@ -56,16 +56,43 @@ def load_run():
     return mod
 
 
-def mint_stage3(tmp_path: Path, monkeypatch) -> str:
+def mint_stage3(tmp_path: Path, monkeypatch, *, invalid: bool = False) -> str:
     """A stage-3 record minted by the real finalize from the closed-form fakes, into tmp_path."""
     import headroom as H
-    from test_extension import HP as HP3, stage3_texts
+    from test_extension import A1, HP as HP3, stage3_texts
     from test_finalize import mint_record
     from test_headroom import LP
 
-    texts, hist = stage3_texts({"C08": dict(vce2_dc=1.103)})
+    control_kw = dict(a1=A1 * 1.5) if invalid else None  # a failing control refines nothing
+    texts, hist = stage3_texts({"C08": dict(vce2_dc=1.103)}, control_kw=control_kw)
     monkeypatch.setattr(H, "load_historical", lambda rid: hist)
-    return mint_record(load_run(), tmp_path, monkeypatch, HP3, LP, texts, selected="C08")
+    return mint_record(load_run(), tmp_path, monkeypatch, HP3, LP, texts, selected=None if invalid else "C08")
+
+
+def install(tree: Path, tmp_path: Path, rid: str) -> Path:
+    for d in ("netlist-snapshots", "corners"):
+        shutil.copytree(tmp_path / d / rid, tree / EXP / d / rid)
+    for f in (tmp_path / "records").glob(f"{rid}*"):
+        shutil.copyfile(f, tree / EXP / "records" / f.name)
+    return tree / EXP / "records" / f"{rid}.json"
+
+
+def test_stage3_record_with_nothing_refined_is_accepted(tree, tmp_path, monkeypatch):
+    rid = mint_stage3(tmp_path, monkeypatch, invalid=True)
+    rec_path = install(tree, tmp_path, rid)
+    rec = json.loads(rec_path.read_text())
+    assert rec["status"] == "CONTROLS_FAILED" and rec["refinement"]["candidate"] is None
+    assert not (tree / EXP / "corners" / rid / "ref_one.log.gz").exists()
+    assert problems_of(tree) == []
+    # screening evidence stays unconditional
+    (tree / EXP / "corners" / rid / "C12.log.gz").unlink()
+    assert any("C12.log.gz" in p and "missing raw log" in p for p in problems_of(tree))
+    # claiming a refinement brings the refinement evidence back into the requirement
+    rec["refinement"]["candidate"] = "C08"
+    rec_path.write_text(json.dumps(rec))
+    found = problems_of(tree)
+    assert any("ref_one.log.gz" in p for p in found), found
+    assert any("is not a declared candidate of a COLLECTED record" in p for p in found), found
 
 
 def test_committed_bench_passes(tree):
@@ -136,6 +163,10 @@ def test_real_stage3_record_is_accepted_then_broken(tree, tmp_path, monkeypatch)
     assert any("body_ref_one.spice" in p and "missing frozen evidence file" in p for p in found), found
     shutil.copyfile(snap_from / "body_ref_one.spice", tree / EXP / "netlist-snapshots" / rid / "body_ref_one.spice")
     rec = json.loads(rec_path.read_text())
+    unnamed = json.loads(rec_path.read_text())
+    unnamed["refinement"]["candidate"] = None
+    rec_path.write_text(json.dumps(unnamed))
+    assert any("must name a refined candidate" in p for p in problems_of(tree))
     rec.pop("negative_control")
     rec_path.write_text(json.dumps(rec))
     assert any("must publish negative_control" in p for p in problems_of(tree))

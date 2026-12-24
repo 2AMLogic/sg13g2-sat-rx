@@ -182,6 +182,39 @@ def test_negative_control_fails_when_a_broken_point_is_not_excluded():
     assert not nc["pass"] and nc["exercised"] and not nc["per_placement"]["C12"]["mid"]["rejected"]
 
 
+def _control_inputs():
+    texts, _ = stage3_texts()
+    per, rows = {}, {}
+    for c in H.candidates(HP):
+        summ, _, _ = H.summaries(HP, LP, c["id"], texts[c["id"]])
+        per[c["id"]] = {pl["name"]: H.placement_result_v3(HP, LP, [x for x in summ if x["placement"] == pl["name"]]) for pl in LP["placements"]}
+        rows[c["id"]] = {pl["name"]: L.points_from_summaries([x for x in summ if x["placement"] == pl["name"]], "one") for pl in LP["placements"]}
+    return per, rows
+
+
+def test_negative_control_requires_the_limit_rejection_reason():
+    per, rows = _control_inputs()
+    excluded = per["C12"]["mid"]["p1db"]["excluded_points"]
+    first = next(k for k, v in excluded.items() if v.startswith("outside"))
+    excluded[first] = "fundamental below numerical floor + margin"
+    nc = H.negative_control(LP, per, rows)
+    assert not nc["pass"] and not nc["per_placement"]["C12"]["mid"]["rejected"]
+
+
+def test_negative_control_is_not_exercised_by_failed_simulations():
+    per, rows = _control_inputs()
+    lim = LP["extraction"]["operating_limits"]
+    for cid in rows:
+        for name in rows[cid]:
+            for r in rows[cid][name]:
+                if L.limit_violations(r.get("excursion_v"), lim, r.get("current_a")):
+                    r["sim_failed"] = "crashed"
+    nc = H.negative_control(LP, per, rows)
+    assert not nc["exercised"] and not nc["pass"]
+    c = nc["per_placement"]["C12"]["mid"]
+    assert c["sim_failed_dbm"] and not c["points_outside_limits_dbm"]
+
+
 def test_negative_control_failure_blocks_ranking_and_refinement(monkeypatch):
     texts, hist = stage3_texts()
     real = H.negative_control
