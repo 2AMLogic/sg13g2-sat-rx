@@ -114,10 +114,13 @@ limit or target is relaxed; the production schematic is unchanged.
 
 **Status: collection submitted, no result yet.** The 10 screening requests (analytic cubic control +
 9 candidates) were submitted to the Spot batch fleet as one `klt sim --batch-set --wait-for-capacity
-600 --max-in-flight 3` on 2026-12-24 at about 11:03 UTC. At the time of writing the fleet had
-launched no instance for them (0 of 50 instances, 29 launch reservations holding 928 vCPU against a
-shared budget of 224, oldest 29 h): the jobs are queued, not failed. The record, the refinement of the
-selected candidate and the result text of this section follow when the fleet admits the jobs; until
-then stage 3 supports no number, and the row-8 statement above is a rule, not a result. The runner
-is ready: `python3 sim/lna-headroom/run.py collect --max-in-flight 3` writes the record (reusing any
-report already under `sim/lna-headroom/_build/`), and `run.py verify` re-derives it.
+600 --capacity-retries 3 --max-in-flight 3` on 2026-12-24 at 11:03 UTC and again at 12:11 UTC. The
+fleet launched no instance for them either time: the leading members of the first submission ended
+`not_launched` after four attempts of 600 s each, and `klt sim --list-jobs` showed 0 of 50 instances
+with 17-29 launch reservations holding 544-928 vCPU against a shared budget of 224 (oldest 30 h).
+That is a fleet capacity refusal, not a deck or request error, and no local fallback was run. The
+record, the refinement of the selected candidate and the result text of this section follow when
+the fleet admits the jobs; until then stage 3 supports no number, and the row-8 statement above is a
+rule, not a result. The runner is ready: `python3 sim/lna-headroom/run.py collect --max-in-flight 3`
+writes the record (reusing any report already under `sim/lna-headroom/_build/`), and `run.py verify`
+re-derives it.
