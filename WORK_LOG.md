@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #395**: lna-headroom: plan version 3, Rd below 200 ohm on the current core (#394)
+
 ### 2026-12-23
 
 - **PR #387**: Bump Repo Skills 0.29.20 -> 0.29.29
