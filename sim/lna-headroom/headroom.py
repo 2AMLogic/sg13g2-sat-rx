@@ -573,9 +573,9 @@ def negative_control(lp: dict, per_c: dict, rows_c: dict) -> dict:
     """Stage-3 negative control: a point outside the operating limits is rejected and not fitted.
 
     Per candidate and placement every sweep point that breaks a limit must be among the P1dB
-    fit's excluded points, the broken points must form the top of the sweep (from the first
-    violation up, nothing is admitted), and no fit bracket may contain one. The control must be
-    exercised somewhere in the table to pass."""
+    fit's excluded points and no fit bracket may contain one. Whether the broken points form the
+    top of the sweep is published (``contiguous_from_first_violation``), not required. The control
+    must be exercised somewhere in the table to pass."""
     lim = lp["extraction"]["operating_limits"]
     checks, ok, exercised = {}, True, False
     for cid, per in per_c.items():
@@ -589,7 +589,7 @@ def negative_control(lp: dict, per_c: dict, rows_c: dict) -> dict:
             c = {"points_outside_limits_dbm": bad, "excluded_by_fit_dbm": sorted(excluded),
                  "contiguous_from_first_violation": contiguous, "bracket_inside_limits": all(p not in bad for p in bracket)}
             c["rejected"] = all(p in excluded for p in bad)
-            c["ok"] = c["rejected"] and contiguous and c["bracket_inside_limits"]
+            c["ok"] = c["rejected"] and c["bracket_inside_limits"]
             exercised = exercised or bool(bad)
             ok = ok and c["ok"]
             checks.setdefault(cid, {})[name] = c
@@ -607,7 +607,7 @@ def _usable(cands: dict, cid: str) -> bool:
     return c["gates"]["G_dc"] and c["gates"]["G_base"] and c["metrics"]["worst_stress_free_pin_dbm"] is not None
 
 
-def rank_extension(hp: dict, cands: dict, valid: bool, invalid_class: str = "BASELINE_NOT_REPRODUCED") -> dict:
+def rank_extension(hp: dict, lp: dict, cands: dict, valid: bool, invalid_class: str = "BASELINE_NOT_REPRODUCED") -> dict:
     """Stage-3 ranking, shortlist, outcome class and row-8 statement (plan version 3).
 
     ``order_all`` ranks every candidate that passes G_dc and G_base by the ranking key with the

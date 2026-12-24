@@ -4,6 +4,10 @@ A closed-form fake of the klt logs (the memoryless-cubic 'DUT' of test_headroom.
 bins and a fake small-signal log) is pushed through the real stage-2 request keys, body generators,
 log parsers, controls, stage-1 reproduction, convergence verdicts, two-tone IIP3 fit, small-signal
 comparison, validity gates and outcome classes.
+
+The flow is qualified against the stage-2 record's OWN frozen plan version 2, its frozen pre-#79
+DUT deck and its frozen small-signal references -- the same inputs ``run.py verify`` replays that
+record from -- not against the live plan (version 3, issue #394), whose table and deck differ.
 """
 
 from __future__ import annotations
@@ -16,9 +20,13 @@ import pytest
 import headroom as H
 import linearity as L
 import small_signal as SS
-from test_headroom import GOOD_DC, DUT, HP_FULL, LP
+from test_headroom import GOOD_DC
 
-HP = HP_FULL
+SNAP2 = H.SNAPSHOTS / "20261031-222819-864b44f"  # the stage-2 record's frozen plan, DUT and linearity plan
+HP = json.loads((SNAP2 / "plan.json").read_text())
+DUT = (SNAP2 / "lna_stage1.spice").read_text()
+LP = L.load_plan(SNAP2 / "linearity-plan-v2.json")
+assert H.plan_stage(HP) == 2 and H.linearity_snapshot_name(HP) == "linearity-plan-v2.json"
 REF = H.refinement(HP)
 CIDS = REF["candidates"]  # ["C08", "C05", "C00"]
 A1, A3 = LP["controls"]["a1"], LP["controls"]["a3"]
@@ -29,14 +37,17 @@ A1, A3 = LP["controls"]["a1"], LP["controls"]["a3"]
 # ---------------------------------------------------------------------------
 
 
-def fake_sweep_log(key, *, a1=10.0, a3=-2000.0, vce2_dc=1.253, swing_per_v=2.0, swing_two=2.0,
+def fake_sweep_log(key, *, hp=None, lp=None, a1=10.0, a3=-2000.0, vce2_dc=1.253, swing_per_v=2.0, swing_two=2.0,
                    dc=None, floor_v=1e-9, omit_dc=False, scale=1.0, refine_scale=None):
-    """Fake klt log for one stage-2 sweep request (control_one/control_two/<cid>_one/<cid>_two).
+    """Fake klt log for one sweep request with timing variants (stage 2: control_one / control_two /
+    <cid>_one / <cid>_two; stage 3 of test_extension.py passes its own plan for ``ref_one``).
 
     ``scale`` applies to every run; ``refine_scale`` (if given) replaces it for the non-base timing
     variants, which is how a convergence failure is faked."""
+    hp = hp or HP
+    lp = lp or LP
     lines = ["fake"]
-    for run in H.runs_for_key(HP, LP, key):
+    for run in H.runs_for_key(hp, lp, key):
         rid, n = run["id"], int(round(run["window_s"] / run["step_s"]))
         two = run["kind"] == "two"
         am = L.cubic_tone_amps(a1, a3, run["vs_peak_v"], two)

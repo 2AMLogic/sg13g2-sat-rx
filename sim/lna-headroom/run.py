@@ -537,7 +537,7 @@ def _row8_sentence(st: dict, rec: dict, tgt: float) -> str:
     loss = c["gates"]["gain_loss_db"]
     gate = " (outside the gain gate)" if st["outside_gain_gate"] else ""
     if st["kind"] == "gain_cost_of_reaching_row8":
-        p = {n: q["p1db_in_dbm"] for n, q in c["placements"].items()}
+        p = {n: q["p1db"]["p1db_in_dbm"] for n, q in c["placements"].items()}
         return (f"{cid}{gate} has a stress-valid P1dB of {p['low']:.2f} / {p['mid']:.2f} / {p['high']:.2f} dBm at the low / mid / high "
                 f"placement, each >= {tgt:g} dBm; the gain cost of reaching it is {loss['low']:.2f} / {loss['mid']:.2f} / "
                 f"{loss['high']:.2f} dB against C00 (worst placement {st['worst_stress_free_pin_dbm']:g} dBm stress-free).")

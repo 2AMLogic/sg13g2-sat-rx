@@ -15,7 +15,7 @@ import pytest
 import headroom as H
 import linearity as L
 
-HP_FULL, LP = H.load_plans()  # plan_version 2, with the frozen stage-2 refinement block
+HP_FULL, LP = H.load_plans()  # the live plan (plan_version 3, stage 3: screening + selection + refinement)
 HP = {k: v for k, v in HP_FULL.items() if k != "refinement"}  # the stage-1 view these tests qualify
 DUT = H.DUT_PATH.read_text()
 GOOD_DC = {"vc1": 1.2472, "ve1": 0.0047, "vb1": 0.814, "vb2": 2.056, "voc": 2.5, "idd": 0.002}
@@ -92,9 +92,13 @@ def test_variants_change_only_the_three_declared_resistors():
         assert all(x.split()[0] in ("R1b", "R2b", "Rd") for x in diff), diff
 
 
-def test_committed_variant_decks_regenerate():
+def test_committed_variant_decks_regenerate_from_the_live_plan_and_current_dut():
     for c in H.candidates(HP):
-        assert (H.VARIANTS_DIR / f"{c['id']}.spice").read_text() == H.variant_text(DUT, c)
+        deck = (H.VARIANTS_DIR / f"{c['id']}.spice").read_text()
+        assert deck == H.variant_text(DUT, c, issue=H.deck_issue(HP))
+        assert "Le1 e1 e1d 67p m=1" in deck and "Rbr nr br 60.9k m=1" in deck  # the post-#79 core
+        assert f"issue #{H.deck_issue(HP)}" in deck and "issue #123" not in deck
+    assert {p.stem for p in H.VARIANTS_DIR.glob("*.spice")} == {c["id"] for c in H.candidates(HP)}
 
 
 def test_bodies_have_dc_block_unique_runs_and_current_monitors():
@@ -110,7 +114,7 @@ def test_bodies_have_dc_block_unique_runs_and_current_monitors():
 
 def test_a_missing_dc_value_is_a_log_problem_not_a_result():
     t = all_texts()
-    t["C03"] = fake_log("C03", omit_dc=True)
+    t["C12"] = fake_log("C12", omit_dc=True)
     res = H.analyze(HP, LP, t, *hist_from(t["C00"]))
     assert any("DC operating-point" in p for p in res["problems"])
 
@@ -139,24 +143,24 @@ def test_baseline_not_reproduced_blocks_the_ranking():
 
 
 def test_bias_only_gain_is_not_headroom_and_attenuation_is_gated():
-    # C03: same gain, Q2 DC V_CE lowered by 0.1 V (real input-referred headroom, same compression);
-    # C01: swing per volt unchanged but gain 6.5 dB lower (an attenuated candidate); C02: lower still.
-    per = {"C03": dict(vce2_dc=1.153, dc=dict(GOOD_DC, vc1=1.347)), "C01": dict(a1=10 * 10 ** (-6.5 / 20), a3=-2000 * 10 ** (-6.5 / 20 * 3)),
-           "C02": dict(a1=10 * 10 ** (-9 / 20), a3=-2000 * 10 ** (-9 / 20 * 3))}
+    # C12: same gain, Q2 DC V_CE lowered by 0.1 V (real input-referred headroom, same compression);
+    # C13: swing per volt unchanged but gain 6.5 dB lower (an attenuated candidate); C14: lower still.
+    per = {"C12": dict(vce2_dc=1.153, dc=dict(GOOD_DC, vc1=1.347)), "C13": dict(a1=10 * 10 ** (-6.5 / 20), a3=-2000 * 10 ** (-6.5 / 20 * 3)),
+           "C14": dict(a1=10 * 10 ** (-9 / 20), a3=-2000 * 10 ** (-9 / 20 * 3))}
     t = all_texts(**per)
     res = H.analyze(HP, LP, t, *hist_from(t["C00"]))
     c = res["candidates"]
-    assert c["C03"]["metrics"]["headroom_gain_db"] > 2.0 and not c["C03"]["gates"]["failed"]
-    assert c["C01"]["gates"]["G_gain"] is False and "G_gain" in res["ranking"]["not_ranked"]["C01"]
-    assert "C01" not in res["ranking"]["admitted"] and "C02" not in res["ranking"]["admitted"]
-    assert res["ranking"]["admitted"][0] == "C03"
+    assert c["C12"]["metrics"]["headroom_gain_db"] > 2.0 and not c["C12"]["gates"]["failed"]
+    assert c["C13"]["gates"]["G_gain"] is False and "G_gain" in res["ranking"]["not_ranked"]["C13"]
+    assert "C13" not in res["ranking"]["admitted"] and "C14" not in res["ranking"]["admitted"]
+    assert res["ranking"]["admitted"][0] == "C12"
 
 
 def test_dc_gate_rejects_a_q1_over_limit_and_stays_visible():
-    t = all_texts(C09=dict(dc=dict(GOOD_DC, vc1=1.395)))
+    t = all_texts(C15=dict(dc=dict(GOOD_DC, vc1=1.395)))
     res = H.analyze(HP, LP, t, *hist_from(t["C00"]))
-    assert "G_dc" in res["candidates"]["C09"]["gates"]["failed"]
-    assert "C09" in res["candidates"] and "C09" not in res["ranking"]["admitted"]
+    assert "G_dc" in res["candidates"]["C15"]["gates"]["failed"]
+    assert "C15" in res["candidates"] and "C15" not in res["ranking"]["admitted"]
 
 
 def test_no_feasible_candidate_when_nothing_clears_the_shortlist_rule():
@@ -166,9 +170,9 @@ def test_no_feasible_candidate_when_nothing_clears_the_shortlist_rule():
 
 
 def test_stress_valid_p1db_is_reported_when_the_crossing_is_inside_the_limits():
-    t = all_texts(C03=dict(swing_per_v=0.0))  # no excursion growth: the 1 dB crossing is reachable
+    t = all_texts(C12=dict(swing_per_v=0.0))  # no excursion growth: the 1 dB crossing is reachable
     res = H.analyze(HP, LP, t, *hist_from(t["C00"]))
-    ps = res["candidates"]["C03"]["placements"]
+    ps = res["candidates"]["C12"]["placements"]
     assert all(p["p1db"]["status"] == "ok" for p in ps.values())
     assert res["ranking"]["outcome_class"] in ("stress_valid_p1db_meets_row8", "stress_valid_p1db_below_row8")
 

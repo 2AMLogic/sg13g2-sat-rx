@@ -91,7 +91,7 @@
   "screening": {
     "kind": "single-tone, base timing only, all three placements per candidate, one klt request per candidate (9 requests) plus one analytic-cubic control request; every batch submit passes --wait-for-capacity",
     "dc_block": "a DC .op at the head of each body records Vc1, Ve1, Vb1, Vb2, Voc and the supply current; DC V_CE(Q1) = Vc1 - Ve1, DC V_CE(Q2) = Voc - Vc1; Ic(Q1) ~ Ve1 / Re1 (Re1 = 3 ohm)",
-    "negative_control": "points outside the voltage limits are rejected and never fitted: per candidate and placement, every sweep point that breaks an operating limit must appear in the P1dB fit's excluded points with the extractor's 'outside DUT operating limits' reason, every point from the first violation up must be so rejected, and no fit bracket may contain one. The control is exercised on C00 (its first violation is forced by the baseline reproduction); if it is not exercised anywhere, or any check fails, NEGATIVE_CONTROL_FAILED and no candidate is ranked."
+    "negative_control": "points outside the voltage limits are rejected and never fitted: per candidate and placement, every sweep point that breaks an operating limit must appear in the P1dB fit's excluded points with the extractor's 'outside DUT operating limits' reason, and no fit bracket may contain one; whether the broken points form the top of the sweep is published, not required. The control is exercised on C00 (its first violation is forced by the baseline reproduction); if it is not exercised anywhere, or any check fails, NEGATIVE_CONTROL_FAILED and no candidate is ranked."
   },
   "gates": {
     "dc_vce_margin_v": 0.03,

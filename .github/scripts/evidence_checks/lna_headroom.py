@@ -14,12 +14,39 @@ from .common import Problems, SOLVER_ARTIFACTS_DIR, has_section, load_json_objec
 
 HEADROOM_BENCH = "lna-headroom"
 HEADROOM_RECORD_FILE_RE = re.compile(r"^(\d{8}-\d{6}-[0-9a-f]{7,40})(\.md|\.json|-sweeps\.json\.gz)$")
-HEADROOM_STATUSES = ("COLLECTED", "CONTROLS_FAILED", "BASELINE_NOT_REPRODUCED")
+HEADROOM_STATUSES = ("COLLECTED", "CONTROLS_FAILED", "BASELINE_NOT_REPRODUCED", "NEGATIVE_CONTROL_FAILED")
 HEADROOM_OUTCOMES = ("stress_valid_p1db_meets_row8", "stress_valid_p1db_below_row8", "headroom_improved_p1db_undetermined",
                      "no_feasible_candidate", "BASELINE_NOT_REPRODUCED",
                      # stage 2 (issue #132): refinement outcome classes
                      "refined_stress_valid_p1db_meets_row8", "refined_stress_valid_p1db_below_row8",
-                     "refined_converged_p1db_still_bounded", "refined_unconverged", "refinement_invalid")
+                     "refined_converged_p1db_still_bounded", "refined_unconverged", "refinement_invalid",
+                     # stage 3 (issue #394): the table extended below Rd = 200 ohm on the current core
+                     "row8_lower_bound_pass_p1db_undetermined", "CONTROLS_FAILED", "NEGATIVE_CONTROL_FAILED")
+
+
+def headroom_stage(plan: dict) -> int:
+    """The plan stage a (frozen) lna-headroom plan declares: 1 screening only; 2 refinement of named
+    candidates; 3 screening plus a refinement of the candidate the selection rule picks."""
+    ref = plan.get("refinement") or {}
+    return 1 if not ref else int(ref.get("stage", 2))
+
+
+def headroom_keys(plan: dict) -> tuple[list[str], list[str]]:
+    """(request keys, candidate ids) a lna-headroom record must have evidence for, from the plan the
+    record was collected against (issue #394: never from the live plan.json, which moves on)."""
+    table = [c.get("id") for c in (plan.get("candidates") or {}).get("table", [])]
+    stage = headroom_stage(plan)
+    if stage == 1:
+        return ["control"] + table, table
+    ref = plan["refinement"]
+    if stage == 3:
+        baseline = (plan.get("candidates") or {}).get("baseline_id")
+        return ["control"] + table + ["ref_one", "sparam_ref", f"sparam_{baseline}"], table
+    ref_cand_ids = list(ref.get("candidates") or [])
+    keys = ["control_one", "control_two"]
+    for cid in ref_cand_ids:
+        keys += [f"{cid}_one", f"{cid}_two", f"sparam_{cid}"]
+    return keys, ref_cand_ids
 
 
 def check_lna_headroom(problems: Problems, root: Path, exp_dir: Path) -> None:
@@ -30,20 +57,10 @@ def check_lna_headroom(problems: Problems, root: Path, exp_dir: Path) -> None:
     if not plan_path.is_file():
         problems.add(rel(root, exp_dir), "lna-headroom has no testbench/plan.json declaration")
         return
-    declared = load_json_object(problems, root, plan_path) or {}
-    ref = declared.get("refinement") or {}
-    table = [c.get("id") for c in (declared.get("candidates") or {}).get("table", [])]
-    # The stage a record belongs to is the RECORD's own ("stage": 1/2), not the current plan: plan
-    # version 2 (issue #132) refines the stage-1 shortlist and must not re-key the stage-1 records.
-    ref_cand_ids = list(ref.get("candidates") or [])
-    stage2_keys = ["control_one", "control_two"]
-    for cid in ref_cand_ids:
-        stage2_keys += [f"{cid}_one", f"{cid}_two", f"sparam_{cid}"]
-
-    def keyset_for(rec):
-        if rec is not None and rec.get("stage") == 2 and ref:
-            return stage2_keys, ref_cand_ids, True
-        return ["control"] + table, [k for k in table], False
+    load_json_object(problems, root, plan_path)
+    # Every record is keyed by ITS OWN frozen plan (the snapshot's plan.json), never by the live
+    # plan.json: the live declaration moves on (version 1 -> 2 -> 3) and must not re-key, or
+    # orphan, the records collected against an earlier version (issue #394).
     records = exp_dir / "records"
     ids: set[str] = set()
     if records.is_dir():
@@ -71,7 +88,20 @@ def check_lna_headroom(problems: Problems, root: Path, exp_dir: Path) -> None:
                     problems.add(rel(root, records / f"{rid}.md"), f"missing required section '## {sec}'")
             js = records / f"{rid}.json"
             rec = load_json_object(problems, root, js) if js.is_file() else None
-            keys, cand_ids, stage2 = keyset_for(rec)
+            snap = exp_dir / "netlist-snapshots" / rid
+            frozen = load_json_object(problems, root, snap / "plan.json") or {}
+            stage = headroom_stage(frozen)
+            keys, cand_ids = headroom_keys(frozen)
+            stage2 = stage >= 2
+            if frozen and rec is not None and rec.get("stage") != stage:
+                problems.add(rel(root, js), f"record stage {rec.get('stage')!r} != the stage {stage} its frozen plan declares")
+            if rec is not None and stage == 3:
+                for sec in ("Refinement of the selected candidate",):
+                    if not has_section(md, sec) and f"## {sec}" not in md:
+                        problems.add(rel(root, records / f"{rid}.md"), f"missing required section '## {sec}'")
+                for block in ("negative_control", "refinement"):
+                    if not isinstance(rec.get(block), dict):
+                        problems.add(rel(root, js), f"a stage-3 record must publish {block}")
             if rec is not None:
                 if rec.get("record_id") != rid:
                     problems.add(rel(root, js), f"JSON record_id {rec.get('record_id')!r} != {rid!r}")
@@ -84,17 +114,19 @@ def check_lna_headroom(problems: Problems, root: Path, exp_dir: Path) -> None:
                     problems.add(rel(root, js), f"ranking.outcome_class {oc!r} invalid or not stated in the Markdown")
                 if sorted((rec.get("candidates") or {}) ) != sorted(cand_ids):
                     problems.add(rel(root, js), "record does not publish every declared candidate of the frozen plan (rejected ones must stay visible)")
-            snap = exp_dir / "netlist-snapshots" / rid
             logs = exp_dir / "corners" / rid
             sp = snap / "plan.json"
             if not sp.is_file():
                 problems.add(rel(root, snap), "snapshot has no plan.json")
-            else:
-                if rec is not None and rec.get("plan_declaration") != load_json_object(problems, root, sp):
-                    problems.add(rel(root, sp), "frozen plan differs from the record's plan_declaration")
+            elif rec is not None and rec.get("plan_declaration") != frozen:
+                problems.add(rel(root, sp), "frozen plan differs from the record's plan_declaration")
+            if frozen:
+                lin = snap / f"linearity-{Path(frozen['linearity_plan']['file']).stem}.json"
+                if not lin.is_file():
+                    problems.add(rel(root, lin), "snapshot has no frozen copy of the referenced lna-linearity plan")
             for k in keys:
                 for f in (snap / f"body_{k}.spice", snap / f"request_{k}.json", snap / f"report_{k}.json", snap / f"variant_{k}.spice"):
-                    if f.name.startswith("variant_") and (k == "control" or k.startswith(("control_", "sparam_")) or k not in table):
+                    if f.name.startswith("variant_") and (k == "control" or k.startswith(("control_", "sparam_")) or k not in cand_ids):
                         continue
                     if not f.is_file():
                         problems.add(rel(root, f), "missing frozen evidence file")
@@ -102,7 +134,7 @@ def check_lna_headroom(problems: Problems, root: Path, exp_dir: Path) -> None:
                     problems.add(rel(root, logs / f"{k}.log.gz"), "missing raw log")
                 else:
                     read_gzip_text(problems, root, logs / f"{k}.log.gz")
-            if ref and stage2:
+            if stage2:
                 for f in ("sparam_fixture.spice", "sparam_tb.json"):
                     if not (snap / f).is_file():
                         problems.add(rel(root, snap / f), "missing frozen small-signal reference")
