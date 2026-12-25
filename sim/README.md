@@ -287,9 +287,10 @@ invocation is also supported, because `sim/conftest.py` isolates each bench's
 module namespace (issue #302) and
 `sim/harness/tests/test_multibench_isolation.py` guards it: with it,
 `python3 -m pytest sim/*/tests -q` passes (942 passed, 0 failed at the tree
-that landed it). The collection-only check is a separate, complementary CI
-guard (it catches collection-time collisions in 0.5 s, before any test
-runs):
+that landed it). The same file also collects every bench at once
+(`test_full_multi_bench_collection_has_no_errors`), so CI catches
+collection-time collisions in its harness unit tests step. To run only that
+collection check locally:
 
 ```
 python -m pytest sim/*/tests --collect-only -q
