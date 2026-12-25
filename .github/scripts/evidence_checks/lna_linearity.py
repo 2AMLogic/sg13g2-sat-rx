@@ -29,9 +29,120 @@ LIN_P1DB_STATUS = ("ok", "bounded", "unavailable", "unconverged")
 LIN_TWO_KEYS = ("p_f1_dbm", "p_f2_dbm", "p_im3l_dbm", "p_im3h_dbm")
 
 
-def lin_request_keys(plan: dict) -> list[str]:
-    who = ["control"] + [p["name"] for p in plan.get("placements", []) if isinstance(p, dict)]
-    return [f"{w}_{k}" for w in who for k in ("two", "one")]
+def lin_points(plan: dict) -> dict[str, dict]:
+    """Declared PVT points by name; a plan without ``points`` has its nominal block only."""
+    pts = plan.get("points")
+    if not isinstance(pts, list):
+        return {"nominal": plan.get("nominal", {})}
+    return {str(p.get("name")): p for p in pts if isinstance(p, dict)}
+
+
+def lin_request_keys(plan: dict, omitted: tuple | set = ()) -> list[str]:
+    names = [p["name"] for p in plan.get("placements", []) if isinstance(p, dict)]
+    keys = ["control_two", "control_one"]
+    for point in lin_points(plan):
+        if point not in omitted:
+            prefix = "" if point == "nominal" else f"{point}."
+            keys += [f"{prefix}{n}_{k}" for n in names for k in ("two", "one")]
+    return keys
+
+
+def lin_key_point(plan: dict, key: str) -> dict:
+    return lin_points(plan).get(key.split(".", 1)[0] if "." in key else "nominal", {})
+
+
+def lin_check_rows(problems: Problems, where: str, names: list, pls: dict, rows: object) -> None:
+    if not isinstance(rows, dict) or set(rows) != {"7", "8"}:
+        problems.add(where, "rows must carry exactly '7' and '8'")
+        return
+    rank = {"fails": 0, "marginal": 1, "not_determined": 2, "meets": 3}
+    for row, kind in (("7", "iip3"), ("8", "p1db")):
+        per = {}
+        for n in names:
+            f = (pls[n].get("final") or {}).get(kind) if isinstance(pls[n], dict) else None
+            if isinstance(f, dict) and isinstance(f.get("assessment"), dict):
+                per[n] = (f.get("status"), f["assessment"].get("verdict"))
+        r = rows[row]
+        if not isinstance(r, dict) or r.get("kind") != kind:
+            problems.add(where, f"rows[{row}] malformed")
+            continue
+        got = {n: (v.get("status"), v.get("verdict")) for n, v in (r.get("per_placement") or {}).items() if isinstance(v, dict)}
+        if got != per:
+            problems.add(where, f"rows[{row}].per_placement disagrees with the placements")
+        if per and r.get("worst_verdict") != min((v for _, v in per.values()), key=lambda x: rank.get(x, 9)):
+            problems.add(where, f"rows[{row}].worst_verdict is not the worst placement verdict")
+
+
+def lin_omitted(plan: dict, rec: dict) -> set[str]:
+    """Declared points the record states it did not collect (with a non-empty reason)."""
+    pts = rec.get("points") if "points" in plan else None
+    if not isinstance(pts, dict):
+        return set()
+    return {n for n, p in pts.items() if n != "nominal" and isinstance(p, dict)
+            and isinstance(p.get("not_collected"), str) and p["not_collected"].strip()}
+
+
+def lin_check_points(problems: Problems, where: str, where_md: str, md: str, plan: dict, rec: dict, targets: dict) -> None:
+    """Every declared off-nominal point has results or a stated reason, and ``worst`` follows from them."""
+    declared = [n for n in lin_points(plan) if n != "nominal"]
+    pts = rec.get("points")
+    if not isinstance(pts, dict):
+        problems.add(where, "a multi-point record must carry 'points'")
+        return
+    for n in declared:
+        if n not in pts:
+            problems.add(where, f"declared point {n!r} is missing without a stated reason")
+    for n in sorted(set(pts) - set(declared)):
+        problems.add(where, f"point {n!r} is not declared by the plan")
+    names = [p.get("name") for p in plan.get("placements", []) if isinstance(p, dict)]
+    omitted = lin_omitted(plan, rec)
+    collected = {"nominal": rec.get("placements")}
+    for n in declared:
+        pt = pts.get(n)
+        if not isinstance(pt, dict):
+            continue
+        w = f"{where} point {n}"
+        if pt.get("corner") != {k: v for k, v in lin_points(plan)[n].items() if k != "name"}:
+            problems.add(w, "corner differs from the declared point")
+        if f"### Point `{n}`" not in md:
+            problems.add(where_md, f"Markdown lacks the section for point {n}")
+        if n in omitted:
+            if "placements" in pt or f"NOT COLLECTED: {pt['not_collected']}" not in md:
+                problems.add(w, "an omitted point carries no results and states its reason in the Markdown")
+            continue
+        pls = pt.get("placements")
+        if not isinstance(pls, dict) or sorted(pls) != sorted(names):
+            problems.add(w, f"needs placements {sorted(names)} or a non-empty not_collected reason")
+            continue
+        collected[n] = pls
+        for pl in names:
+            lin_check_placement(problems, w, plan, pl, pls[pl], targets)
+        lin_check_rows(problems, w, names, pls, pt.get("rows"))
+    if "### Worst declared point per quantity" not in md:
+        problems.add(where_md, "Markdown does not state the worst point per quantity")
+    if "passives" not in md or "ideal" not in md:
+        problems.add(where_md, "Markdown does not state that the passives are ideal")
+    worst = rec.get("worst")
+    for kind, key in (("iip3", "iip3_dbm"), ("p1db", "p1db_in_dbm")):
+        values, bounds = [], []
+        for pls in collected.values():
+            for pe in (pls or {}).values():
+                try:
+                    status, res = pe["final"][kind]["status"], pe["results"][kind]
+                    if status == "ok":
+                        values.append(res[key])
+                    elif status == "bounded":
+                        bounds.append(res["p1db_in_dbm_gt"])
+                except (KeyError, TypeError):
+                    continue  # reported by the placement checks
+        w = worst.get(kind) if isinstance(worst, dict) else None
+        if not isinstance(w, dict):
+            problems.add(where, f"worst.{kind} missing")
+            continue
+        for field, vals, vkey in (("lowest_value", values, "value_dbm"), ("lowest_bound", bounds, "greater_than_dbm")):
+            got = (w.get(field) or {}).get(vkey)
+            if (got is None) != (not vals) or (vals and abs(got - min(vals)) > 1e-6):
+                problems.add(where, f"worst.{kind}.{field} is not the lowest over the collected points")
 
 
 def lin_sweep_len(plan: dict, kind: str) -> int | None:
@@ -159,11 +270,12 @@ def lin_check_p1db(problems: Problems, where: str, res: dict, ext: dict) -> None
         problems.add(where, "p1db_out_dbm is inconsistent with p1db_in_dbm, baseline gain and the drop")
 
 
-def lin_check_sweeps(problems: Problems, where: str, plan: dict, sweeps: object) -> None:
+def lin_check_sweeps(problems: Problems, where: str, plan: dict, sweeps: object, omitted: set = frozenset()) -> None:
     if not isinstance(sweeps, dict):
         problems.add(where, "sweeps sidecar is not an object")
         return
     names = [p["name"] for p in plan.get("placements", []) if isinstance(p, dict)]
+    names += [f"{pt}.{n}" for pt in lin_points(plan) if pt != "nominal" and pt not in omitted for n in names]
     if sorted(sweeps) != sorted(names):
         problems.add(where, f"sweeps sidecar placements {sorted(sweeps)} != plan placements {sorted(names)}")
         return
@@ -345,7 +457,8 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
     if targets is None:
         problems.add(where_js, f"cannot parse the ratified row 7/8 targets from {SPEC_PATH}")
         targets = {"iip3_dbm": float("nan"), "p1db_dbm": float("nan")}
-    keys = lin_request_keys(plan)
+    omitted = lin_omitted(plan, rec)
+    keys = lin_request_keys(plan, omitted)
     reqs = rec.get("klt_requests")
     if not isinstance(reqs, list) or sorted(str(r.get("key")) for r in reqs if isinstance(r, dict)) != sorted(keys):
         problems.add(where_js, f"klt_requests must carry exactly the requests {sorted(keys)}")
@@ -375,9 +488,24 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
         qp = snap / f"request_{k}.json"
         if qp.is_file():
             qj = load_json_object(problems, root, qp)
-            if qj is not None and not (isinstance(qj.get("corners"), dict)
-                                       and qj["corners"].get("process") == [plan.get("nominal", {}).get("process")]):
-                problems.add(rel(root, qp), "request does not target the plan's nominal process corner")
+            point = lin_key_point(plan, k)
+            corners = qj.get("corners") if qj is not None else None
+            if qj is not None and "points" not in plan:
+                if not (isinstance(corners, dict) and corners.get("process") == [point.get("process")]):
+                    problems.add(rel(root, qp), "request does not target the plan's nominal process corner")
+            elif qj is not None:
+                if corners != {"process": [point.get("process")], "temperature_c": [point.get("temperature_c")]}:
+                    problems.add(rel(root, qp), "request does not target its point's declared process and temperature")
+        bp = snap / f"body_{k}.spice"
+        if "points" in plan and bp.is_file():
+            m = re.search(r"^\.param vdd_val=(\S+)$", bp.read_text(encoding="utf-8", errors="replace"), re.M)
+            if not k.startswith("control_") and (m is None or float(m.group(1)) != lin_key_point(plan, k).get("vdd_v")):
+                problems.add(rel(root, bp), "body does not carry its point's declared supply")
+        if "points" in plan and rp.is_file() and rj is not None:
+            point = lin_key_point(plan, k)
+            got = [(c.get("process"), c.get("temperature_c")) for c in rj.get("corners") or [] if isinstance(c, dict)]
+            if got != [(point.get("process"), point.get("temperature_c"))]:
+                problems.add(rel(root, rp), "report corner differs from its point's declared process and temperature")
     for p in sorted(snap.iterdir()):
         if p.name in ("plan.json", "lna_stage1.spice"):
             continue
@@ -434,28 +562,13 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
             lin_check_placement(problems, where_js, plan, n, pls[n], targets)
             if f"### Placement `{n}`" not in md:
                 problems.add(where_md, f"Markdown lacks the section for placement {n}")
-    rows = rec.get("rows")
-    if not isinstance(rows, dict) or set(rows) != {"7", "8"}:
-        problems.add(where_js, "rows must carry exactly '7' and '8'")
-    elif isinstance(pls, dict) and sorted(pls) == sorted(names):
-        rank = {"fails": 0, "marginal": 1, "not_determined": 2, "meets": 3}
-        for row, kind in (("7", "iip3"), ("8", "p1db")):
-            per = {}
-            for n in names:
-                f = (pls[n].get("final") or {}).get(kind) if isinstance(pls[n], dict) else None
-                if isinstance(f, dict) and isinstance(f.get("assessment"), dict):
-                    per[n] = (f.get("status"), f["assessment"].get("verdict"))
-            r = rows[row]
-            if not isinstance(r, dict) or r.get("kind") != kind:
-                problems.add(where_js, f"rows[{row}] malformed")
-                continue
-            got = {n: (v.get("status"), v.get("verdict")) for n, v in (r.get("per_placement") or {}).items() if isinstance(v, dict)}
-            if got != per:
-                problems.add(where_js, f"rows[{row}].per_placement disagrees with the placements")
-            if per and r.get("worst_verdict") != min((v for _, v in per.values()), key=lambda x: rank.get(x, 9)):
-                problems.add(where_js, f"rows[{row}].worst_verdict is not the worst placement verdict")
+    if isinstance(pls, dict) and sorted(pls) == sorted(names):
+        lin_check_rows(problems, where_js, names, pls, rec.get("rows"))
+        for row in ("7", "8"):
             if f"- row {row} (" not in md:
                 problems.add(where_md, f"Markdown lacks the row {row} summary")
+    if "points" in plan:
+        lin_check_points(problems, where_js, where_md, md, plan, rec, targets)
     if rec.get("sweeps_file") != f"{rid}-sweeps.json.gz":
         problems.add(where_js, f"sweeps_file {rec.get('sweeps_file')!r} != {rid + '-sweeps.json.gz'!r}")
     sp = exp_dir / "records" / f"{rid}-sweeps.json.gz"
@@ -469,7 +582,7 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
             except ValueError as exc:
                 problems.add(rel(root, sp), f"sweeps file is not valid JSON ({exc})")
             else:
-                lin_check_sweeps(problems, rel(root, sp), plan, sweeps)
+                lin_check_sweeps(problems, rel(root, sp), plan, sweeps, omitted)
     for ref in (f"corners/{rid}/", f"netlist-snapshots/{rid}/", f"{rid}-sweeps.json.gz"):
         if ref not in md:
             problems.add(where_md, f"Markdown does not reference {ref}")
