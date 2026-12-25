@@ -1,0 +1,4286 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+
+  Measurements for Transient Analysis
+
+
+m_dc_vc1 = 1.291096829747e+00
+m_dc_ve1 = 4.731429090353e-03
+m_dc_vb1 = 8.141704892102e-01
+m_dc_vb2 = 2.100703238115e+00
+m_dc_voc = 2.500000000000e+00
+m_dc_idd = 2.077347796854e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 76980
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one00_n = 2.000000000000e+04
+m_low_b_one00_t0 = 4.000000000003e-08
+m_low_b_one00_t1 = 5.999900000005e-08
+m_low_b_one00_f0_c = 1.138157476271e-03
+m_low_b_one00_f0_s = -9.16956828039e-04
+m_low_b_one00_fl_lo_c = -1.29495771089e-10
+m_low_b_one00_fl_lo_s = -6.75417810076e-09
+m_low_b_one00_fl_hi_c = 6.569789926508e-09
+m_low_b_one00_fl_hi_s = -1.07282638864e-09
+m_low_b_one00_vce_q1_max = 1.287791979902e+00
+m_low_b_one00_vce_q1_min = 1.284931512188e+00
+m_low_b_one00_vce_q2_max = 1.212346590476e+00
+m_low_b_one00_vce_q2_min = 1.205424740040e+00
+m_low_b_one00_vbe_q1_max = 8.106694090234e-01
+m_low_b_one00_vbe_q1_min = 8.082013407607e-01
+m_low_b_one00_vbe_q2_max = 8.108488198426e-01
+m_low_b_one00_vbe_q2_min = 8.083580029002e-01
+m_low_b_one00_ic_q1_max = 1.632654029372e-03
+m_low_b_one00_ic_q1_min = 1.519134299621e-03
+m_low_b_one00_ic_q2_max = 1.631143744743e-03
+m_low_b_one00_ic_q2_min = 1.516727611840e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 80688
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one01_n = 2.000000000000e+04
+m_low_b_one01_t0 = 4.000000000003e-08
+m_low_b_one01_t1 = 5.999900000005e-08
+m_low_b_one01_f0_c = 1.432566296180e-03
+m_low_b_one01_f0_s = -1.15468336799e-03
+m_low_b_one01_fl_lo_c = 4.485513437326e-09
+m_low_b_one01_fl_lo_s = 1.424179000849e-11
+m_low_b_one01_fl_hi_c = -2.16994689180e-09
+m_low_b_one01_fl_hi_s = -4.22611048185e-09
+m_low_b_one01_vce_q1_max = 1.288160172337e+00
+m_low_b_one01_vce_q1_min = 1.284559134539e+00
+m_low_b_one01_vce_q2_max = 1.213232507806e+00
+m_low_b_one01_vce_q2_min = 1.204518443720e+00
+m_low_b_one01_vbe_q1_max = 8.109868668660e-01
+m_low_b_one01_vbe_q1_min = 8.078796911649e-01
+m_low_b_one01_vbe_q2_max = 8.111695300350e-01
+m_low_b_one01_vbe_q2_min = 8.080338707856e-01
+m_low_b_one01_ic_q1_max = 1.647746408774e-03
+m_low_b_one01_ic_q1_min = 1.504834848384e-03
+m_low_b_one01_ic_q2_max = 1.646357456864e-03
+m_low_b_one01_ic_q2_min = 1.502320351131e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 83881
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one02_n = 2.000000000000e+04
+m_low_b_one02_t0 = 4.000000000003e-08
+m_low_b_one02_t1 = 5.999900000005e-08
+m_low_b_one02_f0_c = 1.803239183594e-03
+m_low_b_one02_f0_s = -1.45389492232e-03
+m_low_b_one02_fl_lo_c = -3.95523376951e-09
+m_low_b_one02_fl_lo_s = -2.28659171386e-09
+m_low_b_one02_fl_hi_c = 1.394707745633e-09
+m_low_b_one02_fl_hi_s = 4.154303027374e-09
+m_low_b_one02_vce_q1_max = 1.288622948312e+00
+m_low_b_one02_vce_q1_min = 1.284089570686e+00
+m_low_b_one02_vce_q2_max = 1.214344437508e+00
+m_low_b_one02_vce_q2_min = 1.203374130228e+00
+m_low_b_one02_vbe_q1_max = 8.113856833384e-01
+m_low_b_one02_vbe_q1_min = 8.074740918008e-01
+m_low_b_one02_vbe_q2_max = 8.115725864199e-01
+m_low_b_one02_vbe_q2_min = 8.076251512928e-01
+m_low_b_one02_ic_q1_max = 1.666865825643e-03
+m_low_b_one02_ic_q1_min = 1.486965017102e-03
+m_low_b_one02_ic_q2_max = 1.665637407413e-03
+m_low_b_one02_ic_q2_min = 1.484317788721e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 86408
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one03_n = 2.000000000000e+04
+m_low_b_one03_t0 = 4.000000000003e-08
+m_low_b_one03_t1 = 5.999900000005e-08
+m_low_b_one03_f0_c = 2.269938372581e-03
+m_low_b_one03_f0_s = -1.83047012048e-03
+m_low_b_one03_fl_lo_c = 7.025964154028e-09
+m_low_b_one03_fl_lo_s = -3.79438467208e-09
+m_low_b_one03_fl_hi_c = 9.230632044776e-10
+m_low_b_one03_fl_hi_s = -7.93697996516e-09
+m_low_b_one03_vce_q1_max = 1.289204385006e+00
+m_low_b_one03_vce_q1_min = 1.283497422507e+00
+m_low_b_one03_vce_q2_max = 1.215739126022e+00
+m_low_b_one03_vce_q2_min = 1.201928165164e+00
+m_low_b_one03_vbe_q1_max = 8.118867737022e-01
+m_low_b_one03_vbe_q1_min = 8.069624325878e-01
+m_low_b_one03_vbe_q2_max = 8.120791780764e-01
+m_low_b_one03_vbe_q2_min = 8.071098304592e-01
+m_low_b_one03_ic_q1_max = 1.691151701347e-03
+m_low_b_one03_ic_q1_min = 1.464663932380e-03
+m_low_b_one03_ic_q2_max = 1.690122520221e-03
+m_low_b_one03_ic_q2_min = 1.461846768822e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 88540
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one04_n = 2.000000000000e+04
+m_low_b_one04_t0 = 4.000000000003e-08
+m_low_b_one04_t1 = 5.999900000005e-08
+m_low_b_one04_f0_c = 2.857494670150e-03
+m_low_b_one04_f0_s = -2.30447038508e-03
+m_low_b_one04_fl_lo_c = -5.56712579899e-09
+m_low_b_one04_fl_lo_s = 1.535782489588e-08
+m_low_b_one04_fl_hi_c = -9.33924145883e-09
+m_low_b_one04_fl_hi_s = 1.430389719302e-08
+m_low_b_one04_vce_q1_max = 1.289934753293e+00
+m_low_b_one04_vce_q1_min = 1.282750141841e+00
+m_low_b_one04_vce_q2_max = 1.217486874986e+00
+m_low_b_one04_vce_q2_min = 1.200099531806e+00
+m_low_b_one04_vbe_q1_max = 8.125156469794e-01
+m_low_b_one04_vbe_q1_min = 8.063165380342e-01
+m_low_b_one04_vbe_q2_max = 8.127154189131e-01
+m_low_b_one04_vbe_q2_min = 8.064597692011e-01
+m_low_b_one04_ic_q1_max = 1.722043287845e-03
+m_low_b_one04_ic_q1_min = 1.436924178070e-03
+m_low_b_one04_ic_q2_max = 1.721259688869e-03
+m_low_b_one04_ic_q2_min = 1.433900837916e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 88919
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one05_n = 2.000000000000e+04
+m_low_b_one05_t0 = 4.000000000003e-08
+m_low_b_one05_t1 = 5.999900000005e-08
+m_low_b_one05_f0_c = 3.597468862607e-03
+m_low_b_one05_f0_s = -2.90090940512e-03
+m_low_b_one05_fl_lo_c = -1.38939843907e-08
+m_low_b_one05_fl_lo_s = 2.607814992761e-09
+m_low_b_one05_fl_hi_c = 8.154216101092e-09
+m_low_b_one05_fl_hi_s = 1.350069165670e-08
+m_low_b_one05_vce_q1_max = 1.290851315649e+00
+m_low_b_one05_vce_q1_min = 1.281806614661e+00
+m_low_b_one05_vce_q2_max = 1.219673858359e+00
+m_low_b_one05_vce_q2_min = 1.197783472717e+00
+m_low_b_one05_vbe_q1_max = 8.133047683053e-01
+m_low_b_one05_vbe_q1_min = 8.055003845909e-01
+m_low_b_one05_vbe_q2_max = 8.135139388916e-01
+m_low_b_one05_vbe_q2_min = 8.056390222038e-01
+m_low_b_one05_ic_q1_max = 1.761412587087e-03
+m_low_b_one05_ic_q1_min = 1.402519330878e-03
+m_low_b_one05_ic_q2_max = 1.760997542634e-03
+m_low_b_one05_ic_q2_min = 1.399252092955e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 92378
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one06_n = 2.000000000000e+04
+m_low_b_one06_t0 = 4.000000000003e-08
+m_low_b_one06_t1 = 5.999900000005e-08
+m_low_b_one06_f0_c = 4.528124927044e-03
+m_low_b_one06_f0_s = -3.65223056484e-03
+m_low_b_one06_fl_lo_c = -1.91213691679e-09
+m_low_b_one06_fl_lo_s = -2.42146217728e-11
+m_low_b_one06_fl_hi_c = 1.141270675363e-10
+m_low_b_one06_fl_hi_s = 3.845666341404e-09
+m_low_b_one06_vce_q1_max = 1.292000456352e+00
+m_low_b_one06_vce_q1_min = 1.280615034791e+00
+m_low_b_one06_vce_q2_max = 1.222405907541e+00
+m_low_b_one06_vce_q2_min = 1.194848954552e+00
+m_low_b_one06_vbe_q1_max = 8.142935034440e-01
+m_low_b_one06_vbe_q1_min = 8.044690156147e-01
+m_low_b_one06_vbe_q2_max = 8.145156870687e-01
+m_low_b_one06_vbe_q2_min = 8.046028834843e-01
+m_low_b_one06_ic_q1_max = 1.811837104691e-03
+m_low_b_one06_ic_q1_min = 1.360004801647e-03
+m_low_b_one06_ic_q2_max = 1.811798242720e-03
+m_low_b_one06_ic_q2_min = 1.356435246743e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 93721
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one07_n = 2.000000000000e+04
+m_low_b_one07_t0 = 4.000000000003e-08
+m_low_b_one07_t1 = 5.999900000005e-08
+m_low_b_one07_f0_c = 5.700140363919e-03
+m_low_b_one07_f0_s = -4.59733798657e-03
+m_low_b_one07_fl_lo_c = 2.177404852329e-08
+m_low_b_one07_fl_lo_s = -7.31860566024e-09
+m_low_b_one07_fl_hi_c = -3.36652712405e-09
+m_low_b_one07_fl_hi_s = -1.55070376780e-08
+m_low_b_one07_vce_q1_max = 1.293440879586e+00
+m_low_b_one07_vce_q1_min = 1.279108184949e+00
+m_low_b_one07_vce_q2_max = 1.225816086126e+00
+m_low_b_one07_vce_q2_min = 1.191117664283e+00
+m_low_b_one07_vbe_q1_max = 8.155311744789e-01
+m_low_b_one07_vbe_q1_min = 8.031639712989e-01
+m_low_b_one07_vbe_q2_max = 8.157702986380e-01
+m_low_b_one07_vbe_q2_min = 8.032930581564e-01
+m_low_b_one07_ic_q1_max = 1.876535451479e-03
+m_low_b_one07_ic_q1_min = 1.307788687554e-03
+m_low_b_one07_ic_q2_max = 1.877064290848e-03
+m_low_b_one07_ic_q2_min = 1.303882769828e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 94888
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one08_n = 2.000000000000e+04
+m_low_b_one08_t0 = 4.000000000003e-08
+m_low_b_one08_t1 = 5.999900000005e-08
+m_low_b_one08_f0_c = 7.175309848869e-03
+m_low_b_one08_f0_s = -5.78671735646e-03
+m_low_b_one08_fl_lo_c = -5.24139616519e-08
+m_low_b_one08_fl_lo_s = -3.00288527671e-08
+m_low_b_one08_fl_hi_c = 3.672788326145e-08
+m_low_b_one08_fl_hi_s = 3.423100847840e-08
+m_low_b_one08_vce_q1_max = 1.295242241594e+00
+m_low_b_one08_vce_q1_min = 1.277201139303e+00
+m_low_b_one08_vce_q2_max = 1.230059110794e+00
+m_low_b_one08_vce_q2_min = 1.186369213654e+00
+m_low_b_one08_vbe_q1_max = 8.170779269043e-01
+m_low_b_one08_vbe_q1_min = 8.015100589317e-01
+m_low_b_one08_vbe_q2_max = 8.173400079755e-01
+m_low_b_one08_vbe_q2_min = 8.016366889507e-01
+m_low_b_one08_ic_q1_max = 1.959962737455e-03
+m_low_b_one08_ic_q1_min = 1.244088326879e-03
+m_low_b_one08_ic_q2_max = 1.961207278556e-03
+m_low_b_one08_ic_q2_min = 1.239780777850e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 95638
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one09_n = 2.000000000000e+04
+m_low_b_one09_t0 = 4.000000000003e-08
+m_low_b_one09_t1 = 5.999900000005e-08
+m_low_b_one09_f0_c = 9.031672641687e-03
+m_low_b_one09_f0_s = -7.28256316140e-03
+m_low_b_one09_fl_lo_c = 2.927987367785e-08
+m_low_b_one09_fl_lo_s = -8.96171463022e-10
+m_low_b_one09_fl_hi_c = -2.16646998588e-08
+m_low_b_one09_fl_hi_s = -1.56242455752e-08
+m_low_b_one09_vce_q1_max = 1.297493514409e+00
+m_low_b_one09_vce_q1_min = 1.274784166106e+00
+m_low_b_one09_vce_q2_max = 1.235326101279e+00
+m_low_b_one09_vce_q2_min = 1.180308702130e+00
+m_low_b_one09_vbe_q1_max = 8.190071924203e-01
+m_low_b_one09_vbe_q1_min = 7.994115902184e-01
+m_low_b_one09_vbe_q2_max = 8.193004729610e-01
+m_low_b_one09_vbe_q2_min = 7.995400044774e-01
+m_low_b_one09_ic_q1_max = 2.068112417711e-03
+m_low_b_one09_ic_q1_min = 1.167127055289e-03
+m_low_b_one09_ic_q2_max = 2.070285193791e-03
+m_low_b_one09_ic_q2_min = 1.162377765302e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 96382
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one10_n = 2.000000000000e+04
+m_low_b_one10_t0 = 4.000000000003e-08
+m_low_b_one10_t1 = 5.999900000005e-08
+m_low_b_one10_f0_c = 1.136682026186e-02
+m_low_b_one10_f0_s = -9.16433937576e-03
+m_low_b_one10_fl_lo_c = -4.69009803881e-08
+m_low_b_one10_fl_lo_s = -4.64379790327e-08
+m_low_b_one10_fl_hi_c = 5.936861530390e-09
+m_low_b_one10_fl_hi_s = 3.016686446758e-08
+m_low_b_one10_vce_q1_max = 1.300299976893e+00
+m_low_b_one10_vce_q1_min = 1.271718229386e+00
+m_low_b_one10_vce_q2_max = 1.241846434060e+00
+m_low_b_one10_vce_q2_min = 1.172552806571e+00
+m_low_b_one10_vbe_q1_max = 8.214078717810e-01
+m_low_b_one10_vbe_q1_min = 7.967432201805e-01
+m_low_b_one10_vbe_q2_max = 8.217423504197e-01
+m_low_b_one10_vbe_q2_min = 7.968837802779e-01
+m_low_b_one10_ic_q1_max = 2.209000890986e-03
+m_low_b_one10_ic_q1_min = 1.075280551760e-03
+m_low_b_one10_ic_q2_max = 2.212525125173e-03
+m_low_b_one10_ic_q2_min = 1.070082001377e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 98889
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one11_n = 2.000000000000e+04
+m_low_b_one11_t0 = 4.000000000003e-08
+m_low_b_one11_t1 = 5.999900000005e-08
+m_low_b_one11_f0_c = 1.430166297586e-02
+m_low_b_one11_f0_s = -1.15308757976e-02
+m_low_b_one11_fl_lo_c = -7.60526298931e-08
+m_low_b_one11_fl_lo_s = -5.92048364704e-08
+m_low_b_one11_fl_hi_c = 3.933135418035e-08
+m_low_b_one11_fl_hi_s = 9.715486861041e-08
+m_low_b_one11_vce_q1_max = 1.303788724901e+00
+m_low_b_one11_vce_q1_min = 1.267824555883e+00
+m_low_b_one11_vce_q2_max = 1.249898361600e+00
+m_low_b_one11_vce_q2_min = 1.162589983718e+00
+m_low_b_one11_vbe_q1_max = 8.243823219683e-01
+m_low_b_one11_vbe_q1_min = 7.933435860027e-01
+m_low_b_one11_vbe_q2_max = 8.247737028856e-01
+m_low_b_one11_vbe_q2_min = 7.935132349868e-01
+m_low_b_one11_ic_q1_max = 2.393776777812e-03
+m_low_b_one11_ic_q1_min = 9.674997065355e-04
+m_low_b_one11_ic_q2_max = 2.398967361957e-03
+m_low_b_one11_ic_q2_min = 9.619568064349e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 100746
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one12_n = 2.000000000000e+04
+m_low_b_one12_t0 = 4.000000000003e-08
+m_low_b_one12_t1 = 5.999900000005e-08
+m_low_b_one12_f0_c = 1.798970577608e-02
+m_low_b_one12_f0_s = -1.45028621470e-02
+m_low_b_one12_fl_lo_c = -2.65255173625e-08
+m_low_b_one12_fl_lo_s = -1.76082426701e-07
+m_low_b_one12_fl_hi_c = 6.623306454813e-08
+m_low_b_one12_fl_hi_s = 1.731819200318e-07
+m_low_b_one12_vce_q1_max = 1.308115475685e+00
+m_low_b_one12_vce_q1_min = 1.262872542278e+00
+m_low_b_one12_vce_q2_max = 1.259830963276e+00
+m_low_b_one12_vce_q2_min = 1.149756618843e+00
+m_low_b_one12_vbe_q1_max = 8.280544063305e-01
+m_low_b_one12_vbe_q1_min = 7.890014856832e-01
+m_low_b_one12_vbe_q2_max = 8.285253998874e-01
+m_low_b_one12_vbe_q2_min = 7.892418899491e-01
+m_low_b_one12_ic_q1_max = 2.637611470218e-03
+m_low_b_one12_ic_q1_min = 8.439286592104e-04
+m_low_b_one12_ic_q2_max = 2.644919195468e-03
+m_low_b_one12_ic_q2_min = 8.382251291319e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 102243
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one13_n = 2.000000000000e+04
+m_low_b_one13_t0 = 4.000000000003e-08
+m_low_b_one13_t1 = 5.999900000005e-08
+m_low_b_one13_f0_c = 2.261891535687e-02
+m_low_b_one13_f0_s = -1.82293207287e-02
+m_low_b_one13_fl_lo_c = -8.87959623093e-08
+m_low_b_one13_fl_lo_s = -2.82918386742e-07
+m_low_b_one13_fl_hi_c = 1.261052826339e-07
+m_low_b_one13_fl_hi_s = 3.188201994075e-07
+m_low_b_one13_vce_q1_max = 1.313460652413e+00
+m_low_b_one13_vce_q1_min = 1.256571550075e+00
+m_low_b_one13_vce_q2_max = 1.272119163489e+00
+m_low_b_one13_vce_q2_min = 1.133170258974e+00
+m_low_b_one13_vbe_q1_max = 8.325610210566e-01
+m_low_b_one13_vbe_q1_min = 7.834372965282e-01
+m_low_b_one13_vbe_q2_max = 8.331386638771e-01
+m_low_b_one13_vbe_q2_min = 7.838329060659e-01
+m_low_b_one13_ic_q1_max = 2.961028421945e-03
+m_low_b_one13_ic_q1_min = 7.066288406296e-04
+m_low_b_one13_ic_q2_max = 2.971290477679e-03
+m_low_b_one13_ic_q2_min = 7.012386022560e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 104909
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one14_n = 2.000000000000e+04
+m_low_b_one14_t0 = 4.000000000003e-08
+m_low_b_one14_t1 = 5.999900000005e-08
+m_low_b_one14_f0_c = 2.841322821468e-02
+m_low_b_one14_f0_s = -2.28933501860e-02
+m_low_b_one14_fl_lo_c = -2.56896423444e-07
+m_low_b_one14_fl_lo_s = -4.91664451603e-07
+m_low_b_one14_fl_hi_c = 1.868705434550e-07
+m_low_b_one14_fl_hi_s = 4.313162795171e-07
+m_low_b_one14_vce_q1_max = 1.320032151537e+00
+m_low_b_one14_vce_q1_min = 1.248566634478e+00
+m_low_b_one14_vce_q2_max = 1.287474810226e+00
+m_low_b_one14_vce_q2_min = 1.111702347890e+00
+m_low_b_one14_vbe_q1_max = 8.380463857565e-01
+m_low_b_one14_vbe_q1_min = 7.762806203381e-01
+m_low_b_one14_vbe_q2_max = 8.387686688834e-01
+m_low_b_one14_vbe_q2_min = 7.770135840906e-01
+m_low_b_one14_ic_q1_max = 3.391432576673e-03
+m_low_b_one14_ic_q1_min = 5.605057070815e-04
+m_low_b_one14_ic_q2_max = 3.405575351541e-03
+m_low_b_one14_ic_q2_min = 5.561456167838e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 111770
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one15_n = 2.000000000000e+04
+m_low_b_one15_t0 = 4.000000000003e-08
+m_low_b_one15_t1 = 5.999900000005e-08
+m_low_b_one15_f0_c = 3.563315397284e-02
+m_low_b_one15_f0_s = -2.87242745541e-02
+m_low_b_one15_fl_lo_c = -4.03114054268e-07
+m_low_b_one15_fl_lo_s = -7.97171571453e-07
+m_low_b_one15_fl_hi_c = 3.379530087626e-07
+m_low_b_one15_fl_hi_s = 8.361272982508e-07
+m_low_b_one15_vce_q1_max = 1.328037728062e+00
+m_low_b_one15_vce_q1_min = 1.238426277413e+00
+m_low_b_one15_vce_q2_max = 1.307004276688e+00
+m_low_b_one15_vce_q2_min = 1.083961256329e+00
+m_low_b_one15_vbe_q1_max = 8.446566251922e-01
+m_low_b_one15_vbe_q1_min = 7.670388211877e-01
+m_low_b_one15_vbe_q2_max = 8.455739222270e-01
+m_low_b_one15_vbe_q2_min = 7.684846746664e-01
+m_low_b_one15_ic_q1_max = 3.964100828804e-03
+m_low_b_one15_ic_q1_min = 4.138687490346e-04
+m_low_b_one15_ic_q2_max = 3.982993358272e-03
+m_low_b_one15_ic_q2_min = 4.115381777258e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 123047
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_low_b_one16_n = 2.000000000000e+04
+m_low_b_one16_t0 = 4.000000000003e-08
+m_low_b_one16_t1 = 5.999900000005e-08
+m_low_b_one16_f0_c = 4.457102115079e-02
+m_low_b_one16_f0_s = -3.60103232391e-02
+m_low_b_one16_fl_lo_c = -9.51386494784e-07
+m_low_b_one16_fl_lo_s = -1.43796078511e-06
+m_low_b_one16_fl_hi_c = 5.942997777859e-07
+m_low_b_one16_fl_hi_s = 1.363971904243e-06
+m_low_b_one16_vce_q1_max = 1.337653356871e+00
+m_low_b_one16_vce_q1_min = 1.225669018112e+00
+m_low_b_one16_vce_q2_max = 1.332410775220e+00
+m_low_b_one16_vce_q2_min = 1.048280571659e+00
+m_low_b_one16_vbe_q1_max = 8.525192018445e-01
+m_low_b_one16_vbe_q1_min = 7.550130348120e-01
+m_low_b_one16_vbe_q2_max = 8.537000404110e-01
+m_low_b_one16_vbe_q2_min = 7.580135263092e-01
+m_low_b_one16_ic_q1_max = 4.722314684620e-03
+m_low_b_one16_ic_q1_min = 2.781196244849e-04
+m_low_b_one16_ic_q2_max = 4.747885019796e-03
+m_low_b_one16_ic_q2_min = 2.784384779988e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 139857
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_low_b_one17_n = 2.000000000000e+04
+m_low_b_one17_t0 = 4.000000000003e-08
+m_low_b_one17_t1 = 5.999900000005e-08
+m_low_b_one17_f0_c = 5.551178134790e-02
+m_low_b_one17_f0_s = -4.51969502614e-02
+m_low_b_one17_fl_lo_c = -1.25820320732e-06
+m_low_b_one17_fl_lo_s = -2.85687310371e-06
+m_low_b_one17_fl_hi_c = 1.054826985393e-06
+m_low_b_one17_fl_hi_s = 3.146269606511e-06
+m_low_b_one17_vce_q1_max = 1.348844329691e+00
+m_low_b_one17_vce_q1_min = 1.209777373802e+00
+m_low_b_one17_vce_q2_max = 1.366058385393e+00
+m_low_b_one17_vce_q2_min = 1.002739823265e+00
+m_low_b_one17_vbe_q1_max = 8.617448709755e-01
+m_low_b_one17_vbe_q1_min = 7.393019357572e-01
+m_low_b_one17_vbe_q2_max = 8.632741591213e-01
+m_low_b_one17_vbe_q2_min = 7.455091823757e-01
+m_low_b_one17_ic_q1_max = 5.717463465032e-03
+m_low_b_one17_ic_q1_min = 1.654111522025e-04
+m_low_b_one17_ic_q2_max = 5.750969077583e-03
+m_low_b_one17_ic_q2_min = 1.673189317896e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 158206
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_low_b_one18_n = 2.000000000000e+04
+m_low_b_one18_t0 = 4.000000000003e-08
+m_low_b_one18_t1 = 5.999900000005e-08
+m_low_b_one18_f0_c = 6.876820159747e-02
+m_low_b_one18_f0_s = -5.70931510787e-02
+m_low_b_one18_fl_lo_c = -2.18431494559e-06
+m_low_b_one18_fl_lo_s = -5.39893964218e-06
+m_low_b_one18_fl_hi_c = 1.794536392508e-06
+m_low_b_one18_fl_hi_s = 5.484526378194e-06
+m_low_b_one18_vce_q1_max = 1.361259838535e+00
+m_low_b_one18_vce_q1_min = 1.190099943526e+00
+m_low_b_one18_vce_q2_max = 1.411299684038e+00
+m_low_b_one18_vce_q2_min = 9.448991023163e-01
+m_low_b_one18_vbe_q1_max = 8.724862873830e-01
+m_low_b_one18_vbe_q1_min = 7.187563006620e-01
+m_low_b_one18_vbe_q2_max = 8.744723519198e-01
+m_low_b_one18_vbe_q2_min = 7.311658594917e-01
+m_low_b_one18_ic_q1_max = 7.014356606751e-03
+m_low_b_one18_ic_q1_min = 8.453832804335e-05
+m_low_b_one18_ic_q2_max = 7.056853555681e-03
+m_low_b_one18_ic_q2_min = 8.362105074771e-05
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 180717
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_low_b_one19_n = 2.000000000000e+04
+m_low_b_one19_t0 = 4.000000000003e-08
+m_low_b_one19_t1 = 5.999900000005e-08
+m_low_b_one19_f0_c = 8.488654810015e-02
+m_low_b_one19_f0_s = -7.30334462282e-02
+m_low_b_one19_fl_lo_c = -3.10539778542e-06
+m_low_b_one19_fl_lo_s = -9.58287608964e-06
+m_low_b_one19_fl_hi_c = 2.540524636834e-06
+m_low_b_one19_fl_hi_s = 9.617064455679e-06
+m_low_b_one19_vce_q1_max = 1.374178602641e+00
+m_low_b_one19_vce_q1_min = 1.165648025416e+00
+m_low_b_one19_vce_q2_max = 1.472836351735e+00
+m_low_b_one19_vce_q2_min = 8.708714883854e-01
+m_low_b_one19_vbe_q1_max = 8.850389216250e-01
+m_low_b_one19_vbe_q1_min = 6.921723035869e-01
+m_low_b_one19_vbe_q2_max = 8.876416453211e-01
+m_low_b_one19_vbe_q2_min = 7.154643703501e-01
+m_low_b_one19_ic_q1_max = 8.706623404747e-03
+m_low_b_one19_ic_q1_min = 3.483178486124e-05
+m_low_b_one19_ic_q2_max = 8.759030189700e-03
+m_low_b_one19_ic_q2_min = 2.555177017088e-05
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 209258
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_low_b_one20_n = 2.000000000000e+04
+m_low_b_one20_t0 = 4.000000000003e-08
+m_low_b_one20_t1 = 5.999900000005e-08
+m_low_b_one20_f0_c = 1.049782207344e-01
+m_low_b_one20_f0_s = -9.46196873424e-02
+m_low_b_one20_fl_lo_c = -4.56932903664e-06
+m_low_b_one20_fl_lo_s = -1.65831123967e-05
+m_low_b_one20_fl_hi_c = 3.527643202221e-06
+m_low_b_one20_fl_hi_s = 1.653428695981e-05
+m_low_b_one20_vce_q1_max = 1.386940139258e+00
+m_low_b_one20_vce_q1_min = 1.134955810246e+00
+m_low_b_one20_vce_q2_max = 1.556704367247e+00
+m_low_b_one20_vce_q2_min = 7.750338045811e-01
+m_low_b_one20_vbe_q1_max = 8.998500886625e-01
+m_low_b_one20_vbe_q1_min = 6.583947442736e-01
+m_low_b_one20_vbe_q2_max = 9.033060413871e-01
+m_low_b_one20_vbe_q2_min = 6.987886558546e-01
+m_low_b_one20_ic_q1_max = 1.092334277404e-02
+m_low_b_one20_ic_q1_min = 4.629026490760e-06
+m_low_b_one20_ic_q2_max = 1.098896245492e-02
+m_low_b_one20_ic_q2_min = -1.46234003003e-05
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 83450
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one00_n = 2.000000000000e+04
+m_mid_b_one00_t0 = 4.000000000003e-08
+m_mid_b_one00_t1 = 5.999900000005e-08
+m_mid_b_one00_f0_c = 1.459462978114e-03
+m_mid_b_one00_f0_s = -2.52092143615e-04
+m_mid_b_one00_fl_lo_c = 2.782182252617e-09
+m_mid_b_one00_fl_lo_s = 1.401141546319e-09
+m_mid_b_one00_fl_hi_c = 1.327699119692e-10
+m_mid_b_one00_fl_hi_s = -2.06740625249e-09
+m_mid_b_one00_vce_q1_max = 1.287740262661e+00
+m_mid_b_one00_vce_q1_min = 1.284982667891e+00
+m_mid_b_one00_vce_q2_max = 1.212129633894e+00
+m_mid_b_one00_vce_q2_min = 1.205641943818e+00
+m_mid_b_one00_vbe_q1_max = 8.106203151701e-01
+m_mid_b_one00_vbe_q1_min = 8.082510532965e-01
+m_mid_b_one00_vbe_q2_max = 8.108052711511e-01
+m_mid_b_one00_vbe_q2_min = 8.084021272027e-01
+m_mid_b_one00_ic_q1_max = 1.630342100041e-03
+m_mid_b_one00_ic_q1_min = 1.521345687832e-03
+m_mid_b_one00_ic_q2_max = 1.628733899298e-03
+m_mid_b_one00_ic_q2_min = 1.519034429250e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 87434
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one01_n = 2.000000000000e+04
+m_mid_b_one01_t0 = 4.000000000003e-08
+m_mid_b_one01_t1 = 5.999900000005e-08
+m_mid_b_one01_f0_c = 1.837350774898e-03
+m_mid_b_one01_f0_s = -3.17823872140e-04
+m_mid_b_one01_fl_lo_c = 1.238607504029e-09
+m_mid_b_one01_fl_lo_s = 1.841811291082e-09
+m_mid_b_one01_fl_hi_c = -1.07829922445e-09
+m_mid_b_one01_fl_hi_s = -2.14129985637e-09
+m_mid_b_one01_vce_q1_max = 1.288094312691e+00
+m_mid_b_one01_vce_q1_min = 1.284623791073e+00
+m_mid_b_one01_vce_q2_max = 1.212959097793e+00
+m_mid_b_one01_vce_q2_min = 1.204792561433e+00
+m_mid_b_one01_vbe_q1_max = 8.109250460286e-01
+m_mid_b_one01_vbe_q1_min = 8.079423251204e-01
+m_mid_b_one01_vbe_q2_max = 8.111144405724e-01
+m_mid_b_one01_vbe_q2_min = 8.080899326978e-01
+m_mid_b_one01_ic_q1_max = 1.644800805747e-03
+m_mid_b_one01_ic_q1_min = 1.507608159013e-03
+m_mid_b_one01_ic_q2_max = 1.643299675642e-03
+m_mid_b_one01_ic_q2_min = 1.505205096818e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 90794
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one02_n = 2.000000000000e+04
+m_mid_b_one02_t0 = 4.000000000003e-08
+m_mid_b_one02_t1 = 5.999900000005e-08
+m_mid_b_one02_f0_c = 2.313062959202e-03
+m_mid_b_one02_f0_s = -4.00480526090e-04
+m_mid_b_one02_fl_lo_c = 3.187243291993e-09
+m_mid_b_one02_fl_lo_s = -2.25135586167e-10
+m_mid_b_one02_fl_hi_c = 5.268924864098e-09
+m_mid_b_one02_fl_hi_s = -2.12467636203e-09
+m_mid_b_one02_vce_q1_max = 1.288540723606e+00
+m_mid_b_one02_vce_q1_min = 1.284170190414e+00
+m_mid_b_one02_vce_q2_max = 1.214000681671e+00
+m_mid_b_one02_vce_q2_min = 1.203718254365e+00
+m_mid_b_one02_vbe_q1_max = 8.113081023184e-01
+m_mid_b_one02_vbe_q1_min = 8.075530561261e-01
+m_mid_b_one02_vbe_q2_max = 8.115040554361e-01
+m_mid_b_one02_vbe_q2_min = 8.076952111374e-01
+m_mid_b_one02_ic_q1_max = 1.663163709643e-03
+m_mid_b_one02_ic_q1_min = 1.490409704114e-03
+m_mid_b_one02_ic_q2_max = 1.661780212677e-03
+m_mid_b_one02_ic_q2_min = 1.487918460099e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 93627
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one03_n = 2.000000000000e+04
+m_mid_b_one03_t0 = 4.000000000003e-08
+m_mid_b_one03_t1 = 5.999900000005e-08
+m_mid_b_one03_f0_c = 2.911892236797e-03
+m_mid_b_one03_f0_s = -5.04443940061e-04
+m_mid_b_one03_fl_lo_c = -1.81536151501e-08
+m_mid_b_one03_fl_lo_s = -1.88197726085e-08
+m_mid_b_one03_fl_hi_c = 9.593743172825e-09
+m_mid_b_one03_fl_hi_s = 2.257820757364e-08
+m_mid_b_one03_vce_q1_max = 1.289100811067e+00
+m_mid_b_one03_vce_q1_min = 1.283598711519e+00
+m_mid_b_one03_vce_q2_max = 1.215306702816e+00
+m_mid_b_one03_vce_q2_min = 1.202361291089e+00
+m_mid_b_one03_vbe_q1_max = 8.117893641431e-01
+m_mid_b_one03_vbe_q1_min = 8.070619898881e-01
+m_mid_b_one03_vbe_q2_max = 8.119930497852e-01
+m_mid_b_one03_vbe_q2_min = 8.071982311122e-01
+m_mid_b_one03_ic_q1_max = 1.686444706082e-03
+m_mid_b_one03_ic_q1_min = 1.468963168149e-03
+m_mid_b_one03_ic_q2_max = 1.685225300341e-03
+m_mid_b_one03_ic_q2_min = 1.466341036238e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 96080
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one04_n = 2.000000000000e+04
+m_mid_b_one04_t0 = 4.000000000003e-08
+m_mid_b_one04_t1 = 5.999900000005e-08
+m_mid_b_one04_f0_c = 3.665730883762e-03
+m_mid_b_one04_f0_s = -6.35288655532e-04
+m_mid_b_one04_fl_lo_c = -2.24502315749e-08
+m_mid_b_one04_fl_lo_s = -2.88062384500e-08
+m_mid_b_one04_fl_hi_c = 2.234394441872e-08
+m_mid_b_one04_fl_hi_s = 3.124517359599e-08
+m_mid_b_one04_vce_q1_max = 1.289803860917e+00
+m_mid_b_one04_vce_q1_min = 1.282877244262e+00
+m_mid_b_one04_vce_q2_max = 1.216942104897e+00
+m_mid_b_one04_vce_q2_min = 1.200645022203e+00
+m_mid_b_one04_vbe_q1_max = 8.123934665852e-01
+m_mid_b_one04_vbe_q1_min = 8.064421117678e-01
+m_mid_b_one04_vbe_q2_max = 8.126074879695e-01
+m_mid_b_one04_vbe_q2_min = 8.065713016613e-01
+m_mid_b_one04_ic_q1_max = 1.716046310275e-03
+m_mid_b_one04_ic_q1_min = 1.442264183921e-03
+m_mid_b_one04_ic_q2_max = 1.715043375169e-03
+m_mid_b_one04_ic_q2_min = 1.439489532005e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 98111
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one05_n = 2.000000000000e+04
+m_mid_b_one05_t0 = 4.000000000003e-08
+m_mid_b_one05_t1 = 5.999900000005e-08
+m_mid_b_one05_f0_c = 4.614753868023e-03
+m_mid_b_one05_f0_s = -7.99969693714e-04
+m_mid_b_one05_fl_lo_c = 1.662213205779e-08
+m_mid_b_one05_fl_lo_s = -1.66826727714e-09
+m_mid_b_one05_fl_hi_c = 4.704102297538e-09
+m_mid_b_one05_fl_hi_s = -1.87481748552e-08
+m_mid_b_one05_vce_q1_max = 1.290686107106e+00
+m_mid_b_one05_vce_q1_min = 1.281966200296e+00
+m_mid_b_one05_vce_q2_max = 1.218987568458e+00
+m_mid_b_one05_vce_q2_min = 1.198471540189e+00
+m_mid_b_one05_vbe_q1_max = 8.131515316614e-01
+m_mid_b_one05_vbe_q1_min = 8.056593195992e-01
+m_mid_b_one05_vbe_q2_max = 8.133787558293e-01
+m_mid_b_one05_vbe_q2_min = 8.057802470550e-01
+m_mid_b_one05_ic_q1_max = 1.753789174149e-03
+m_mid_b_one05_ic_q1_min = 1.409125114777e-03
+m_mid_b_one05_ic_q2_max = 1.753054321916e-03
+m_mid_b_one05_ic_q2_min = 1.406173547550e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 99950
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one06_n = 2.000000000000e+04
+m_mid_b_one06_t0 = 4.000000000003e-08
+m_mid_b_one06_t1 = 5.999900000005e-08
+m_mid_b_one06_f0_c = 5.809278392105e-03
+m_mid_b_one06_f0_s = -1.00730251557e-03
+m_mid_b_one06_fl_lo_c = -8.66477400626e-09
+m_mid_b_one06_fl_lo_s = 8.296302206876e-09
+m_mid_b_one06_fl_hi_c = -1.12954149616e-08
+m_mid_b_one06_fl_hi_s = 8.954968800969e-09
+m_mid_b_one06_vce_q1_max = 1.291791644331e+00
+m_mid_b_one06_vce_q1_min = 1.280814653243e+00
+m_mid_b_one06_vce_q2_max = 1.221541824246e+00
+m_mid_b_one06_vce_q2_min = 1.195715089610e+00
+m_mid_b_one06_vbe_q1_max = 8.141015039445e-01
+m_mid_b_one06_vbe_q1_min = 8.046701077025e-01
+m_mid_b_one06_vbe_q2_max = 8.143461376266e-01
+m_mid_b_one06_vbe_q2_min = 8.047811749548e-01
+m_mid_b_one06_ic_q1_max = 1.802039889981e-03
+m_mid_b_one06_ic_q1_min = 1.368168717270e-03
+m_mid_b_one06_ic_q2_max = 1.801662245404e-03
+m_mid_b_one06_ic_q2_min = 1.365001973836e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 101540
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one07_n = 2.000000000000e+04
+m_mid_b_one07_t0 = 4.000000000003e-08
+m_mid_b_one07_t1 = 5.999900000005e-08
+m_mid_b_one07_f0_c = 7.312748837909e-03
+m_mid_b_one07_f0_s = -1.26821480201e-03
+m_mid_b_one07_fl_lo_c = 2.163314007733e-09
+m_mid_b_one07_fl_lo_s = -2.49070705755e-08
+m_mid_b_one07_fl_hi_c = 2.049152028440e-08
+m_mid_b_one07_fl_hi_s = 1.029174825417e-08
+m_mid_b_one07_vce_q1_max = 1.293175896763e+00
+m_mid_b_one07_vce_q1_min = 1.279357727242e+00
+m_mid_b_one07_vce_q2_max = 1.224724202895e+00
+m_mid_b_one07_vce_q2_min = 1.192212316521e+00
+m_mid_b_one07_vbe_q1_max = 8.152910766816e-01
+m_mid_b_one07_vbe_q1_min = 8.034183178197e-01
+m_mid_b_one07_vbe_q2_max = 8.155584531117e-01
+m_mid_b_one07_vbe_q2_min = 8.035191237238e-01
+m_mid_b_one07_ic_q1_max = 1.863901480604e-03
+m_mid_b_one07_ic_q1_min = 1.317821465106e-03
+m_mid_b_one07_ic_q2_max = 1.864007993682e-03
+m_mid_b_one07_ic_q2_min = 1.314405832721e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 102779
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one08_n = 2.000000000000e+04
+m_mid_b_one08_t0 = 4.000000000003e-08
+m_mid_b_one08_t1 = 5.999900000005e-08
+m_mid_b_one08_f0_c = 9.204895866988e-03
+m_mid_b_one08_f0_s = -1.59652234656e-03
+m_mid_b_one08_fl_lo_c = 1.479060457508e-08
+m_mid_b_one08_fl_lo_s = -1.21595423034e-08
+m_mid_b_one08_fl_hi_c = 9.532890020027e-09
+m_mid_b_one08_fl_hi_s = -1.07027508411e-08
+m_mid_b_one08_vce_q1_max = 1.294906068989e+00
+m_mid_b_one08_vce_q1_min = 1.277514432015e+00
+m_mid_b_one08_vce_q2_max = 1.228677856848e+00
+m_mid_b_one08_vce_q2_min = 1.187753462837e+00
+m_mid_b_one08_vbe_q1_max = 8.167783124197e-01
+m_mid_b_one08_vbe_q1_min = 8.018324054512e-01
+m_mid_b_one08_vbe_q2_max = 8.170753742564e-01
+m_mid_b_one08_vbe_q2_min = 8.019233941391e-01
+m_mid_b_one08_ic_q1_max = 1.943665963037e-03
+m_mid_b_one08_ic_q1_min = 1.256263925609e-03
+m_mid_b_one08_ic_q2_max = 1.944377920230e-03
+m_mid_b_one08_ic_q2_min = 1.252622659197e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 104233
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one09_n = 2.000000000000e+04
+m_mid_b_one09_t0 = 4.000000000003e-08
+m_mid_b_one09_t1 = 5.999900000005e-08
+m_mid_b_one09_f0_c = 1.158560987982e-02
+m_mid_b_one09_f0_s = -2.01063509414e-03
+m_mid_b_one09_fl_lo_c = -7.47588561840e-09
+m_mid_b_one09_fl_lo_s = -1.21192427315e-08
+m_mid_b_one09_fl_hi_c = -2.32073721563e-08
+m_mid_b_one09_fl_hi_s = 3.019922028373e-08
+m_mid_b_one09_vce_q1_max = 1.297066059470e+00
+m_mid_b_one09_vce_q1_min = 1.275173323569e+00
+m_mid_b_one09_vce_q2_max = 1.233573010953e+00
+m_mid_b_one09_vce_q2_min = 1.182059656424e+00
+m_mid_b_one09_vbe_q1_max = 8.186337509073e-01
+m_mid_b_one09_vbe_q1_min = 7.998202699116e-01
+m_mid_b_one09_vbe_q2_max = 8.189713858939e-01
+m_mid_b_one09_vbe_q2_min = 7.999038245100e-01
+m_mid_b_one09_ic_q1_max = 2.046995890226e-03
+m_mid_b_one09_ic_q1_min = 1.181768761543e-03
+m_mid_b_one09_ic_q2_max = 2.048549247162e-03
+m_mid_b_one09_ic_q2_min = 1.177875102820e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 105152
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one10_n = 2.000000000000e+04
+m_mid_b_one10_t0 = 4.000000000003e-08
+m_mid_b_one10_t1 = 5.999900000005e-08
+m_mid_b_one10_f0_c = 1.458037711964e-02
+m_mid_b_one10_f0_s = -2.53268761211e-03
+m_mid_b_one10_fl_lo_c = 1.980358728281e-08
+m_mid_b_one10_fl_lo_s = -8.06446864444e-09
+m_mid_b_one10_fl_hi_c = 6.883725334436e-10
+m_mid_b_one10_fl_hi_s = 1.659168134673e-08
+m_mid_b_one10_vce_q1_max = 1.299754995709e+00
+m_mid_b_one10_vce_q1_min = 1.272201746032e+00
+m_mid_b_one10_vce_q2_max = 1.239608914951e+00
+m_mid_b_one10_vce_q2_min = 1.174772358803e+00
+m_mid_b_one10_vbe_q1_max = 8.209430228657e-01
+m_mid_b_one10_vbe_q1_min = 7.972632817321e-01
+m_mid_b_one10_vbe_q2_max = 8.213339833102e-01
+m_mid_b_one10_vbe_q2_min = 7.973461567895e-01
+m_mid_b_one10_ic_q1_max = 2.181449718319e-03
+m_mid_b_one10_ic_q1_min = 1.092645967322e-03
+m_mid_b_one10_ic_q2_max = 2.184122321825e-03
+m_mid_b_one10_ic_q2_min = 1.088578125577e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 107263
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one11_n = 2.000000000000e+04
+m_mid_b_one11_t0 = 4.000000000003e-08
+m_mid_b_one11_t1 = 5.999900000005e-08
+m_mid_b_one11_f0_c = 1.834528648159e-02
+m_mid_b_one11_f0_s = -3.19253532379e-03
+m_mid_b_one11_fl_lo_c = 3.484209282764e-08
+m_mid_b_one11_fl_lo_s = -6.25591663976e-08
+m_mid_b_one11_fl_hi_c = 2.395413736082e-08
+m_mid_b_one11_fl_hi_s = 2.899088089459e-08
+m_mid_b_one11_vce_q1_max = 1.303094793195e+00
+m_mid_b_one11_vce_q1_min = 1.268421391045e+00
+m_mid_b_one11_vce_q2_max = 1.247013308385e+00
+m_mid_b_one11_vce_q2_min = 1.165413142756e+00
+m_mid_b_one11_vbe_q1_max = 8.238085004003e-01
+m_mid_b_one11_vbe_q1_min = 7.940066705395e-01
+m_mid_b_one11_vbe_q2_max = 8.242705035598e-01
+m_mid_b_one11_vbe_q2_min = 7.941061929021e-01
+m_mid_b_one11_ic_q1_max = 2.357597948969e-03
+m_mid_b_one11_ic_q1_min = 9.877343104489e-04
+m_mid_b_one11_ic_q2_max = 2.361763012101e-03
+m_mid_b_one11_ic_q2_min = 9.836101048985e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 109415
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one12_n = 2.000000000000e+04
+m_mid_b_one12_t0 = 4.000000000003e-08
+m_mid_b_one12_t1 = 5.999900000005e-08
+m_mid_b_one12_f0_c = 2.307449456794e-02
+m_mid_b_one12_f0_s = -4.02510878347e-03
+m_mid_b_one12_fl_lo_c = 4.043660563307e-09
+m_mid_b_one12_fl_lo_s = -7.47674618647e-08
+m_mid_b_one12_fl_hi_c = 3.062932012924e-08
+m_mid_b_one12_fl_hi_s = 7.403278143380e-08
+m_mid_b_one12_vce_q1_max = 1.307227013607e+00
+m_mid_b_one12_vce_q1_min = 1.263610255392e+00
+m_mid_b_one12_vce_q2_max = 1.256049759616e+00
+m_mid_b_one12_vce_q2_min = 1.153354062071e+00
+m_mid_b_one12_vbe_q1_max = 8.273468901374e-01
+m_mid_b_one12_vbe_q1_min = 7.898474020201e-01
+m_mid_b_one12_vbe_q2_max = 8.279053843983e-01
+m_mid_b_one12_vbe_q2_min = 7.899981272188e-01
+m_mid_b_one12_ic_q1_max = 2.589765074596e-03
+m_mid_b_one12_ic_q1_min = 8.668799551222e-04
+m_mid_b_one12_ic_q2_max = 2.595984108630e-03
+m_mid_b_one12_ic_q2_min = 8.630166602305e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 111788
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one13_n = 2.000000000000e+04
+m_mid_b_one13_t0 = 4.000000000003e-08
+m_mid_b_one13_t1 = 5.999900000005e-08
+m_mid_b_one13_f0_c = 2.900746239198e-02
+m_mid_b_one13_f0_s = -5.07713190991e-03
+m_mid_b_one13_fl_lo_c = -1.07999738184e-07
+m_mid_b_one13_fl_lo_s = -1.81037137757e-07
+m_mid_b_one13_fl_hi_c = -6.69122019695e-09
+m_mid_b_one13_fl_hi_s = 2.136775070580e-07
+m_mid_b_one13_vce_q1_max = 1.312323499471e+00
+m_mid_b_one13_vce_q1_min = 1.257476429265e+00
+m_mid_b_one13_vce_q2_max = 1.267043913013e+00
+m_mid_b_one13_vce_q2_min = 1.137788755855e+00
+m_mid_b_one13_vbe_q1_max = 8.316935530383e-01
+m_mid_b_one13_vbe_q1_min = 7.845209867736e-01
+m_mid_b_one13_vbe_q2_max = 8.323822549979e-01
+m_mid_b_one13_vbe_q2_min = 7.848002702752e-01
+m_mid_b_one13_ic_q1_max = 2.897464588059e-03
+m_mid_b_one13_ic_q1_min = 7.317906310821e-04
+m_mid_b_one13_ic_q2_max = 2.906417964632e-03
+m_mid_b_one13_ic_q2_min = 7.287365190808e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 113857
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one14_n = 2.000000000000e+04
+m_mid_b_one14_t0 = 4.000000000003e-08
+m_mid_b_one14_t1 = 5.999900000005e-08
+m_mid_b_one14_f0_c = 3.643578982034e-02
+m_mid_b_one14_f0_s = -6.41230039515e-03
+m_mid_b_one14_fl_lo_c = -5.51571502897e-08
+m_mid_b_one14_fl_lo_s = -3.67368946217e-07
+m_mid_b_one14_fl_hi_c = 7.928238218719e-09
+m_mid_b_one14_fl_hi_s = 3.629256311312e-07
+m_mid_b_one14_vce_q1_max = 1.318581109476e+00
+m_mid_b_one14_vce_q1_min = 1.249659767634e+00
+m_mid_b_one14_vce_q2_max = 1.280472178085e+00
+m_mid_b_one14_vce_q2_min = 1.117620615365e+00
+m_mid_b_one14_vbe_q1_max = 8.369958713873e-01
+m_mid_b_one14_vbe_q1_min = 7.776717646123e-01
+m_mid_b_one14_vbe_q2_max = 8.378575447426e-01
+m_mid_b_one14_vbe_q2_min = 7.782482527859e-01
+m_mid_b_one14_ic_q1_max = 3.307031360217e-03
+m_mid_b_one14_ic_q1_min = 5.866763275670e-04
+m_mid_b_one14_ic_q2_max = 3.319596680336e-03
+m_mid_b_one14_ic_q2_min = 5.853655308661e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 119993
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one15_n = 2.000000000000e+04
+m_mid_b_one15_t0 = 4.000000000003e-08
+m_mid_b_one15_t1 = 5.999900000005e-08
+m_mid_b_one15_f0_c = 4.570381489991e-02
+m_mid_b_one15_f0_s = -8.13514318092e-03
+m_mid_b_one15_fl_lo_c = -6.69005203240e-08
+m_mid_b_one15_fl_lo_s = -7.21850818375e-07
+m_mid_b_one15_fl_hi_c = 2.102897312897e-08
+m_mid_b_one15_fl_hi_s = 7.140976206084e-07
+m_mid_b_one15_vce_q1_max = 1.326208108639e+00
+m_mid_b_one15_vce_q1_min = 1.239728660467e+00
+m_mid_b_one15_vce_q2_max = 1.297196934057e+00
+m_mid_b_one15_vce_q2_min = 1.091522459553e+00
+m_mid_b_one15_vbe_q1_max = 8.434000864682e-01
+m_mid_b_one15_vbe_q1_min = 7.688236229393e-01
+m_mid_b_one15_vbe_q2_max = 8.444879523188e-01
+m_mid_b_one15_vbe_q2_min = 7.700459275895e-01
+m_mid_b_one15_ic_q1_max = 3.852058349261e-03
+m_mid_b_one15_ic_q1_min = 4.392859582500e-04
+m_mid_b_one15_ic_q2_max = 3.869465101801e-03
+m_mid_b_one15_ic_q2_min = 4.408422511846e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 130717
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_mid_b_one16_n = 2.000000000000e+04
+m_mid_b_one16_t0 = 4.000000000003e-08
+m_mid_b_one16_t1 = 5.999900000005e-08
+m_mid_b_one16_f0_c = 5.722491241578e-02
+m_mid_b_one16_f0_s = -1.04121907105e-02
+m_mid_b_one16_fl_lo_c = 8.653757519465e-08
+m_mid_b_one16_fl_lo_s = -1.49778598582e-06
+m_mid_b_one16_fl_hi_c = 4.556429523971e-08
+m_mid_b_one16_fl_hi_s = 1.219857606981e-06
+m_mid_b_one16_vce_q1_max = 1.335390827032e+00
+m_mid_b_one16_vce_q1_min = 1.227155492805e+00
+m_mid_b_one16_vce_q2_max = 1.318802379863e+00
+m_mid_b_one16_vce_q2_min = 1.057851816078e+00
+m_mid_b_one16_vbe_q1_max = 8.510527601056e-01
+m_mid_b_one16_vbe_q1_min = 7.573005522122e-01
+m_mid_b_one16_vbe_q2_max = 8.524460968206e-01
+m_mid_b_one16_vbe_q2_min = 7.599496888939e-01
+m_mid_b_one16_ic_q1_max = 4.577266205849e-03
+m_mid_b_one16_ic_q1_min = 3.004493812594e-04
+m_mid_b_one16_ic_q2_max = 4.600928380631e-03
+m_mid_b_one16_ic_q2_min = 3.057743697633e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 147444
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_mid_b_one17_n = 2.000000000000e+04
+m_mid_b_one17_t0 = 4.000000000003e-08
+m_mid_b_one17_t1 = 5.999900000005e-08
+m_mid_b_one17_f0_c = 7.150851716110e-02
+m_mid_b_one17_f0_s = -1.35827615790e-02
+m_mid_b_one17_fl_lo_c = -5.54266345215e-08
+m_mid_b_one17_fl_lo_s = -2.74481023586e-06
+m_mid_b_one17_fl_hi_c = -2.12627106023e-07
+m_mid_b_one17_fl_hi_s = 2.720673677942e-06
+m_mid_b_one17_vce_q1_max = 1.346163005378e+00
+m_mid_b_one17_vce_q1_min = 1.211354687134e+00
+m_mid_b_one17_vce_q2_max = 1.347781714128e+00
+m_mid_b_one17_vce_q2_min = 1.014600204652e+00
+m_mid_b_one17_vbe_q1_max = 8.600944359360e-01
+m_mid_b_one17_vbe_q1_min = 7.422114052738e-01
+m_mid_b_one17_vbe_q2_max = 8.618909852067e-01
+m_mid_b_one17_vbe_q2_min = 7.478091778448e-01
+m_mid_b_one17_ic_q1_max = 5.535728169039e-03
+m_mid_b_one17_ic_q1_min = 1.825713630216e-04
+m_mid_b_one17_ic_q2_max = 5.566907228516e-03
+m_mid_b_one17_ic_q2_min = 1.905612450248e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 165693
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_mid_b_one18_n = 2.000000000000e+04
+m_mid_b_one18_t0 = 4.000000000003e-08
+m_mid_b_one18_t1 = 5.999900000005e-08
+m_mid_b_one18_f0_c = 8.929734499621e-02
+m_mid_b_one18_f0_s = -1.83321403176e-02
+m_mid_b_one18_fl_lo_c = 3.322066756091e-07
+m_mid_b_one18_fl_lo_s = -4.83407871576e-06
+m_mid_b_one18_fl_hi_c = -6.17914410999e-07
+m_mid_b_one18_fl_hi_s = 4.647180565764e-06
+m_mid_b_one18_vce_q1_max = 1.358282011932e+00
+m_mid_b_one18_vce_q1_min = 1.191520682990e+00
+m_mid_b_one18_vce_q2_max = 1.387743866030e+00
+m_mid_b_one18_vce_q2_min = 9.590010513763e-01
+m_mid_b_one18_vbe_q1_max = 8.707385370022e-01
+m_mid_b_one18_vbe_q1_min = 7.223550053417e-01
+m_mid_b_one18_vbe_q2_max = 8.730632853514e-01
+m_mid_b_one18_vbe_q2_min = 7.336893441531e-01
+m_mid_b_one18_ic_q1_max = 6.799660239104e-03
+m_mid_b_one18_ic_q1_min = 9.541889746333e-05
+m_mid_b_one18_ic_q2_max = 6.840331908911e-03
+m_mid_b_one18_ic_q2_min = 1.015844012807e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 185979
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_mid_b_one19_n = 2.000000000000e+04
+m_mid_b_one19_t0 = 4.000000000003e-08
+m_mid_b_one19_t1 = 5.999900000005e-08
+m_mid_b_one19_f0_c = 1.118259950255e-01
+m_mid_b_one19_f0_s = -2.57629929322e-02
+m_mid_b_one19_fl_lo_c = 1.525689523737e-06
+m_mid_b_one19_fl_lo_s = -8.35931774699e-06
+m_mid_b_one19_fl_hi_c = -2.07245923887e-06
+m_mid_b_one19_fl_hi_s = 8.143590171256e-06
+m_mid_b_one19_vce_q1_max = 1.371066085180e+00
+m_mid_b_one19_vce_q1_min = 1.166499742397e+00
+m_mid_b_one19_vce_q2_max = 1.443690558759e+00
+m_mid_b_one19_vce_q2_min = 8.870619567670e-01
+m_mid_b_one19_vbe_q1_max = 8.833340176957e-01
+m_mid_b_one19_vbe_q1_min = 6.964193806372e-01
+m_mid_b_one19_vbe_q2_max = 8.863691262670e-01
+m_mid_b_one19_vbe_q2_min = 7.179903023312e-01
+m_mid_b_one19_ic_q1_max = 8.473699772277e-03
+m_mid_b_one19_ic_q1_min = 4.038135153487e-05
+m_mid_b_one19_ic_q2_max = 8.524705358759e-03
+m_mid_b_one19_ic_q2_min = 3.882186209953e-05
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 210282
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.10107e-12
+
+m_mid_b_one20_n = 2.000000000000e+04
+m_mid_b_one20_t0 = 4.000000000003e-08
+m_mid_b_one20_t1 = 5.999900000005e-08
+m_mid_b_one20_f0_c = 1.408941317137e-01
+m_mid_b_one20_f0_s = -3.69903002806e-02
+m_mid_b_one20_fl_lo_c = 3.750438469297e-06
+m_mid_b_one20_fl_lo_s = -1.36549601862e-05
+m_mid_b_one20_fl_hi_c = -4.39978255346e-06
+m_mid_b_one20_fl_hi_s = 1.321582398887e-05
+m_mid_b_one20_vce_q1_max = 1.383801949903e+00
+m_mid_b_one20_vce_q1_min = 1.134653497049e+00
+m_mid_b_one20_vce_q2_max = 1.521658667858e+00
+m_mid_b_one20_vce_q2_min = 7.924564707634e-01
+m_mid_b_one20_vbe_q1_max = 8.983339349568e-01
+m_mid_b_one20_vbe_q1_min = 6.632745730076e-01
+m_mid_b_one20_vbe_q2_max = 9.023348006035e-01
+m_mid_b_one20_vbe_q2_min = 7.011715646018e-01
+m_mid_b_one20_ic_q1_max = 1.069518646714e-02
+m_mid_b_one20_ic_q1_min = 7.354591203601e-06
+m_mid_b_one20_ic_q2_max = 1.075832018548e-02
+m_mid_b_one20_ic_q2_min = -4.35915106665e-06
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 88024
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one00_n = 2.000000000000e+04
+m_high_b_one00_t0 = 4.000000000003e-08
+m_high_b_one00_t1 = 5.999900000005e-08
+m_high_b_one00_f0_c = 1.273962616894e-03
+m_high_b_one00_f0_s = 4.142919359377e-04
+m_high_b_one00_fl_lo_c = 2.146259708770e-09
+m_high_b_one00_fl_lo_s = -1.65761745360e-09
+m_high_b_one00_fl_hi_c = 3.607238602751e-09
+m_high_b_one00_fl_hi_s = 1.092026225503e-09
+m_high_b_one00_vce_q1_max = 1.287567567152e+00
+m_high_b_one00_vce_q1_min = 1.285156392709e+00
+m_high_b_one00_vce_q2_max = 1.211624489182e+00
+m_high_b_one00_vce_q2_min = 1.206155306953e+00
+m_high_b_one00_vbe_q1_max = 8.104682286479e-01
+m_high_b_one00_vbe_q1_min = 8.084047473935e-01
+m_high_b_one00_vbe_q2_max = 8.106561652370e-01
+m_high_b_one00_vbe_q2_min = 8.085525991090e-01
+m_high_b_one00_ic_q1_max = 1.623166443720e-03
+m_high_b_one00_ic_q1_min = 1.528215862600e-03
+m_high_b_one00_ic_q2_max = 1.621459758589e-03
+m_high_b_one00_ic_q2_min = 1.526009799495e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 92546
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one01_n = 2.000000000000e+04
+m_high_b_one01_t0 = 4.000000000003e-08
+m_high_b_one01_t1 = 5.999900000005e-08
+m_high_b_one01_f0_c = 1.604165306388e-03
+m_high_b_one01_f0_s = 5.211961439421e-04
+m_high_b_one01_fl_lo_c = 1.688018900208e-09
+m_high_b_one01_fl_lo_s = -3.00837983455e-09
+m_high_b_one01_fl_hi_c = 1.670377448677e-09
+m_high_b_one01_fl_hi_s = 2.312966242708e-09
+m_high_b_one01_vce_q1_max = 1.287877853724e+00
+m_high_b_one01_vce_q1_min = 1.284842123060e+00
+m_high_b_one01_vce_q2_max = 1.212325115505e+00
+m_high_b_one01_vce_q2_min = 1.205439102080e+00
+m_high_b_one01_vbe_q1_max = 8.107339652124e-01
+m_high_b_one01_vbe_q1_min = 8.081359655987e-01
+m_high_b_one01_vbe_q2_max = 8.109274151106e-01
+m_high_b_one01_vbe_q2_min = 8.082789121748e-01
+m_high_b_one01_ic_q1_max = 1.635745192096e-03
+m_high_b_one01_ic_q1_min = 1.516193496338e-03
+m_high_b_one01_ic_q2_max = 1.634105506924e-03
+m_high_b_one01_ic_q2_min = 1.513927267868e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 96472
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one02_n = 2.000000000000e+04
+m_high_b_one02_t0 = 4.000000000003e-08
+m_high_b_one02_t1 = 5.999900000005e-08
+m_high_b_one02_f0_c = 2.019816806254e-03
+m_high_b_one02_f0_s = 6.558049128091e-04
+m_high_b_one02_fl_lo_c = -1.04870881746e-09
+m_high_b_one02_fl_lo_s = -4.04004935199e-09
+m_high_b_one02_fl_hi_c = 3.070247613528e-09
+m_high_b_one02_fl_hi_s = 1.714009479289e-09
+m_high_b_one02_vce_q1_max = 1.288267831897e+00
+m_high_b_one02_vce_q1_min = 1.284445829501e+00
+m_high_b_one02_vce_q2_max = 1.213204550040e+00
+m_high_b_one02_vce_q2_min = 1.204534938982e+00
+m_high_b_one02_vbe_q1_max = 8.110680683230e-01
+m_high_b_one02_vbe_q1_min = 8.077970902132e-01
+m_high_b_one02_vbe_q2_max = 8.112684378508e-01
+m_high_b_one02_vbe_q2_min = 8.079341039705e-01
+m_high_b_one02_ic_q1_max = 1.651664749643e-03
+m_high_b_one02_ic_q1_min = 1.501154839782e-03
+m_high_b_one02_ic_q2_max = 1.650115239147e-03
+m_high_b_one02_ic_q2_min = 1.498819280591e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 99509
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one03_n = 2.000000000000e+04
+m_high_b_one03_t0 = 4.000000000003e-08
+m_high_b_one03_t1 = 5.999900000005e-08
+m_high_b_one03_f0_c = 2.542936589956e-03
+m_high_b_one03_f0_s = 8.254264112172e-04
+m_high_b_one03_fl_lo_c = -4.08032400794e-09
+m_high_b_one03_fl_lo_s = -1.30928731896e-08
+m_high_b_one03_fl_hi_c = 5.040871344748e-09
+m_high_b_one03_fl_hi_s = 1.010164901858e-08
+m_high_b_one03_vce_q1_max = 1.288757599373e+00
+m_high_b_one03_vce_q1_min = 1.283945954845e+00
+m_high_b_one03_vce_q2_max = 1.214307592790e+00
+m_high_b_one03_vce_q2_min = 1.203393054178e+00
+m_high_b_one03_vbe_q1_max = 8.114877649545e-01
+m_high_b_one03_vbe_q1_min = 8.073697793861e-01
+m_high_b_one03_vbe_q2_max = 8.116971686953e-01
+m_high_b_one03_vbe_q2_min = 8.074993441717e-01
+m_high_b_one03_ic_q1_max = 1.671845314877e-03
+m_high_b_one03_ic_q1_min = 1.482364364628e-03
+m_high_b_one03_ic_q2_max = 1.670424417726e-03
+m_high_b_one03_ic_q2_min = 1.479937933801e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 102229
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one04_n = 2.000000000000e+04
+m_high_b_one04_t0 = 4.000000000003e-08
+m_high_b_one04_t1 = 5.999900000005e-08
+m_high_b_one04_f0_c = 3.201499051776e-03
+m_high_b_one04_f0_s = 1.038916460561e-03
+m_high_b_one04_fl_lo_c = -8.39117683056e-10
+m_high_b_one04_fl_lo_s = 5.707034691635e-09
+m_high_b_one04_fl_hi_c = -3.46232938642e-09
+m_high_b_one04_fl_hi_s = -4.99777978584e-09
+m_high_b_one04_vce_q1_max = 1.289372675109e+00
+m_high_b_one04_vce_q1_min = 1.283315134808e+00
+m_high_b_one04_vce_q2_max = 1.215689800992e+00
+m_high_b_one04_vce_q2_min = 1.201949231235e+00
+m_high_b_one04_vbe_q1_max = 8.120149367213e-01
+m_high_b_one04_vbe_q1_min = 8.068305592375e-01
+m_high_b_one04_vbe_q2_max = 8.122358246294e-01
+m_high_b_one04_vbe_q2_min = 8.069511918287e-01
+m_high_b_one04_ic_q1_max = 1.697486672946e-03
+m_high_b_one04_ic_q1_min = 1.458930610851e-03
+m_high_b_one04_ic_q2_max = 1.696213414990e-03
+m_high_b_one04_ic_q2_min = 1.456411628976e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 104604
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one05_n = 2.000000000000e+04
+m_high_b_one05_t0 = 4.000000000003e-08
+m_high_b_one05_t1 = 5.999900000005e-08
+m_high_b_one05_f0_c = 4.030523011603e-03
+m_high_b_one05_f0_s = 1.307666934312e-03
+m_high_b_one05_fl_lo_c = 6.915889880908e-09
+m_high_b_one05_fl_lo_s = -3.95442135702e-09
+m_high_b_one05_fl_hi_c = 3.746910005657e-09
+m_high_b_one05_fl_hi_s = -2.51545770194e-09
+m_high_b_one05_vce_q1_max = 1.290144162462e+00
+m_high_b_one05_vce_q1_min = 1.282518351860e+00
+m_high_b_one05_vce_q2_max = 1.217419658293e+00
+m_high_b_one05_vce_q2_min = 1.200121660055e+00
+m_high_b_one05_vbe_q1_max = 8.126766781786e-01
+m_high_b_one05_vbe_q1_min = 8.061499375833e-01
+m_high_b_one05_vbe_q2_max = 8.129124712607e-01
+m_high_b_one05_vbe_q2_min = 8.062595815310e-01
+m_high_b_one05_ic_q1_max = 1.730113987451e-03
+m_high_b_one05_ic_q1_min = 1.429791061582e-03
+m_high_b_one05_ic_q2_max = 1.729045966997e-03
+m_high_b_one05_ic_q2_min = 1.427150648386e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 106719
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one06_n = 2.000000000000e+04
+m_high_b_one06_t0 = 4.000000000003e-08
+m_high_b_one06_t1 = 5.999900000005e-08
+m_high_b_one06_f0_c = 5.074216278594e-03
+m_high_b_one06_f0_s = 1.645853958804e-03
+m_high_b_one06_fl_lo_c = 1.656061754221e-09
+m_high_b_one06_fl_lo_s = 1.695161988418e-09
+m_high_b_one06_fl_hi_c = 3.616973152261e-09
+m_high_b_one06_fl_hi_s = 2.331798640027e-09
+m_high_b_one06_vce_q1_max = 1.291110750591e+00
+m_high_b_one06_vce_q1_min = 1.281511291212e+00
+m_high_b_one06_vce_q2_max = 1.219581072330e+00
+m_high_b_one06_vce_q2_min = 1.197805354332e+00
+m_high_b_one06_vbe_q1_max = 8.135062064402e-01
+m_high_b_one06_vbe_q1_min = 8.052899374847e-01
+m_high_b_one06_vbe_q2_max = 8.137616843118e-01
+m_high_b_one06_vbe_q2_min = 8.053865928173e-01
+m_high_b_one06_ic_q1_max = 1.771724645773e-03
+m_high_b_one06_ic_q1_min = 1.393676209854e-03
+m_high_b_one06_ic_q2_max = 1.770918831140e-03
+m_high_b_one06_ic_q2_min = 1.390947515572e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 108432
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one07_n = 2.000000000000e+04
+m_high_b_one07_t0 = 4.000000000003e-08
+m_high_b_one07_t1 = 5.999900000005e-08
+m_high_b_one07_f0_c = 6.387816914416e-03
+m_high_b_one07_f0_s = 2.071659832796e-03
+m_high_b_one07_fl_lo_c = 4.181299045406e-09
+m_high_b_one07_fl_lo_s = 2.158331106737e-09
+m_high_b_one07_fl_hi_c = -9.82963385954e-09
+m_high_b_one07_fl_hi_s = 3.177466317334e-10
+m_high_b_one07_vce_q1_max = 1.292322462582e+00
+m_high_b_one07_vce_q1_min = 1.280237071901e+00
+m_high_b_one07_vce_q2_max = 1.222276178183e+00
+m_high_b_one07_vce_q2_min = 1.194864465203e+00
+m_high_b_one07_vbe_q1_max = 8.145463425569e-01
+m_high_b_one07_vbe_q1_min = 8.042021229316e-01
+m_high_b_one07_vbe_q2_max = 8.148265139271e-01
+m_high_b_one07_vbe_q2_min = 8.042842836255e-01
+m_high_b_one07_ic_q1_max = 1.825063564107e-03
+m_high_b_one07_ic_q1_min = 1.349123045210e-03
+m_high_b_one07_ic_q2_max = 1.824627497083e-03
+m_high_b_one07_ic_q2_min = 1.346216951607e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 109994
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one08_n = 2.000000000000e+04
+m_high_b_one08_t0 = 4.000000000003e-08
+m_high_b_one08_t1 = 5.999900000005e-08
+m_high_b_one08_f0_c = 8.041402396610e-03
+m_high_b_one08_f0_s = 2.607303895374e-03
+m_high_b_one08_fl_lo_c = -4.58105635940e-09
+m_high_b_one08_fl_lo_s = -1.06332300897e-08
+m_high_b_one08_fl_hi_c = 1.907951312806e-09
+m_high_b_one08_fl_hi_s = 5.356935047939e-10
+m_high_b_one08_vce_q1_max = 1.293836596894e+00
+m_high_b_one08_vce_q1_min = 1.278623138131e+00
+m_high_b_one08_vce_q2_max = 1.225628518617e+00
+m_high_b_one08_vce_q2_min = 1.191124818323e+00
+m_high_b_one08_vbe_q1_max = 8.158475765454e-01
+m_high_b_one08_vbe_q1_min = 8.028253383739e-01
+m_high_b_one08_vbe_q2_max = 8.161603256221e-01
+m_high_b_one08_vbe_q2_min = 8.028909127509e-01
+m_high_b_one08_ic_q1_max = 1.893582261970e-03
+m_high_b_one08_ic_q1_min = 1.294470575553e-03
+m_high_b_one08_ic_q2_max = 1.893614438930e-03
+m_high_b_one08_ic_q2_min = 1.291414174223e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 111562
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one09_n = 2.000000000000e+04
+m_high_b_one09_t0 = 4.000000000003e-08
+m_high_b_one09_t1 = 5.999900000005e-08
+m_high_b_one09_f0_c = 1.012310106864e-02
+m_high_b_one09_f0_s = 3.280369431340e-03
+m_high_b_one09_fl_lo_c = 5.125677744887e-09
+m_high_b_one09_fl_lo_s = -1.25982577548e-08
+m_high_b_one09_fl_hi_c = 3.419631620878e-08
+m_high_b_one09_fl_hi_s = -1.93918447647e-09
+m_high_b_one09_vce_q1_max = 1.295726644660e+00
+m_high_b_one09_vce_q1_min = 1.276575904103e+00
+m_high_b_one09_vce_q2_max = 1.229783614146e+00
+m_high_b_one09_vce_q2_min = 1.186354642477e+00
+m_high_b_one09_vbe_q1_max = 8.174731905436e-01
+m_high_b_one09_vbe_q1_min = 8.010795250942e-01
+m_high_b_one09_vbe_q2_max = 8.178290076014e-01
+m_high_b_one09_vbe_q2_min = 8.011287948267e-01
+m_high_b_one09_ic_q1_max = 1.982047857794e-03
+m_high_b_one09_ic_q1_min = 1.227894403372e-03
+m_high_b_one09_ic_q2_max = 1.982739576293e-03
+m_high_b_one09_ic_q2_min = 1.224733442738e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 112635
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one10_n = 2.000000000000e+04
+m_high_b_one10_t0 = 4.000000000003e-08
+m_high_b_one10_t1 = 5.999900000005e-08
+m_high_b_one10_f0_c = 1.274324802810e-02
+m_high_b_one10_f0_s = 4.126143713570e-03
+m_high_b_one10_fl_lo_c = 1.374902710910e-07
+m_high_b_one10_fl_lo_s = -5.89516168972e-08
+m_high_b_one10_fl_hi_c = 1.419769787288e-07
+m_high_b_one10_fl_hi_s = 2.014902661258e-08
+m_high_b_one10_vce_q1_max = 1.298080537875e+00
+m_high_b_one10_vce_q1_min = 1.273975005306e+00
+m_high_b_one10_vce_q2_max = 1.234911723289e+00
+m_high_b_one10_vce_q2_min = 1.180260243728e+00
+m_high_b_one10_vbe_q1_max = 8.194991721851e-01
+m_high_b_one10_vbe_q1_min = 7.988626686257e-01
+m_high_b_one10_vbe_q2_max = 8.199118404668e-01
+m_high_b_one10_vbe_q2_min = 7.988966202663e-01
+m_high_b_one10_ic_q1_max = 2.096816536013e-03
+m_high_b_one10_ic_q1_min = 1.147659641769e-03
+m_high_b_one10_ic_q2_max = 2.098328381090e-03
+m_high_b_one10_ic_q2_min = 1.144476420305e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 114800
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one11_n = 2.000000000000e+04
+m_high_b_one11_t0 = 4.000000000003e-08
+m_high_b_one11_t1 = 5.999900000005e-08
+m_high_b_one11_f0_c = 1.604181383961e-02
+m_high_b_one11_f0_s = 5.185978959442e-03
+m_high_b_one11_fl_lo_c = 8.279205834694e-09
+m_high_b_one11_fl_lo_s = -4.20575399529e-08
+m_high_b_one11_fl_hi_c = 1.308140853861e-08
+m_high_b_one11_fl_hi_s = 6.206088168282e-08
+m_high_b_one11_vce_q1_max = 1.301003890058e+00
+m_high_b_one11_vce_q1_min = 1.270664250564e+00
+m_high_b_one11_vce_q2_max = 1.241207045140e+00
+m_high_b_one11_vce_q2_min = 1.172435066823e+00
+m_high_b_one11_vbe_q1_max = 8.220204075842e-01
+m_high_b_one11_vbe_q1_min = 7.960403930572e-01
+m_high_b_one11_vbe_q2_max = 8.225075288431e-01
+m_high_b_one11_vbe_q2_min = 7.960692435355e-01
+m_high_b_one11_ic_q1_max = 2.246765075557e-03
+m_high_b_one11_ic_q1_min = 1.052149431610e-03
+m_high_b_one11_ic_q2_max = 2.249585077369e-03
+m_high_b_one11_ic_q2_min = 1.049098737785e-03
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 116960
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one12_n = 2.000000000000e+04
+m_high_b_one12_t0 = 4.000000000003e-08
+m_high_b_one12_t1 = 5.999900000005e-08
+m_high_b_one12_f0_c = 2.019124916834e-02
+m_high_b_one12_f0_s = 6.514310220755e-03
+m_high_b_one12_fl_lo_c = 7.495199403255e-09
+m_high_b_one12_fl_lo_s = -7.22154381605e-08
+m_high_b_one12_fl_hi_c = -2.03714027799e-08
+m_high_b_one12_fl_hi_s = 7.338496051870e-08
+m_high_b_one12_vce_q1_max = 1.304624590708e+00
+m_high_b_one12_vce_q1_min = 1.266443594769e+00
+m_high_b_one12_vce_q2_max = 1.248878704238e+00
+m_high_b_one12_vce_q2_min = 1.162376710480e+00
+m_high_b_one12_vbe_q1_max = 8.251436372321e-01
+m_high_b_one12_vbe_q1_min = 7.924395715328e-01
+m_high_b_one12_vbe_q2_max = 8.257300263691e-01
+m_high_b_one12_vbe_q2_min = 7.924858757092e-01
+m_high_b_one12_ic_q1_max = 2.443773395149e-03
+m_high_b_one12_ic_q1_min = 9.405671592602e-04
+m_high_b_one12_ic_q2_max = 2.448103278158e-03
+m_high_b_one12_ic_q2_min = 9.380084648267e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 118251
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one13_n = 2.000000000000e+04
+m_high_b_one13_t0 = 4.000000000003e-08
+m_high_b_one13_t1 = 5.999900000005e-08
+m_high_b_one13_f0_c = 2.540896506215e-02
+m_high_b_one13_f0_s = 8.174956461766e-03
+m_high_b_one13_fl_lo_c = 6.115667181536e-08
+m_high_b_one13_fl_lo_s = -1.37103976368e-07
+m_high_b_one13_fl_hi_c = -3.32965733215e-08
+m_high_b_one13_fl_hi_s = 1.194503665362e-07
+m_high_b_one13_vce_q1_max = 1.309091876675e+00
+m_high_b_one13_vce_q1_min = 1.261051163248e+00
+m_high_b_one13_vce_q2_max = 1.258150250596e+00
+m_high_b_one13_vce_q2_min = 1.149373832993e+00
+m_high_b_one13_vbe_q1_max = 8.289968820292e-01
+m_high_b_one13_vbe_q1_min = 7.878301667806e-01
+m_high_b_one13_vbe_q2_max = 8.297150615326e-01
+m_high_b_one13_vbe_q2_min = 7.879449426149e-01
+m_high_b_one13_ic_q1_max = 2.704213118658e-03
+m_high_b_one13_ic_q1_min = 8.133274567788e-04
+m_high_b_one13_ic_q2_max = 2.711042715980e-03
+m_high_b_one13_ic_q2_min = 8.117220346393e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 120896
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one14_n = 2.000000000000e+04
+m_high_b_one14_t0 = 4.000000000003e-08
+m_high_b_one14_t1 = 5.999900000005e-08
+m_high_b_one14_f0_c = 3.196798604304e-02
+m_high_b_one14_f0_s = 1.023752855748e-02
+m_high_b_one14_fl_lo_c = 1.210848809770e-07
+m_high_b_one14_fl_lo_s = -3.13847251307e-07
+m_high_b_one14_fl_hi_c = -1.35323639775e-07
+m_high_b_one14_fl_hi_s = 3.179575459053e-07
+m_high_b_one14_vce_q1_max = 1.314585175418e+00
+m_high_b_one14_vce_q1_min = 1.254157582251e+00
+m_high_b_one14_vce_q2_max = 1.269269666668e+00
+m_high_b_one14_vce_q2_min = 1.132545910378e+00
+m_high_b_one14_vbe_q1_max = 8.337221665954e-01
+m_high_b_one14_vbe_q1_min = 7.819060185792e-01
+m_high_b_one14_vbe_q2_max = 8.346153617646e-01
+m_high_b_one14_vbe_q2_min = 7.821980715649e-01
+m_high_b_one14_ic_q1_max = 3.050713835110e-03
+m_high_b_one14_ic_q1_min = 6.729958051219e-04
+m_high_b_one14_ic_q2_max = 3.060421362866e-03
+m_high_b_one14_ic_q2_min = 6.732726760924e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 124659
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one15_n = 2.000000000000e+04
+m_high_b_one15_t0 = 4.000000000003e-08
+m_high_b_one15_t1 = 5.999900000005e-08
+m_high_b_one15_f0_c = 4.021175093177e-02
+m_high_b_one15_f0_s = 1.277314860634e-02
+m_high_b_one15_fl_lo_c = 8.222029332891e-09
+m_high_b_one15_fl_lo_s = -3.78818612330e-07
+m_high_b_one15_fl_hi_c = -9.07225557133e-08
+m_high_b_one15_fl_hi_s = 3.252905305007e-07
+m_high_b_one15_vce_q1_max = 1.321318408693e+00
+m_high_b_one15_vce_q1_min = 1.245340013750e+00
+m_high_b_one15_vce_q2_max = 1.282594008979e+00
+m_high_b_one15_vce_q2_min = 1.110676616276e+00
+m_high_b_one15_vbe_q1_max = 8.394794900272e-01
+m_high_b_one15_vbe_q1_min = 7.742453481953e-01
+m_high_b_one15_vbe_q2_max = 8.406040306577e-01
+m_high_b_one15_vbe_q2_min = 7.749615202030e-01
+m_high_b_one15_ic_q1_max = 3.513285967099e-03
+m_high_b_one15_ic_q1_min = 5.250496649093e-04
+m_high_b_one15_ic_q2_max = 3.527606940383e-03
+m_high_b_one15_ic_q2_min = 5.285345563741e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 133017
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -2.31546e-12
+
+m_high_b_one16_n = 2.000000000000e+04
+m_high_b_one16_t0 = 4.000000000003e-08
+m_high_b_one16_t1 = 5.999900000005e-08
+m_high_b_one16_f0_c = 5.057809214435e-02
+m_high_b_one16_f0_s = 1.582888008977e-02
+m_high_b_one16_fl_lo_c = 1.293149375000e-07
+m_high_b_one16_fl_lo_s = -9.48961642388e-07
+m_high_b_one16_fl_hi_c = -2.95792922109e-07
+m_high_b_one16_fl_hi_s = 1.022119949368e-06
+m_high_b_one16_vce_q1_max = 1.329512463478e+00
+m_high_b_one16_vce_q1_min = 1.234077190013e+00
+m_high_b_one16_vce_q2_max = 1.299039119454e+00
+m_high_b_one16_vce_q2_min = 1.082322924131e+00
+m_high_b_one16_vbe_q1_max = 8.464324270257e-01
+m_high_b_one16_vbe_q1_min = 7.642668533271e-01
+m_high_b_one16_vbe_q2_max = 8.478637418764e-01
+m_high_b_one16_vbe_q2_min = 7.659316031404e-01
+m_high_b_one16_ic_q1_max = 4.132262274489e-03
+m_high_b_one16_ic_q1_min = 3.785646315611e-04
+m_high_b_one16_ic_q2_max = 4.152187147901e-03
+m_high_b_one16_ic_q2_min = 3.865415525178e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 147283
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_high_b_one17_n = 2.000000000000e+04
+m_high_b_one17_t0 = 4.000000000003e-08
+m_high_b_one17_t1 = 5.999900000005e-08
+m_high_b_one17_f0_c = 6.366654490367e-02
+m_high_b_one17_f0_s = 1.937910848406e-02
+m_high_b_one17_fl_lo_c = 4.911997151697e-07
+m_high_b_one17_fl_lo_s = -1.71764784792e-06
+m_high_b_one17_fl_hi_c = -5.50339769049e-07
+m_high_b_one17_fl_hi_s = 1.773800998726e-06
+m_high_b_one17_vce_q1_max = 1.339339251219e+00
+m_high_b_one17_vce_q1_min = 1.219722841407e+00
+m_high_b_one17_vce_q2_max = 1.320765603669e+00
+m_high_b_one17_vce_q2_min = 1.045469692190e+00
+m_high_b_one17_vbe_q1_max = 8.547614932458e-01
+m_high_b_one17_vbe_q1_min = 7.511458171129e-01
+m_high_b_one17_vbe_q2_max = 8.565967492521e-01
+m_high_b_one17_vbe_q2_min = 7.548633238787e-01
+m_high_b_one17_ic_q1_max = 4.960425295676e-03
+m_high_b_one17_ic_q1_min = 2.455389951416e-04
+m_high_b_one17_ic_q2_max = 4.986910646088e-03
+m_high_b_one17_ic_q2_min = 2.582698531650e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 166863
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_high_b_one18_n = 2.000000000000e+04
+m_high_b_one18_t0 = 4.000000000003e-08
+m_high_b_one18_t1 = 5.999900000005e-08
+m_high_b_one18_f0_c = 8.039989735146e-02
+m_high_b_one18_f0_s = 2.324011832258e-02
+m_high_b_one18_fl_lo_c = 1.222761301975e-06
+m_high_b_one18_fl_lo_s = -2.86123837121e-06
+m_high_b_one18_fl_hi_c = -1.20897328698e-06
+m_high_b_one18_fl_hi_s = 2.783225050597e-06
+m_high_b_one18_vce_q1_max = 1.350780837845e+00
+m_high_b_one18_vce_q1_min = 1.201414637410e+00
+m_high_b_one18_vce_q2_max = 1.351360760502e+00
+m_high_b_one18_vce_q2_min = 9.974425700533e-01
+m_high_b_one18_vbe_q1_max = 8.646977041069e-01
+m_high_b_one18_vbe_q1_min = 7.336897403676e-01
+m_high_b_one18_vbe_q2_max = 8.670666839308e-01
+m_high_b_one18_vbe_q2_min = 7.415889019431e-01
+m_high_b_one18_ic_q1_max = 6.069172100269e-03
+m_high_b_one18_ic_q1_min = 1.385038450193e-04
+m_high_b_one18_ic_q2_max = 6.105783910510e-03
+m_high_b_one18_ic_q2_min = 1.530911346679e-04
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 187077
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.70827e-12
+
+m_high_b_one19_n = 2.000000000000e+04
+m_high_b_one19_t0 = 4.000000000003e-08
+m_high_b_one19_t1 = 5.999900000005e-08
+m_high_b_one19_f0_c = 1.023333435493e-01
+m_high_b_one19_f0_s = 2.701231207428e-02
+m_high_b_one19_fl_lo_c = 2.948482208257e-06
+m_high_b_one19_fl_lo_s = -4.95776026435e-06
+m_high_b_one19_fl_hi_c = -2.90199170319e-06
+m_high_b_one19_fl_hi_s = 4.860719593329e-06
+m_high_b_one19_vce_q1_max = 1.363432615501e+00
+m_high_b_one19_vce_q1_min = 1.177915415393e+00
+m_high_b_one19_vce_q2_max = 1.395817576168e+00
+m_high_b_one19_vce_q2_min = 9.343294614170e-01
+m_high_b_one19_vbe_q1_max = 8.766140176036e-01
+m_high_b_one19_vbe_q1_min = 7.104562118728e-01
+m_high_b_one19_vbe_q2_max = 8.796908444613e-01
+m_high_b_one19_vbe_q2_min = 7.262693750890e-01
+m_high_b_one19_ic_q1_max = 7.564202733712e-03
+m_high_b_one19_ic_q1_min = 6.498177470130e-05
+m_high_b_one19_ic_q2_max = 7.612158486611e-03
+m_high_b_one19_ic_q2_min = 7.518389898339e-05
+Reset re-loads circuit * klt sim -- generated corner deck, do not edit
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 215634
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  -1.10107e-12
+
+m_high_b_one20_n = 2.000000000000e+04
+m_high_b_one20_t0 = 4.000000000003e-08
+m_high_b_one20_t1 = 5.999900000005e-08
+m_high_b_one20_f0_c = 1.317259048037e-01
+m_high_b_one20_f0_s = 3.027557035438e-02
+m_high_b_one20_fl_lo_c = 5.795260679176e-06
+m_high_b_one20_fl_lo_s = -7.04458591988e-06
+m_high_b_one20_fl_hi_c = -5.57399296267e-06
+m_high_b_one20_fl_hi_s = 6.856049616129e-06
+m_high_b_one20_vce_q1_max = 1.376421171421e+00
+m_high_b_one20_vce_q1_min = 1.147517641363e+00
+m_high_b_one20_vce_q2_max = 1.460329196856e+00
+m_high_b_one20_vce_q2_min = 8.501800462103e-01
+m_high_b_one20_vbe_q1_max = 8.909974450589e-01
+m_high_b_one20_vbe_q1_min = 6.799837523836e-01
+m_high_b_one20_vbe_q2_max = 8.950365701485e-01
+m_high_b_one20_vbe_q2_min = 7.093976620446e-01
+m_high_b_one20_ic_q1_max = 9.590139094467e-03
+m_high_b_one20_ic_q1_min = 2.069071605168e-05
+m_high_b_one20_ic_q2_max = 9.649699644819e-03
+m_high_b_one20_ic_q2_min = 2.185236198401e-05
+LNLIN_DONE
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        2.5
+xdut.nr                               0.833409
+xdut.br                               0.817491
+xdut.er                              0.0049536
+xdut.xqr.s1                        3.30088e-10
+xdut.xqr.t                             1.94104
+xdut.b1                                0.81417
+xdut.oc                                    2.5
+xdut.b2                                 2.1007
+xdut.c1                                 1.2911
+xdut.xq2.s1                        2.76014e-09
+xdut.xq2.t                             3.32539
+xdut.e1                             0.00473143
+xdut.xq1.s1                        1.43087e-09
+xdut.xq1.t                             3.54266
+xdut.e1d                            0.00473143
+p1                                           0
+xdut.in2                                     0
+p2                                           0
+n2                                           0
+bs#branch                                    0
+l.xdut.lin#branch                            0
+l.xdut.le1#branch                   0.00157714
+l.xdut.lfeed#branch                 0.00157325
+vdd#branch                         -0.00207735
+
+
+No. of Data Rows : 59
+
+  Measurements for Transient Analysis
+
+lin_sentinel_v      =  2.29075e-11
+
+ngspice-47 done

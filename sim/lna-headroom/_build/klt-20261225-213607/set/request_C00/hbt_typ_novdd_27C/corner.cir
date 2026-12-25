@@ -1,0 +1,11 @@
+* klt sim -- generated corner deck, do not edit
+.lib /var/tmp/eda-job-klt-sim-81c86ad1ef7c/inputs/cornerHBT.lib hbt_typ
+.include /home/ubuntu/GitHub/sg13g2-sat-rx/.loom/worktrees/issue-394/sim/lna-headroom/_build/klt-20261225-213607/body_C00.spice
+.temp 27.0
+.meas tran lin_sentinel_v FIND v(p2) AT=2p
+.control
+save all
+tran 1p 2p
+quit
+.endc
+.end
