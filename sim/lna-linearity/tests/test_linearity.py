@@ -575,7 +575,7 @@ def _stub_collect_submits(monkeypatch, tmp_path):
         req = Path(cmd[2])
         body = req.parent / json.loads(req.read_text())["netlist"]
         log = req.with_suffix(".log")
-        log.write_text("test log")
+        log.write_text(fakes.fake_log(PLAN, req.stem.removeprefix("request_")))
         json.dump({"status": "pass", "corners": [{"status": "pass", "artifacts": {"log": str(log)}}],
                    "environment": {"netlist_sha256": R.sha256_file(body), "remote": {"job_id": req.stem}}}, stdout)
         return Done()

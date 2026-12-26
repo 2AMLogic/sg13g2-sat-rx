@@ -403,6 +403,48 @@ def test_serial_retry_finds_the_job_in_its_submission_receipt(tmp_path, monkeypa
     assert len(attach) == 1 and attach[0][attach[0].index("-o") + 1] == str((tmp_path / "out_x").resolve())
 
 
+@pytest.mark.parametrize("condition", ["lost acknowledgement", "receipt", "unknown prior status", "running prior job"])
+def test_not_launched_history_never_dispatches_with_uncertain_or_existing_work(tmp_path, monkeypatch, condition):
+    monkeypatch.setenv("KLT_BATCH_JOB_BUCKET", "fixture")
+    requests = _set_requests(tmp_path, ["x"])
+    req = requests[0][1]
+    kd.record_submission(tmp_path, [req])
+    directory = tmp_path / "set" / req.stem
+    directory.mkdir(parents=True)
+    entry = {"request": str(req), "status": "error", "error": {"code": "not_launched"},
+             "job_ids": ["J2", "J1"], "job_id": None,
+             "shards": [{"job_id": "J1", "last_state": "cancelled"}, {"job_id": "J2", "last_state": "pending"}]}
+    (tmp_path / "set/set-report.json").write_text(json.dumps({"requests": [entry]}))
+    if condition == "lost acknowledgement":
+        (directory / "launch-J2.started").touch()
+    if condition == "receipt":
+        (directory / "batch-receipt.json").write_text('{"job_id":"J2"}')
+    attached = []
+
+    def run(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            job = cmd[cmd.index("--job-status") + 1]
+            if job == "J1" and condition == "unknown prior status":
+                return SimpleNamespace(returncode=1, stderr="status unavailable")
+            prior_state = "running" if condition == "running prior job" else "cancelled"
+            state = prior_state if job == "J1" else "pending"
+            return SimpleNamespace(returncode=0, stdout=json.dumps({
+                "job_id": job, "state": state, "terminal": state == "cancelled"}))
+        assert cmd[-2] == "--attach", f"unexpected dispatch: {cmd}"
+        attached.append(cmd[-1])
+        json.dump({"status": "pass", "corners": [{}], "environment": {"remote": {"job_id": cmd[-1]}}}, stdout)
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    if condition == "unknown prior status":
+        with pytest.raises(kd.CollectionError, match="cannot confirm batch status"):
+            kd.cached_reports(requests, tmp_path)
+        assert not attached
+    else:
+        assert kd.cached_reports(requests, tmp_path) == {"x": tmp_path / "report_x.json"}
+        assert attached == ["J1" if condition == "running prior job" else "J2"]
+
+
 @pytest.mark.parametrize("state", ["pending", "launched", "running", None])
 def test_retry_launch_checks_klt_inventory_at_dispatch(tmp_path, monkeypatch, state):
     req = tmp_path / "request.json"

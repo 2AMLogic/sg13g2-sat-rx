@@ -301,9 +301,10 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
         problems = report_problems(plan, key, data, work / f"body_{key}.spice", backend, reference_jobs)
         if problems:
             raise CollectionError(f"{path}: {'; '.join(problems)}")
-        log = klt_driver.corner_log_path(data["corners"][0], path)
-        if log is None or not log.is_file():
-            raise CollectionError(f"{key}: missing corner log for {path}")
+        text = klt_driver.read_corner_log(data["corners"][0], path)
+        _, problems = A.summaries_for_key(plan, key, text)
+        if problems:
+            raise klt_driver.CornerLogError(f"{path}: {problems[0]}")
 
     if backend == "batch" and args.max_in_flight > 1:
         return klt_driver.submit_set(list(reqs.items()), work, klt_cmd=args.klt_cmd, max_in_flight=args.max_in_flight,
@@ -848,7 +849,12 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     (RECORDS / f"{rid}.md").write_text(render_md(rid, status, json.loads((RECORDS / f"{rid}.json").read_text())))
     print(f"record {rid}: {status}")
     for row, r in res["rows"].items():
-        print(f"  row {row}: worst verdict {r['worst_verdict']}; " + ", ".join(f"{n}: {v['status']}/{v['verdict']}" for n, v in r["per_placement"].items()))
+        placements = ", ".join(f"{n}: {v['status']}/{v['verdict']}" for n, v in r["per_placement"].items())
+        if "worst" in res:
+            verdict = res["worst"][r["kind"]]["worst_verdict"]
+            print(f"  row {row}: campaign worst verdict {verdict}; nominal placements: {placements}")
+        else:
+            print(f"  row {row}: worst verdict {r['worst_verdict']}; {placements}")
     return 0
 
 

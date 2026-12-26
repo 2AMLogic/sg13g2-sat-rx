@@ -263,6 +263,10 @@ class CollectionError(RuntimeError):
     """A study collection is corrupt or incomplete: exit non-zero, write nothing."""
 
 
+class CornerLogError(CollectionError):
+    """A local log is unavailable or incomplete. The fleet may still hold a good copy."""
+
+
 def _json_object(path: Path) -> dict:
     try:
         data = json.loads(path.read_bytes())
@@ -446,14 +450,15 @@ def _report_jobs(data: dict) -> list[str]:
     return [job["job_id"] for job in jobs if isinstance(job, dict) and job.get("job_id")]
 
 
-def _collected(data: dict, job: str) -> bool:
-    """True when *data* holds the job's own results, as opposed to a client that stopped waiting."""
+def _collected_jobs(data: dict) -> list[str]:
+    """Jobs whose results were returned. A poll timeout is only a client outcome."""
     corners = data.get("corners")
-    if not isinstance(corners, list) or not corners or job not in _report_jobs(data):
-        return False
+    if not isinstance(corners, list) or not corners or not all(isinstance(c, dict) for c in corners):
+        return []
     unfinished = {"batch_poll_timeout", "batch_job_interrupted"}
-    return not any(isinstance(d, dict) and d.get("code") in unfinished
-                   for c in corners if isinstance(c, dict) for d in c.get("diagnostics") or [])
+    if any(isinstance(d, dict) and d.get("code") in unfinished for c in corners for d in c.get("diagnostics") or []):
+        return []
+    return _report_jobs(data)
 
 
 @dataclass(frozen=True)
@@ -464,29 +469,19 @@ class _SavedJob:
 
 
 _CAPACITY_REFUSALS = {"batch_no_capacity", "batch_concurrency_cap"}
+_SET_LAUNCH_ERRORS = _CAPACITY_REFUSALS | {"not_launched"}
 
 
-def _refused_job(entry: dict) -> str | None:
-    """A set's refusal belongs to its single outstanding job, never to all prior attempts."""
-    error = entry.get("error")
-    code = error.get("code") if isinstance(error, dict) else entry.get("error_code")
-    if entry.get("status") != "error" or not isinstance(code, str) or code not in _CAPACITY_REFUSALS:
-        return None
-    job = entry.get("job_id")
-    ids = entry.get("job_ids", [job])
-    if not isinstance(ids, list):
-        return None
-    if len(ids) == 1 and isinstance(ids[0], str) and (job is None or job == ids[0]):
-        return ids[0]
-    # KLT can leave job_ids empty on a launch refusal. Its set manifest
-    # still records the staged ID and the envelope names it in shards.
-    shards = entry.get("shards")
-    if not ids and not job and isinstance(shards, list) and len(shards) == 1:
-        shard = shards[0]
-        if (isinstance(shard, dict) and shard.get("last_state") == "pending"
-                and isinstance(shard.get("job_id"), str)):
-            return shard.get("job_id")
-    return None
+def _set_jobs(entry: dict) -> list[str]:
+    """Every recorded ID, including retired capacity attempts and shard-only announcements."""
+    ids = entry.get("job_ids") or []
+    shards = entry.get("shards") or []
+    if not isinstance(ids, list) or not isinstance(shards, list) or not all(isinstance(s, dict) for s in shards):
+        raise CollectionError("invalid batch set job list")
+    jobs = [j for j in [*ids, entry.get("job_id"), *(s.get("job_id") for s in shards)] if j is not None]
+    if not all(isinstance(j, str) and re.fullmatch(r"[A-Za-z0-9._-]+", j) for j in jobs):
+        raise CollectionError("invalid batch set job ID")
+    return list(dict.fromkeys(jobs))
 
 
 def _serial_refusals(progress: str) -> set[str]:
@@ -516,7 +511,7 @@ def _known_jobs(work: Path, key: str, members: list[tuple[Path, dict]]) -> dict[
     """Find each published job, then any serial attempt known only by its announcement."""
     serial = work / f"out_{key}"
     jobs: dict[str, _SavedJob] = {}
-    reports = [serial / "attached.json", work / f"report_{key}.pending.json",
+    reports = [work / f"report_{key}.json", serial / "attached.json", work / f"report_{key}.pending.json",
                work / f"report_{key}.failed.json", work / f"report_{key}.rejected.json"]
     for root in dict.fromkeys([*(out for out, _ in members), serial]):
         for receipt in sorted(root.rglob("batch-receipt.json")):
@@ -524,15 +519,19 @@ def _known_jobs(work: Path, key: str, members: list[tuple[Path, dict]]) -> dict[
             if job:
                 jobs.setdefault(job, _SavedJob(receipt.parent))
     refused = set()
+    observed_after_staging = set()
     for out, entry in members:
-        if job := _refused_job(entry):
-            refused.add(job)
-        ids = entry.get("job_ids") or []
-        if not isinstance(ids, list):
-            raise CollectionError(f"{key}: invalid saved job IDs {ids!r}")
-        for job in [*ids, entry.get("job_id")]:
-            if job:
-                jobs.setdefault(job, _SavedJob(out))
+        ids = _set_jobs(entry)
+        error = entry.get("error")
+        code = error.get("code") if isinstance(error, dict) else entry.get("error_code")
+        if entry.get("status") == "error" and isinstance(code, str) and code in _SET_LAUNCH_ERRORS:
+            # The scheduler can return earlier cancelled IDs alongside the
+            # last queued ID. Reconciliation checks all of them before dispatch.
+            refused.update(ids)
+        observed_after_staging.update(s.get("job_id") for s in entry.get("shards") or []
+                                      if s.get("last_state") != "pending" or s.get("interrupted_observations"))
+        for job in ids:
+            jobs.setdefault(job, _SavedJob(out))
         reports.extend([out / "report.json", out / "attached.json"])
     for report in reports:
         for job in _report_jobs(_json_object(report)):
@@ -551,7 +550,7 @@ def _known_jobs(work: Path, key: str, members: list[tuple[Path, dict]]) -> dict[
             jobs.setdefault(job, _SavedJob(serial, announced_only=True))
     if any(not isinstance(job, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", job) for job in jobs):
         raise CollectionError(f"{key}: invalid saved job ID")
-    for job in refused & jobs.keys():
+    for job in (refused - observed_after_staging) & jobs.keys():
         saved = jobs[job]
         if _json_object(saved.directory / "batch-receipt.json").get("job_id") != job:
             jobs[job] = _SavedJob(saved.directory, refused=True)
@@ -579,24 +578,29 @@ def _job_status(req: Path, job: str, klt_cmd: str, unpublished_namespace: str = 
     raise CollectionError(f"{req.name}: cannot confirm batch status for {job} in the original fleet context")
 
 
-def _finished_member(entry: dict, final: dict | None, directory: Path, req: Path) -> Path | None:
-    """Recover only a terminal pass with its own report, job identity and corner logs."""
+def _finished_member(entry: dict, final: dict | None, directory: Path, req: Path, rejected: set[str]) -> Path | None:
+    """Return a reusable pass. Only an explicit failed result can retire a completed job."""
+    member = directory / "report.json"
+    data = _json_object(member)
+    job_ids = _collected_jobs(data)
+    if not job_ids:
+        return None
+    corners = data["corners"]
+    statuses = [r.get("status") for r in (entry, final or {}, data, *corners)]
+    if any(s in ("error", "fail") for s in statuses) or (final and final.get("exit_code") not in (0, None)):
+        rejected.update(job_ids)
+        return None
     if entry.get("status") != "pass":
         return None
-    member = directory / "report.json"
     if final is not None:
         path = final.get("report")
         if (final.get("status") != "pass" or final.get("exit_code") != 0
                 or not isinstance(path, str) or (req.parent / path).resolve() != member):
             return None
-    data = _json_object(member)
     if data.get("status") != "pass":
         return None
     env = data.get("environment")
     if not isinstance(env, dict):
-        return None
-    job_ids = _report_jobs(data)
-    if not job_ids:
         return None
     for source in (entry, final):
         if source is None:
@@ -611,11 +615,8 @@ def _finished_member(entry: dict, final: dict | None, directory: Path, req: Path
     body = req.parent / netlist
     if not body.is_file() or env.get("netlist_sha256") != sha256_file(body):
         return None
-    corners = data.get("corners")
-    if not isinstance(corners, list) or not corners:
-        return None
     for corner in corners:
-        if not isinstance(corner, dict) or corner.get("status") != "pass":
+        if corner.get("status") != "pass":
             return None
         log = corner_log_path(corner, member)
         if log is None or not log.is_file():
@@ -645,54 +646,66 @@ def _retry_launch(req: Path, job: str, klt_cmd: str, directory: Path, lock_fd: i
         raise CollectionError(f"{req.name}: cannot retry launch of {job}: {result.stderr[-2000:]}")
 
 
-def _reconcile_job(work: Path, key: str, req: Path, job: str, saved: _SavedJob, klt_cmd: str,
-                   rejected: list[Path], lock_fd: int | None, wait_for_capacity: int | None) -> Path | None:
-    """Settle a previously submitted job before any new launch of its request.
-
-    Returns the attached report, or ``None`` when a new launch is safe: the job
-    failed on the fleet, its collected results were rejected, or its announced
-    ID was never published. A live job, or an unknown state, never permits a new launch.
-    """
-    def spent(status: dict) -> bool:
+def _reconcile_jobs(work: Path, key: str, req: Path, jobs: dict[str, _SavedJob], klt_cmd: str,
+                    rejected: set[str], lock_fd: int | None, wait_for_capacity: int | None) -> Path | None:
+    """Recover a retained result or a live job before considering any paid launch."""
+    def spent(job: str, status: dict) -> bool:
         if not status["terminal"]:
             return False
         if status["state"] in ("failed", "timeout", "cancelled", "unpublished"):
             return True
         # Only explicit rejections permit replacing a completed simulation.
         # A pending report or attachment can be mid-promotion after a crash.
-        return any(_collected(_json_object(p), job) for p in rejected)
+        return status["state"] == "done" and job in rejected
 
+    if not jobs:
+        return None
     contexts = submitted_inputs(work).get("fleet_contexts", {})
     submitted_context = contexts.get(req.name)
     namespace, context = _fleet_context(req)
     if submitted_context and submitted_context != context:
-        raise CollectionError(f"{key}: batch fleet context differs from the saved submission for {job}")
-    unpublished_namespace = namespace if saved.announced_only and submitted_context == context else ""
-    status = _job_status(req, job, klt_cmd, unpublished_namespace)
-    if spent(status):
-        return None
-    _require_submitted_inputs(work, key, req, job)
-    if saved.refused and status["state"] == "pending" and not status["terminal"]:
-        if not namespace or submitted_context != context:
-            raise CollectionError(f"{key}: cannot confirm the original fleet for refused job {job}")
-        _retry_launch(req, job, klt_cmd, saved.directory, lock_fd, wait_for_capacity)
-    # Reuse the launch output directory so KLT can check its submission receipt.
-    pending = saved.directory / "attached.json"
-    pending.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        submit_request(req, pending, key, "batch", klt_cmd, work,
-                       reuse_existing=False, attach=job, lock_fd=lock_fd)
-    except CollectionError:
-        # A poll timeout or a transport failure says nothing about the job's lifetime.
-        if spent(_job_status(req, job, klt_cmd)):
-            return None
-        raise
-    data = _json_object(pending)
-    env = data.get("environment")
-    remote = env.get("remote") if isinstance(env, dict) else None
-    if data.get("status") != "pass" or not isinstance(remote, dict) or remote.get("job_id") != job:
-        raise CollectionError(f"{key}: expected a passing report for attached job {job}")
-    return pending
+        raise CollectionError(f"{key}: batch fleet context differs from the saved submission")
+    attach = []
+    queued = []
+    for job, saved in jobs.items():
+        unpublished_namespace = namespace if saved.announced_only and submitted_context == context else ""
+        status = _job_status(req, job, klt_cmd, unpublished_namespace)
+        if spent(job, status):
+            continue
+        if saved.refused and status["state"] == "pending" and not status["terminal"]:
+            queued.append(job)
+        else:
+            attach.append(job)
+
+    # A completed or already launched attempt takes precedence over any
+    # launch candidate. Never guess between multiple outstanding descriptors.
+    for job in [*attach, *queued]:
+        saved = jobs[job]
+        _require_submitted_inputs(work, key, req, job)
+        if job in queued:
+            if len(queued) != 1:
+                raise CollectionError(f"{key}: multiple outstanding queued jobs: {', '.join(queued)}")
+            if not namespace or submitted_context != context:
+                raise CollectionError(f"{key}: cannot confirm the original fleet for refused job {job}")
+            _retry_launch(req, job, klt_cmd, saved.directory, lock_fd, wait_for_capacity)
+        # Reuse the launch output directory so KLT can check its submission receipt.
+        pending = saved.directory / "attached.json"
+        pending.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            submit_request(req, pending, key, "batch", klt_cmd, work,
+                           reuse_existing=False, attach=job, lock_fd=lock_fd)
+        except CollectionError:
+            # A poll timeout or transport error says nothing about the job's lifetime.
+            if spent(job, _job_status(req, job, klt_cmd)):
+                continue
+            raise
+        data = _json_object(pending)
+        env = data.get("environment")
+        remote = env.get("remote") if isinstance(env, dict) else None
+        if data.get("status") != "pass" or not isinstance(remote, dict) or remote.get("job_id") != job:
+            raise CollectionError(f"{key}: expected a passing report for attached job {job}")
+        return pending
+    return None
 
 
 def _recover_pending(work: Path, key: str, req: Path, pending: Path,
@@ -712,6 +725,58 @@ def _recover_pending(work: Path, key: str, req: Path, pending: Path,
     return True
 
 
+def _recover_result(work: Path, key: str, req: Path, sets: list[_BatchSet],
+                    validate: Callable[[str, Path], None] | None, klt_cmd: str,
+                    lock_fd: int | None, wait_for_capacity: int | None) -> Path | None:
+    """Use a validated local result first. Reconcile all attempts if the result needs retrieval."""
+    members = []
+    rejected: set[str] = set()
+    request = req.resolve()
+    for batch_set in sets:
+        final = None if batch_set.envelope is None else batch_set.envelope.get(request, {})
+        entry = batch_set.requests.get(request, final or {})
+        out = _member_dir(batch_set.directory, entry, req)
+        if not entry and not out.is_dir():
+            continue
+        members.append((out, entry))
+        if final and final != entry:
+            members.append((out, final))
+        candidate = _finished_member(entry, final, out, req, rejected)
+        if candidate is None:
+            continue
+        member_jobs = _report_jobs(_json_object(candidate))
+        _require_submitted_inputs(work, key, req, member_jobs[0])
+        if validate:
+            try:
+                validate(key, candidate)
+            except CornerLogError as exc:
+                print(f"  retrieve {key}: {exc}", flush=True)
+                continue
+            except CollectionError as exc:
+                print(f"  retry {key}: {exc}", flush=True)
+                rejected.update(member_jobs)
+                continue
+        return candidate
+
+    pending = work / f"report_{key}.pending.json"
+    if validate and _recover_pending(work, key, req, pending, validate):
+        return pending
+    serial_rejection = work / f"report_{key}.rejected.json"
+    if validate and serial_rejection.is_file():
+        try:
+            validate(key, serial_rejection)
+        except CornerLogError:
+            pass  # An older collector also used .rejected for a missing local log.
+        except CollectionError:
+            rejected.update(_collected_jobs(_json_object(serial_rejection)))
+
+    jobs = _known_jobs(work, key, members)
+    attached = _reconcile_jobs(work, key, req, jobs, klt_cmd, rejected, lock_fd, wait_for_capacity)
+    if attached is not None and validate:
+        validate(key, attached)
+    return attached
+
+
 def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
                    recover_batch: bool = True, klt_cmd: str = "klt",
                    validate_report: Callable[[str, Path], None] | None = None,
@@ -728,57 +793,28 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
         if original.is_file():
             _cache_set_report(original, report, upgrade_copy=True)
         if validate_report:
-            validate_report(key, report)
+            try:
+                validate_report(key, report)
+            except CornerLogError:
+                if not recover_batch:
+                    raise
+                missing.append((key, req))
+                continue
         print(f"  reuse {report.name}", flush=True)
         done[key] = report
 
     if missing and recover_batch:
         sets = _batch_sets(work)
         for key, req in missing:
-            members = []
-            rejected = [work / f"report_{key}.rejected.json"]
-            member = None
-            request = req.resolve()
-            for batch_set in sets:
-                final = None if batch_set.envelope is None else batch_set.envelope.get(request, {})
-                entry = batch_set.requests.get(request, final or {})
-                out = _member_dir(batch_set.directory, entry, req)
-                if not entry and not out.is_dir():
-                    continue
-                members.append((out, entry))
-                if final and final != entry:
-                    members.append((out, final))
-                if member is not None:
-                    continue
-                candidate = _finished_member(entry, final, out, req)
-                if candidate is not None:
-                    _require_submitted_inputs(work, key, req, _report_jobs(_json_object(candidate))[0])
-                if candidate is not None and validate_report:
-                    try:
-                        validate_report(key, candidate)
-                    except CollectionError as exc:
-                        print(f"  retry {key}: {exc}", flush=True)
-                        candidate = None
-                if candidate is None and (final is not None or entry.get("status") in ("pass", "error")):
-                    rejected.append(out / "report.json")
-                member = candidate
-            pending = work / f"report_{key}.pending.json"
-            if member is None and validate_report and _recover_pending(work, key, req, pending, validate_report):
-                done[key] = pending.replace(work / f"report_{key}.json")
-                print(f"  recovered {pending} for {key}", flush=True)
-                continue
-            if member is None:
-                for job, saved in _known_jobs(work, key, members).items():
-                    member = _reconcile_job(work, key, req, job, saved, klt_cmd, rejected, lock_fd,
-                                            wait_for_capacity)
-                    if member is not None:
-                        if validate_report:
-                            validate_report(key, member)  # an invalid attachment raises
-                        break
+            member = _recover_result(work, key, req, sets, validate_report, klt_cmd, lock_fd, wait_for_capacity)
             if member is None:
                 continue
-            done[key] = work / f"report_{key}.json"
-            _cache_set_report(member, done[key])
+            report = work / f"report_{key}.json"
+            if member.parent == work:
+                member.replace(report)  # interrupted serial promotion, same artifact directory
+            else:
+                _cache_set_report(member, report)
+            done[key] = report
             print(f"  recovered {member} for {key}", flush=True)
     return done
 
@@ -1052,19 +1088,22 @@ def corner_log_path(corner: dict, report_path: Path) -> Path | None:
     return path if path.is_absolute() else (report_path.parent / path).resolve()
 
 
+def read_corner_log(corner: dict, report: Path) -> str:
+    path = corner_log_path(corner, report)
+    if path is None:
+        raise CornerLogError(f"{report.name}: no log returned ({corner.get('diagnostics')})")
+    try:
+        return path.read_text()
+    except (OSError, UnicodeError) as exc:
+        raise CornerLogError(f"{report.name}: cannot read corner log {path}: {exc}") from exc
+
+
 def read_unit(report: Path) -> tuple[dict, str]:
     """Read a single-corner klt report JSON and its corner log text."""
     data = json.loads(report.read_text())
     if "corners" not in data or len(data["corners"]) != 1:
         raise CollectionError(f"{report.name}: expected exactly one corner unit ({data.get('error')})")
-    corner = data["corners"][0]
-    path = corner_log_path(corner, report)
-    if path is None:
-        raise CollectionError(f"{report.name}: no log returned ({corner.get('diagnostics')})")
-    try:
-        return data, path.read_text()
-    except OSError as exc:
-        raise CollectionError(f"{report.name}: cannot read corner log {path}: {exc}") from exc
+    return data, read_corner_log(data["corners"][0], report)
 
 
 def read_units(report: Path) -> tuple[dict, list[dict]]:

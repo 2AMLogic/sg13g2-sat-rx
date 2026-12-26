@@ -60,8 +60,10 @@ stderr logs for job IDs. Keep the workdir intact when omitting a point for
 one retry. A serial `stderr_<key>.log` may be the only record of a job staged
 before a capacity refusal. If KLT only announced an ID before an upload
 failed, the collector checks for absence in the same fleet context before
-submitting again. A confirmed capacity refusal can leave a staged job with
-no worker. On retry, the collector uses the KLT client's Python batch API
+submitting again. A capacity refusal or an exhausted set (`not_launched`)
+can leave a staged job with no worker. The collector checks each recorded
+job ID, including earlier capacity attempts. For a single outstanding
+queued job it uses the KLT client's Python batch API
 (tested at `b7b6c5dbee44`) to check the job status and live fleet inventory
 before launching that same ID. A booting or running instance gets an attach.
 An unreadable inventory stops the retry. Keep the launch marker if the
@@ -78,9 +80,11 @@ defaults in the nine-point command above. The collector
 checks the resulting deck hash and the requested corner, and requires the
 report and its corner to pass. A batch member must also pass with exit code zero. Passing
 siblings stay cached when a member fails, so a retry submits only the pending
-requests. If a cached report fails validation, move it aside before retrying.
-The collector checks the original set member against its manifest, final
-envelope, inputs and logs before restoring the report copy.
+requests. If the report copy itself is damaged, move it aside and retry.
+The collector checks the original member against its manifest, envelope,
+inputs and log. A missing or incomplete local log triggers retrieval from
+the original job. The recovered log must contain the completion marker and
+pass the same per-run measurement checks before the report is cached.
 The nominal repeat and its controls require executions distinct from the
 reference record.
 Collection requires the model pin to match the committed file at HEAD.

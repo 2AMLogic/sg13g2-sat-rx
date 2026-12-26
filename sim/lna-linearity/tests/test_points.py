@@ -119,13 +119,13 @@ def build(tmp_path, monkeypatch, omit=(), swap_supply=False):
         if k.startswith("control_"):
             texts[k] = fakes.fake_log(plan, k, a1=10.0, a3=-2000.0, floor_v=1e-9)
         else:  # the hot point gets a stronger cubic term, so it is the worst IIP3
-            texts[k] = fakes.fake_log(plan, k, a1=10.0, a3=-4000.0 if k.startswith("hot.") else -2000.0, **kw)
+            texts[k] = fakes.fake_log(plan, k, a1=10.0, a3=-8000.0 if k.startswith("hot.") else -2000.0, **kw)
     pdk = types.SimpleNamespace(path=tmp_path, model_lib=tmp_path / "cornerHBT.lib")
     rc = R.finalize(plan, work, reqs, texts, reports, R.python_controls(plan), pdk, dt.datetime.now(dt.timezone.utc), a)
     return rc, texts, reports
 
 
-def test_multi_point_record_round_trips_and_names_the_worst_point(tmp_path, monkeypatch):
+def test_multi_point_record_round_trips_and_names_the_worst_point(tmp_path, monkeypatch, capsys):
     rc, _, _ = build(tmp_path, monkeypatch, omit=["cold=fleet refused the corner"])
     assert rc == 0
     rid = next((tmp_path / "records").glob("*.md")).stem
@@ -136,6 +136,12 @@ def test_multi_point_record_round_trips_and_names_the_worst_point(tmp_path, monk
                                      "not_collected": "fleet refused the corner"}
     assert rec["worst"]["iip3"]["lowest_value"]["point"] == "hot"
     assert rec["worst"]["p1db"]["not_collected"] == ["cold"]
+    assert rec["rows"]["7"]["worst_verdict"] == "meets"
+    assert rec["worst"]["iip3"]["worst_verdict"] == "fails"
+    console = capsys.readouterr().out
+    for row, nominal in rec["rows"].items():
+        verdict = rec["worst"][nominal["kind"]]["worst_verdict"]
+        assert f"row {row}: campaign worst verdict {verdict}; nominal placements:" in console
     md = (tmp_path / "records" / f"{rid}.md").read_text()
     assert "NOT COLLECTED: fleet refused the corner" in md and "### Worst declared point per quantity" in md
 
@@ -235,7 +241,7 @@ def test_resume_requires_a_report_for_the_declared_point(tmp_path, key, max_in_f
     request = {key: reqs[key]}
     report = tmp_path / f"report_{key}.json"
     data = fake_report(plan, key, tmp_path)
-    (tmp_path / "corner.log").write_text("log")
+    (tmp_path / "corner.log").write_text(fakes.fake_log(plan, key))
     data["corners"][0]["artifacts"] = {"log": "corner.log"}
     report.write_text(json.dumps(data))
     assert R.submit_all(plan, request, tmp_path, "batch", a) == {key: report}
@@ -274,6 +280,7 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
             assert Path(cmd[2]) == reqs[job]
             directory = tmp_path / "set" / reqs[job].stem
             assert Path(cmd[cmd.index("-o") + 1]) == directory
+            (directory / "ngspice.log").write_text(fakes.fake_log(plan, job))
             stdout.write((directory / "remote.json").read_text())
             return types.SimpleNamespace(returncode=0, stderr="")
         batch = "--batch-set" in cmd
@@ -291,13 +298,11 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
             if len(submitted) == 1 and key == "high_two":
                 report["corners"][0]["temperature_c"] = 125
             if len(submitted) > 1 or key != "mid_two":
-                (directory / "ngspice.log").write_text(f"log for {key}")
+                (directory / "ngspice.log").write_text(fakes.fake_log(plan, key))
             report["corners"][0]["artifacts"] = {"log": "ngspice.log" if batch else str(directory / "ngspice.log")}
             member = directory / "report.json"
-            if key == "vdd-low.low_two" and len(submitted) == 1:
-                # The remote job survives the interruption. Only --attach can retrieve it.
-                (directory / "remote.json").write_text(json.dumps(report))
-            else:
+            (directory / "remote.json").write_text(json.dumps(report))
+            if key != "vdd-low.low_two" or len(submitted) > 1:
                 member.write_text(json.dumps(report))
             entries.append({"request": str(reqs[key]), "report": str(member), "status": "pass", "exit_code": 0})
             manifest.append({"request": str(reqs[key]), "dir": str(directory), "job_id": key, "job_ids": [key],
@@ -314,9 +319,9 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
     assert not list(tmp_path.glob("report_*.json"))
     a.max_in_flight = retry_in_flight
     done = R.submit_all(plan, reqs, tmp_path, "batch", a)
-    assert attached == ["vdd-low.low_two"]
-    assert [key for attempt in submitted[1:] for key in attempt] == keys[2:]
-    assert {key: R.read_unit(path)[1] for key, path in done.items()} == {key: f"log for {key}" for key in keys}
+    assert attached == ["vdd-low.low_two", "mid_two"]
+    assert [key for attempt in submitted[1:] for key in attempt] == ["high_two"]
+    assert {key: R.read_unit(path)[1] for key, path in done.items()} == {key: fakes.fake_log(plan, key) for key in keys}
 
 
 def job_status(cmd, state):
@@ -326,19 +331,24 @@ def job_status(cmd, state):
 
 
 @pytest.mark.parametrize("retry_in_flight", [1, 4])
-def test_quarantined_copy_is_recovered_from_finalized_set(tmp_path, monkeypatch, retry_in_flight):
+@pytest.mark.parametrize("damage", ["report only", "missing log", "truncated log", "missing run"])
+def test_completed_set_recovers_local_damage_from_the_original_job(tmp_path, monkeypatch, retry_in_flight, damage):
     plan = plan_v4()
     a = args(max_in_flight=4)
     key = "hot.low_two"
     req = R.write_requests(plan, tmp_path, "batch", a)[key]
     requests = {key: req}
 
+    original_log = fakes.fake_log(plan, key)
+    submissions = []
+
     def batch(cmd, *, stdout, **kwargs):
         assert "--batch-set" in cmd
+        submissions.append(cmd)
         out = Path(cmd[cmd.index("-o") + 1])
         directory = out / req.stem
         directory.mkdir()
-        (directory / "run.log").write_text("first execution")
+        (directory / "run.log").write_text(original_log)
         report = fake_report(plan, key, tmp_path)
         report["corners"][0]["artifacts"] = {"log": "run.log"}
         member = directory / "report.json"
@@ -351,13 +361,45 @@ def test_quarantined_copy_is_recovered_from_finalized_set(tmp_path, monkeypatch,
 
     monkeypatch.setattr(R.klt_driver.subprocess, "run", batch)
     cached = R.submit_all(plan, requests, tmp_path, "batch", a)[key]
-    cached.write_text("damaged")
-    cached.rename(cached.with_suffix(".bad"))
-    monkeypatch.setattr(R.klt_driver.subprocess, "run", lambda *a, **kw: pytest.fail("unexpected KLT call"))
+    directory = tmp_path / "set" / req.stem
+    log = directory / "run.log"
+    if damage != "missing run":  # also exercise retry with the promoted report still present
+        cached.rename(cached.with_suffix(".bad"))
+    if damage == "missing log":
+        log.unlink()
+    elif damage == "truncated log":
+        log.write_text(original_log.partition("LNLIN_DONE")[0])
+    elif damage == "missing run":
+        log.write_text("LNLIN_DONE\n")
+
+    attachments = []
+
+    def recover(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            assert cmd[cmd.index("--job-status") + 1] == key
+            return job_status(cmd, "done")
+        assert cmd[-2:] == ["--attach", key]
+        assert Path(cmd[cmd.index("-o") + 1]) == directory
+        attachments.append(key)
+        # The store can also return an incomplete artifact. It must pass the
+        # same gate before promotion, and a later download can still recover it.
+        log.write_text("incomplete download" if damage == "truncated log" and len(attachments) == 1 else original_log)
+        stdout.write((directory / "report.json").read_text())
+        return types.SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver.subprocess, "run", recover)
     a.max_in_flight = retry_in_flight
+    if damage == "truncated log":
+        with pytest.raises(R.CollectionError, match="no LNLIN_DONE"):
+            R.submit_all(plan, requests, tmp_path, "batch", a)
+        assert not cached.exists()
     recovered = R.submit_all(plan, requests, tmp_path, "batch", a)[key]
     assert recovered == cached
-    assert R.read_unit(recovered)[1] == "first execution"
+    data, text = R.read_unit(recovered)
+    assert text == original_log and data["environment"]["remote"]["job_id"] == key
+    assert R.submit_all(plan, requests, tmp_path, "batch", a) == {key: cached}
+    assert len(submissions) == 1
+    assert len(attachments) == {"report only": 0, "missing log": 1, "truncated log": 2, "missing run": 1}[damage]
 
 
 @pytest.mark.parametrize("change", ["generator", "campaign marker"])
@@ -469,46 +511,54 @@ def test_cache_requires_a_pass_from_the_same_campaign(tmp_path, max_in_flight):
 
 
 @pytest.mark.parametrize("retry_in_flight", [1, 4])
-@pytest.mark.parametrize("first_in_flight", [1, 4])
-def test_capacity_returns_for_the_original_staged_job(tmp_path, monkeypatch, first_in_flight, retry_in_flight):
+@pytest.mark.parametrize("first", ["serial", "set refusal", "set exhausted"])
+def test_capacity_returns_for_the_original_staged_job(tmp_path, monkeypatch, first, retry_in_flight):
     monkeypatch.setenv("KLT_BATCH_JOB_BUCKET", "fixture")
     plan = plan_v4()
-    a = args(klt_cmd="klt", max_in_flight=first_in_flight)
+    a = args(klt_cmd="klt", max_in_flight=1 if first == "serial" else 4, capacity_retries=3)
     key = "vdd-low.low_two"
     req = R.write_requests(plan, tmp_path, "batch", a)[key]
     requests = {key: req}
     calls = []
+    jobs = ["J1", "J2", "J3", "J4"] if first == "set exhausted" else ["J1"]
+    outstanding = jobs[-1]
+    code = "not_launched" if first == "set exhausted" else "batch_no_capacity"
 
     def run(cmd, *, stdout=None, stderr=None, **kwargs):
         if "--job-status" in cmd:
-            calls.append("status")
-            return job_status(cmd, "pending")
+            job = cmd[cmd.index("--job-status") + 1]
+            calls.append(job)
+            return job_status(cmd, "pending" if job == outstanding else "cancelled")
         if "--attach" in cmd:
             calls.append("attach")
-            assert cmd[-1] == "J1"
+            assert cmd[-1] == outstanding
             report = fake_report(plan, key, tmp_path)
-            report["environment"]["remote"]["job_id"] = "J1"
+            report["environment"]["remote"]["job_id"] = outstanding
             log = tmp_path / "run.log"
-            log.write_text("one execution")
+            log.write_text(fakes.fake_log(plan, key))
             report["corners"][0]["artifacts"] = {"log": str(log)}
             json.dump(report, stdout)
             return types.SimpleNamespace(returncode=0, stderr="")
         if Path(cmd[1]).name == "klt_retry.py":
             calls.append("retry")
-            assert cmd[2:4] == [str(req), "J1"]
+            assert cmd[2:4] == [str(req), outstanding]
             assert cmd[-1] == "600"
             Path(cmd[4]).touch(exist_ok=False)
             return types.SimpleNamespace(returncode=0, stderr="")
         calls.append("submit")
-        error = {"command": "sim", "code": "batch_no_capacity", "message": "capacity wait exhausted"}
+        error = {"command": "sim", "code": code, "message": "capacity wait exhausted"}
         if "--batch-set" in cmd:
             out = Path(cmd[cmd.index("-o") + 1])
-            entry = {"request": str(req), "status": "error", "job_id": "J1", "job_ids": ["J1"]}
+            entry = {"request": str(req), "status": "error", "job_id": "J1" if len(jobs) == 1 else None,
+                     "job_ids": jobs}
+            shards = [{"job_id": j, "last_state": "pending" if j == outstanding else "cancelled"} for j in jobs]
+            if first == "set exhausted":
+                entry["error_code"] = code
             (out / "set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
-            # KLT records the ID in the manifest and shard list even when
-            # the error envelope's job_ids list is empty.
-            member = dict(entry, error=error, exit_code=1, job_id=None, job_ids=[],
-                          shards=[{"job_id": "J1", "last_state": "pending"}])
+            # A direct refusal can leave job_ids empty. An exhausted set
+            # includes the earlier attempts in both job_ids and shards.
+            member = dict(entry, error=error, exit_code=4, job_id=None,
+                          job_ids=jobs if first == "set exhausted" else [], shards=shards)
             json.dump({"status": "error", "requests": [member]}, stdout)
         else:
             stderr.write("klt: batch job J1 submitting to s3://<bucket>/jobs/J1\n"
@@ -517,13 +567,14 @@ def test_capacity_returns_for_the_original_staged_job(tmp_path, monkeypatch, fir
         return types.SimpleNamespace(returncode=1, stderr="")
 
     monkeypatch.setattr(R.klt_driver.subprocess, "run", run)
-    with pytest.raises(R.CollectionError, match="batch_no_capacity"):
+    with pytest.raises(R.CollectionError, match=code):
         R.submit_all(plan, requests, tmp_path, "batch", a)
     a.max_in_flight = retry_in_flight
     report = R.submit_all(plan, requests, tmp_path, "batch", a)[key]
-    assert R.read_unit(report)[1] == "one execution"
+    data, text = R.read_unit(report)
+    assert data["environment"]["remote"]["job_id"] == outstanding and text == fakes.fake_log(plan, key)
     assert R.submit_all(plan, requests, tmp_path, "batch", a)[key] == report
-    assert calls == ["submit", "status", "retry", "attach"]
+    assert calls == ["submit", *jobs, "retry", "attach"]
 
 
 @pytest.mark.parametrize("retry_in_flight", [1, 4])
@@ -611,7 +662,7 @@ def test_serial_upload_failure_retries_only_after_confirming_absence(
         report = fake_report(plan, key, tmp_path)
         report["environment"]["remote"]["job_id"] = "J2"
         log = tmp_path / "result.log"
-        log.write_text("result from J2")
+        log.write_text(fakes.fake_log(plan, key))
         report["corners"][0]["artifacts"] = {"log": str(log)}
         if "--batch-set" in cmd:
             member = Path(cmd[cmd.index("-o") + 1]) / req.stem / "report.json"
@@ -630,7 +681,7 @@ def test_serial_upload_failure_retries_only_after_confirming_absence(
         monkeypatch.setenv("KLT_BATCH_PROFILE", "different-profile")
     if condition in ("absent", "never announced"):
         done = R.submit_all(plan, {key: req}, tmp_path, "batch", a)
-        assert R.read_unit(done[key])[1] == "result from J2"
+        assert R.read_unit(done[key])[1] == fakes.fake_log(plan, key)
         assert len(launches) == 2
     else:
         with pytest.raises(R.CollectionError, match="fleet context"):
@@ -659,7 +710,7 @@ def test_interrupted_serial_promotion_reuses_validated_result(tmp_path, monkeypa
         data = fake_report(plan, key, tmp_path)
         data["environment"]["remote"]["job_id"] = "J1"
         data["corners"][0]["artifacts"] = {"log": str(tmp_path / "corner.log")}
-        (tmp_path / "corner.log").write_text("original measurement")
+        (tmp_path / "corner.log").write_text(fakes.fake_log(plan, key))
         json.dump(data, stdout)
         return types.SimpleNamespace(returncode=0, stderr=None)
 
@@ -680,7 +731,7 @@ def test_interrupted_serial_promotion_reuses_validated_result(tmp_path, monkeypa
     a.max_in_flight = retry_in_flight
     done = R.submit_all(plan, {key: req}, tmp_path, "batch", a)
     assert len(launches) == 1
-    assert R.read_unit(done[key])[1] == "original measurement"
+    assert R.read_unit(done[key])[1] == fakes.fake_log(plan, key)
     assert json.loads(done[key].read_text())["environment"]["remote"]["job_id"] == "J1"
 
 
@@ -725,7 +776,7 @@ def test_workdir_is_locked_during_launch_and_record_publication(tmp_path, monkey
         launched.append(key)
         data = fake_report(plan, key, work)
         log = work / f"{key}.log"
-        log.write_text("fixture")
+        log.write_text(fakes.fake_log(plan, key))
         data["corners"][0]["artifacts"] = {"log": str(log)}
         json.dump(data, stdout)
         return types.SimpleNamespace(returncode=0, stderr=None)
