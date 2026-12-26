@@ -12,7 +12,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 ### 2026-12-25
 
 - **PR #401**: ci: drop the duplicate multi-bench collection step
-- **Issue #396** (closed): Remove the redundant multi-bench collection step from CI
+- **Issue #396** (closed): Drop the duplicate multi-bench collection step in ci.yml (harness tests already run it; its step name is stale)
 
 ### 2026-12-24
 
