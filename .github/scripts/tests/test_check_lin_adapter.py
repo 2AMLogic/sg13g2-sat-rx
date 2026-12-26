@@ -26,7 +26,7 @@ BENCH = REPO / "sim" / "lna-linearity"
 sys.path.insert(0, str(SCRIPTS))
 
 import check_evidence_formats as chk  # noqa: E402
-from _helpers import CheckerCase, edit_json, mirror_manifests, mirror_signoff  # noqa: E402
+from _helpers import CheckerCase, commit, edit_json, mirror_manifests, mirror_signoff, run  # noqa: E402
 
 NAME = "lna-linearity"
 SHA = "a" * 64
@@ -92,10 +92,19 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
                                  "commit": SHA1, "dirty": False}
     R.dirty_code = lambda: []
     pdk = types.SimpleNamespace(path=root, model_lib=root / "cornerHBT.lib")
+    old_root, old_dut = R.REPO_ROOT, R.DUT_PATH
+    if "points" in plan:
+        run(root, "git", "init", "-q")
+        R.DUT_PATH = root / R.DUT_PATH.relative_to(old_root)
+        R.DUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(old_dut, R.DUT_PATH)
+        commit(root, "pin campaign models")
+        R.REPO_ROOT = root
     try:
         import datetime as dt
         rc = R.finalize(plan, work, reqs, texts, reports, R.python_controls(plan), pdk, dt.datetime.now(dt.timezone.utc), args)
     finally:
+        R.REPO_ROOT, R.DUT_PATH = old_root, old_dut
         R.RECORDS, R.LOGS, R.SNAPS, R.plan_provenance, R.dirty_code, R.PLAN_PATH = saved
     assert rc == 0
     return next(p.stem for p in (exp / "records").glob("*.md"))
@@ -523,12 +532,19 @@ class MultiPointRecord(Base):
     def test_a_later_pin_update_does_not_invalidate_the_record(self):
         pin = self.root / "sim/pdk-artifact.json"
         edit_json(pin, lambda d: d["ngspice"].update(major=47, version="47"))
+        commit(self.root, "update pin")
         self.assertEqual(self.problems(), [])
 
     def test_frozen_pin_must_be_the_one_the_record_names(self):
         frozen = self.exp / "netlist-snapshots" / self.rid / "pdk-artifact.json"
         edit_json(frozen, lambda d: d["ngspice"].update(version="47"))
         self.assertFails("differs from the frozen model pin")
+
+    def test_matching_record_and_snapshot_cannot_override_the_committed_pin(self):
+        frozen = self.snap / "pdk-artifact.json"
+        edit_json(frozen, lambda d: d["ngspice"].update(version="47"))
+        edit_json(self.js, lambda d: d["environment"].update(pdk_artifact_sha256=R.sha256_file(frozen)))
+        self.assertFails("differs from sim/pdk-artifact.json at recorded commit")
 
     def test_declared_point_cannot_be_null(self):
         edit_json(self.js, lambda d: d["points"].update(hot=None))

@@ -53,10 +53,11 @@ Start a new campaign in a fresh workdir, including when migrating from a
 workdir with reports that predate campaign IDs. To resume, keep the same
 workdir and its `campaign.json`. It identifies the plan and request options and gives
 every deck in that campaign a common ID in a SPICE comment. After an interrupted
-set, the collector reuses passing members. Before launching anything, serial or
-parallel, it checks every job ID the workdir holds for a pending request
-(submission receipts, the set manifest and saved reports), whether or not the
-set printed its final envelope. A job that failed or timed out, or whose
+set, the collector reuses passing members. On a serial interruption it
+revalidates a pending result before promoting it. Both retry modes check
+submission receipts, the set manifest, saved reports and per-request stderr
+logs for job IDs. Keep `stderr_<key>.log` with the workdir. It may be the only
+record of a job staged before a capacity refusal. A job that failed or timed out, or whose
 results were collected and rejected, can be resubmitted. Otherwise the
 collector runs `klt sim --attach`. An uncertain status stops collection so the
 same workdir can be retried. Attaching requires the request and deck digests
@@ -72,9 +73,10 @@ siblings stay cached when a member fails, so a retry submits only the pending
 requests. If a cached report fails validation, move it aside before retrying.
 The nominal repeat and its controls require executions distinct from the
 reference record.
-The record freezes the model pin it was collected under
-(`netlist-snapshots/<id>/pdk-artifact.json`) and is verified against that copy,
-so a later pin update does not invalidate it.
+Collection requires the model pin to match the committed file at HEAD.
+Verification checks the frozen copy (`netlist-snapshots/<id>/pdk-artifact.json`)
+against the record's Git commit. Keep that commit available locally when
+verifying older campaigns after a pin update.
 `--omit-point NAME=REASON` records a declared off-nominal point as not
 collected, with the reason; the nominal point cannot be omitted.
 

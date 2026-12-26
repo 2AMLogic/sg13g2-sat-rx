@@ -519,10 +519,9 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
     need_record_commit(problems, where_js, env, rid)
     need_sha256(problems, where_js, env.get("pdk_artifact_sha256"), "environment.pdk_artifact_sha256")
     if "points" in plan:
-        # The pin as it was at collection: the live one may have moved on since.
-        pin = snap / "pdk-artifact.json"
-        if not pin.is_file() or env.get("pdk_artifact_sha256") != sha256_of(pin):
-            problems.add(where_js, "campaign pdk_artifact_sha256 differs from the frozen model pin")
+        problem = pdkartifact.frozen_pin_problem(root, snap, env)
+        if problem:
+            problems.add(where_js, problem)
     need_str(problems, where_js, env, "klt_client", "environment.klt_client")
 
     targets = lin_spec_targets(root)

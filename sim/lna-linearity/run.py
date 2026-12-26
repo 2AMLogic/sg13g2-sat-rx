@@ -284,7 +284,11 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
         pending = work / f"report_{key}.pending.json"
         klt_driver.submit_request(req, pending, key, backend, args.klt_cmd, work,
                                   wait_for_capacity=args.wait_for_capacity, reuse_existing=False)
-        validate(key, pending)
+        try:
+            validate(key, pending)
+        except CollectionError:
+            pending.replace(work / f"report_{key}.rejected.json")
+            raise
         done[key] = pending.replace(work / f"report_{key}.json")
     return done
 
@@ -630,6 +634,12 @@ def collect(args) -> int:
     if args.dry_run:
         print(f"--dry-run: {len(reqs)} requests written under {work}; nothing submitted")
         return 0
+    if "points" in plan:
+        digest = sha256_file(SIM_DIR / "pdk-artifact.json")
+        problem = pdkartifact.committed_pin_problem(REPO_ROOT, git_out("rev-parse", "HEAD"), digest)
+        if problem:
+            print(f"collect: {problem}", file=sys.stderr)
+            return 1
     pdk = klt_driver.find_pdk_or_exit(SIM_DIR, require_artifact=True)
     texts, reports = {}, {}
     try:
@@ -731,7 +741,14 @@ def host_ngspice_version() -> list[str]:
 def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     omitted = omitted_points(args)
     pin = (SIM_DIR / "pdk-artifact.json").read_bytes()  # frozen with the record
+    pin_digest = hashlib.sha256(pin).hexdigest()
+    git = git_provenance(REPO_ROOT)
+    git["dirty"] = bool(dirty_code())
     res = A.analyze(plan, texts, omitted)
+    if "points" in plan:
+        problem = pdkartifact.committed_pin_problem(REPO_ROOT, git["commit"], pin_digest)
+        if problem:
+            res["problems"].append(problem)
     reference, reference_jobs = nominal_reference(plan)
     campaign_id = prepare_campaign(plan, work, args.backend, args)
     dut_text = DUT_PATH.read_text()
@@ -745,8 +762,6 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
             print("FAIL:", p, file=sys.stderr)
         print("collect: log integrity gate failed; NO record written", file=sys.stderr)
         return 1
-    git = git_provenance(REPO_ROOT)
-    git["dirty"] = bool(dirty_code())
     rid = allocate_record_id(REPO_ROOT, RECORDS, git=git)
     status = "COLLECTED" if res["ngspice_control"]["pass"] else "CONTROLS_FAILED"
     requests = [request_summary(key, reports[key], args.backend) for key in A.request_keys(plan, omitted)]
@@ -758,7 +773,7 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
         "python_controls": pyc, "controls": res["ngspice_control"], "placements": res["placements"], "rows": res["rows"],
         "klt_requests": requests, "sweeps_file": f"{rid}-sweeps.json.gz",
         "environment": {"git": git, "klt_client": klt_driver.klt_client_version(args.klt_cmd),
-                        "pdk_artifact_sha256": hashlib.sha256(pin).hexdigest(),
+                        "pdk_artifact_sha256": pin_digest,
                         "pdk": klt_driver.pdk_provenance(pdk, MODEL_FILES),
                         "host_ngspice": host_ngspice_version()},
     }
@@ -848,9 +863,10 @@ def verify_record(rid: str) -> list[str]:
     campaign_id = rec.get("campaign_id")
     if "points" in plan and not (isinstance(campaign_id, str) and re.fullmatch(r"[0-9a-f]{32}", campaign_id)):
         out.append("missing or invalid campaign_id")
-    pin = SNAPS / rid / "pdk-artifact.json"
-    if "points" in plan and not (pin.is_file() and rec.get("environment", {}).get("pdk_artifact_sha256") == sha256_file(pin)):
-        out.append("campaign pdk_artifact_sha256 differs from the frozen model pin")
+    if "points" in plan:
+        problem = pdkartifact.frozen_pin_problem(REPO_ROOT, SNAPS / rid, rec.get("environment", {}))
+        if problem:
+            out.append(problem)
     requests = {}
     for key in keys:
         report = SNAPS / rid / f"report_{key}.json"

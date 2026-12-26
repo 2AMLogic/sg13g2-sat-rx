@@ -381,18 +381,26 @@ def _collected(data: dict, job: str) -> bool:
 def _saved_reports(work: Path, key: str, req: Path) -> list[Path]:
     member = work / "set" / req.stem
     return [member / "report.json", member / "attached.json", work / f"out_{key}" / "attached.json",
-            work / f"report_{key}.pending.json", work / f"report_{key}.failed.json"]
+            work / f"report_{key}.pending.json", work / f"report_{key}.failed.json",
+            work / f"report_{key}.rejected.json"]
 
 
 def _known_jobs(entry: dict, work: Path, key: str, req: Path) -> dict[str, Path]:
     """Every job id this workdir holds for a request -> the output directory it was launched into."""
     default = work / "set" / req.stem
+    serial = work / f"out_{key}"
     jobs: dict[str, Path] = {}
-    for root in (default, work / f"out_{key}"):
+    for root in (default, serial):
         for receipt in sorted(root.rglob("batch-receipt.json")):
             job = _json_object(receipt).get("job_id")
             if job:
                 jobs.setdefault(job, receipt.parent)
+    # KLT announces the descriptor before admission. A capacity refusal can
+    # leave just this line and a JSON error on stderr, with no launch receipt.
+    log = work / f"stderr_{key}.log"
+    if log.is_file():
+        for job in re.findall(r"^klt: batch job (\S+) submitting to ", log.read_text(errors="replace"), re.MULTILINE):
+            jobs.setdefault(job, serial)
     ids = entry.get("job_ids") or []
     if not isinstance(ids, list):
         raise CollectionError(f"{key}: invalid saved job IDs {ids!r}")
@@ -401,7 +409,7 @@ def _known_jobs(entry: dict, work: Path, key: str, req: Path) -> dict[str, Path]
             jobs.setdefault(job, default)
     for report in _saved_reports(work, key, req):
         for job in _report_jobs(_json_object(report)):
-            jobs.setdefault(job, default)
+            jobs.setdefault(job, serial if report.parent == work else report.parent)
     if any(not isinstance(job, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", job) for job in jobs):
         raise CollectionError(f"{key}: invalid saved job ID")
     return jobs
@@ -460,7 +468,8 @@ def _finished_member(entry: dict, work: Path, req: Path) -> Path | None:
     return member
 
 
-def _reconcile_job(work: Path, key: str, req: Path, job: str, out: Path, klt_cmd: str) -> Path | None:
+def _reconcile_job(work: Path, key: str, req: Path, job: str, out: Path, klt_cmd: str,
+                   rejected: list[Path]) -> Path | None:
     """Settle a previously submitted job before any new launch of its request.
 
     Returns the attached report, or ``None`` when a new launch is safe: the job
@@ -470,8 +479,11 @@ def _reconcile_job(work: Path, key: str, req: Path, job: str, out: Path, klt_cmd
     def spent(status: dict | None) -> bool:
         if status is None or status.get("terminal") is not True:
             return False
-        return (status.get("state") in ("failed", "timeout", "cancelled")
-                or any(_collected(_json_object(p), job) for p in _saved_reports(work, key, req)))
+        if status.get("state") in ("failed", "timeout", "cancelled"):
+            return True
+        # Only explicit rejections permit replacing a completed simulation.
+        # A pending report or attachment can be mid-promotion after a crash.
+        return any(_collected(_json_object(p), job) for p in rejected)
 
     if spent(_job_status(req, job, klt_cmd)):
         return None
@@ -492,6 +504,23 @@ def _reconcile_job(work: Path, key: str, req: Path, job: str, out: Path, klt_cmd
     if data.get("status") != "pass" or not isinstance(remote, dict) or remote.get("job_id") != job:
         raise CollectionError(f"{key}: expected a passing report for attached job {job}")
     return pending
+
+
+def _recover_pending(work: Path, key: str, req: Path, pending: Path,
+                     validate: Callable[[str, Path], None]) -> bool:
+    """Re-run the serial acceptance gate after an interruption before the atomic rename."""
+    data = _json_object(pending)
+    jobs = _report_jobs(data)
+    if data.get("status") != "pass" or len(jobs) != 1:
+        return False
+    _require_submitted_inputs(work, key, req, jobs[0])
+    try:
+        validate(key, pending)
+    except CollectionError:
+        # The client may have stopped before copying every artifact. Attach
+        # to the saved job for a complete result instead of launching again.
+        return False
+    return True
 
 
 def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *, recover_batch: bool = True, klt_cmd: str = "klt",
@@ -524,9 +553,17 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *, rec
                 except CollectionError as exc:
                     print(f"  retry {key}: {exc}", flush=True)
                     member = None
+            pending = work / f"report_{key}.pending.json"
+            if member is None and validate_report and _recover_pending(work, key, req, pending, validate_report):
+                done[key] = pending.replace(work / f"report_{key}.json")
+                print(f"  recovered {pending} for {key}", flush=True)
+                continue
             if member is None:
+                rejected = [work / f"report_{key}.rejected.json"]
+                if not interrupted or entry.get("status") in ("pass", "error"):
+                    rejected.append(work / "set" / req.stem / "report.json")
                 for job, out in _known_jobs(entry, work, key, req).items():
-                    member = _reconcile_job(work, key, req, job, out, klt_cmd)
+                    member = _reconcile_job(work, key, req, job, out, klt_cmd, rejected)
                     if member is not None:
                         if validate_report:
                             validate_report(key, member)  # an invalid attachment raises
@@ -700,14 +737,23 @@ def submit_request(req: Path, report: Path, key: str, backend: str, klt_cmd: str
         return report
     if backend == "batch" and attach is None:
         record_submission(work, [req])
-    with report.open("w") as fh:
-        proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, text=True)
-    if proc.stderr:
-        (work / f"stderr_{key}.log").write_text(proc.stderr)
-    if proc.returncode != 0:
-        report.rename(work / f"report_{key}.failed.json")
-        raise CollectionError(f"klt sim failed for {key} (exit {proc.returncode}, backend "
-                              f"{backend}): {proc.stderr[-3000:]}")
+    # Stream submission IDs to disk even if the client is interrupted while
+    # waiting for capacity. An attachment must not erase the launch history.
+    log = work / f"stderr_{key}.log"
+    with report.open("w") as fh, log.open("a+") as errors:
+        start = errors.tell()
+        if start:
+            errors.write("\n")
+            errors.flush()
+        proc = subprocess.run(cmd, stdout=fh, stderr=errors, text=True)
+        if proc.stderr:  # runners that return captured diagnostics
+            errors.write(proc.stderr)
+        if proc.returncode != 0:
+            errors.seek(start)
+            detail = errors.read()[-3000:]
+            report.rename(work / f"report_{key}.failed.json")
+            raise CollectionError(f"klt sim failed for {key} (exit {proc.returncode}, backend "
+                                  f"{backend}): {detail}")
     return report
 
 

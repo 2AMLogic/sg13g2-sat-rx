@@ -154,10 +154,42 @@ def test_record_verifies_against_the_pin_it_was_collected_under(tmp_path, monkey
     assert R.verify_record(rid) == []
     (R.SNAPS / rid / "pdk-artifact.json").write_text(json.dumps(pin))
     assert any("differs from the frozen model pin" in p for p in R.verify_record(rid))
+    record = R.RECORDS / f"{rid}.json"
+    data = json.loads(record.read_text())
+    data["environment"]["pdk_artifact_sha256"] = R.sha256_file(tmp_path / "pdk-artifact.json")
+    record.write_text(json.dumps(data))
+    assert any("differs from sim/pdk-artifact.json at recorded commit" in p for p in R.verify_record(rid))
+
+
+def test_uncommitted_model_pin_stops_collection_before_submission(tmp_path, monkeypatch, capsys):
+    pin = (R.SIM_DIR / "pdk-artifact.json").read_bytes()
+    (tmp_path / "pdk-artifact.json").write_bytes(pin + b"\n")
+    monkeypatch.setattr(R, "SIM_DIR", tmp_path)
+    monkeypatch.setattr(R, "PLAN_PATH", PLAN)
+    monkeypatch.setattr(R, "dirty_code", lambda: [])
+    monkeypatch.setattr(R.klt_driver, "find_pdk_or_exit", lambda *a, **kw: pytest.fail("reached submission"))
+    assert R.main(["collect", "--plan", str(PLAN), "--workdir", str(tmp_path / "work")]) == 1
+    assert "differs from sim/pdk-artifact.json at recorded commit" in capsys.readouterr().err
 
 
 def replace_hbt(inputs):
     next(asset for asset in inputs if asset["name"] == "sg13g2_hbt_mod.lib")["sha256"] = "0" * 64
+
+
+def test_matching_stage_and_edited_pin_cannot_finalize_a_campaign(tmp_path, monkeypatch, capsys):
+    pin = json.loads((R.SIM_DIR / "pdk-artifact.json").read_text())
+    hbt = next(path for path in pin["files"] if path.endswith("sg13g2_hbt_mod.lib"))
+    pin["files"][hbt] = "0" * 64
+    (tmp_path / "pdk-artifact.json").write_text(json.dumps(pin))
+    models = fakes.model_environment()
+    replace_hbt(models["staged_model_inputs"])
+    monkeypatch.setattr(fakes, "model_environment", lambda: models)
+    monkeypatch.setattr(R, "SIM_DIR", tmp_path)
+    rc, _, _ = build(tmp_path, monkeypatch)
+    assert rc == 1 and not R.RECORDS.exists()
+    error = capsys.readouterr().err
+    assert "differs from sim/pdk-artifact.json at recorded commit" in error
+    assert "staged model" not in error
 
 
 def test_frozen_off_nominal_job_requires_the_pinned_hbt(tmp_path, monkeypatch):
@@ -355,7 +387,91 @@ def test_cache_requires_a_pass_from_the_same_campaign(tmp_path, max_in_flight):
     rejects(data, "belongs to the nominal reference")
 
 
-def test_serial_exit_zero_with_an_error_report_stays_pending(tmp_path, monkeypatch):
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+def test_serial_capacity_refusal_recovers_staged_job(tmp_path, monkeypatch, retry_in_flight):
+    plan = plan_v4()
+    a = args()
+    key = "vdd-low.low_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    launches = []
+    calls = []
+
+    def run(cmd, *, stdout=None, stderr=None, **kwargs):
+        calls.append(cmd)
+        if "--job-status" in cmd:
+            assert cmd[cmd.index("--job-status") + 1] == "J1"
+            return job_status(cmd, "running")
+        if "--attach" in cmd:
+            assert cmd[cmd.index("--attach") + 1] == "J1"
+            assert Path(cmd[cmd.index("-o") + 1]) == tmp_path / f"out_{key}"
+            stderr.write("poll interrupted\n")
+            return types.SimpleNamespace(returncode=1, stderr=None)
+        launches.append(cmd)
+        assert "--wait-for-capacity" in cmd
+        stderr.write("klt: batch job J1 submitting to s3://bucket/jobs/J1\n")
+        error = {"command": "sim", "code": "batch_no_capacity", "message": "capacity wait exhausted"}
+        json.dump({"schema_version": 1, "error": error}, stderr, indent=2)
+        return types.SimpleNamespace(returncode=1, stderr=None)
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with pytest.raises(R.CollectionError, match="batch_no_capacity"):
+        R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    assert not (tmp_path / f"report_{key}.failed.json").read_bytes()
+    a.max_in_flight = retry_in_flight
+    for _ in range(2):
+        with pytest.raises(R.CollectionError, match="poll interrupted"):
+            R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    assert len(launches) == 1
+    assert sum("--attach" in cmd for cmd in calls) == 2
+    assert "batch_no_capacity" in (tmp_path / f"stderr_{key}.log").read_text()
+
+
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+@pytest.mark.parametrize("lost_log", [False, True])
+def test_interrupted_serial_promotion_reuses_validated_result(tmp_path, monkeypatch, retry_in_flight, lost_log):
+    plan = plan_v4()
+    a = args()
+    key = "low_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    launches = []
+
+    def run(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            return job_status(cmd, "done")
+        if "--attach" in cmd:
+            assert lost_log and cmd[-1] == "J1"
+            assert Path(cmd[cmd.index("-o") + 1]) == tmp_path / f"out_{key}"
+        else:
+            launches.append(cmd)
+        data = fake_report(plan, key, tmp_path)
+        data["environment"]["remote"]["job_id"] = "J1"
+        data["corners"][0]["artifacts"] = {"log": str(tmp_path / "corner.log")}
+        (tmp_path / "corner.log").write_text("original measurement")
+        json.dump(data, stdout)
+        return types.SimpleNamespace(returncode=0, stderr=None)
+
+    original = Path.replace
+
+    def interrupt(path, target):
+        if path.name == f"report_{key}.pending.json":
+            raise KeyboardInterrupt
+        return original(path, target)
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    if lost_log:
+        (tmp_path / "corner.log").unlink()
+    a.max_in_flight = retry_in_flight
+    done = R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    assert len(launches) == 1
+    assert R.read_unit(done[key])[1] == "original measurement"
+    assert json.loads(done[key].read_text())["environment"]["remote"]["job_id"] == "J1"
+
+
+def test_serial_exit_zero_with_an_error_report_is_rejected(tmp_path, monkeypatch):
     plan = plan_v4()
     a = args()
     reqs = R.write_requests(plan, tmp_path, "batch", a)
@@ -369,6 +485,7 @@ def test_serial_exit_zero_with_an_error_report_stays_pending(tmp_path, monkeypat
     with pytest.raises(R.CollectionError, match="report status 'error'"):
         R.submit_all(plan, {key: reqs[key]}, tmp_path, "batch", a)
     assert not (tmp_path / f"report_{key}.json").exists()
+    assert (tmp_path / f"report_{key}.rejected.json").is_file()
 
 
 @pytest.mark.parametrize("member_status,member_exit,report_status,corner_status", [

@@ -22,8 +22,10 @@ stdlib only.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -57,6 +59,29 @@ class Report:
         lines = [f"note: {n}" for n in self.notes]
         lines += [f"FAIL: {p}" for p in self.problems]
         return "\n".join(lines)
+
+
+def committed_pin_problem(root: Path, commit: object, digest: str) -> str | None:
+    """Compare a campaign pin with the exact blob at its recorded revision."""
+    if not isinstance(commit, str) or not _COMMIT_RE.fullmatch(commit):
+        return "campaign model pin requires a full Git commit ID"
+    path = f"sim/{MANIFEST_FILENAME}"
+    blob = subprocess.run(["git", "cat-file", "blob", f"{commit}:{path}"], cwd=root, capture_output=True)
+    if blob.returncode:
+        return f"cannot read {path} at recorded commit {commit}"
+    if hashlib.sha256(blob.stdout).hexdigest() != digest:
+        return f"campaign model pin differs from {path} at recorded commit {commit}"
+    return None
+
+
+def frozen_pin_problem(root: Path, snapshot: Path, env: dict) -> str | None:
+    """Check both links from the snapshot to the record and its source revision."""
+    pin = snapshot / MANIFEST_FILENAME
+    digest = env.get("pdk_artifact_sha256")
+    if not pin.is_file() or digest != sha256_file(pin):
+        return "campaign pdk_artifact_sha256 differs from the frozen model pin"
+    git = env.get("git")
+    return committed_pin_problem(root, git.get("commit") if isinstance(git, dict) else None, digest)
 
 
 def load_manifest(sim_dir: Path) -> dict:
