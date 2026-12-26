@@ -205,7 +205,7 @@ def prepare_campaign(plan: dict, work: Path, backend: str, args) -> str | None:
     # Cached members keep their original request settings when their inputs are frozen.
     request = klt_request(plan, "body_control_two.spice", backend, args)
     if not marker.exists():
-        if any(work.glob("report_*.json")):
+        if any(work.glob("report_*.json")) or any((work / "set").glob("*/report.json")):
             raise CollectionError(f"{work} has reports with no campaign identity. Start in a new workdir.")
         try:
             with marker.open("x") as fh:
@@ -251,17 +251,15 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
         problems = report_problems(plan, key, data, work / f"body_{key}.spice", backend, reference_jobs)
         if problems:
             raise CollectionError(f"{path}: {'; '.join(problems)}")
+        log = klt_driver.corner_log_path(data["corners"][0], path)
+        if log is None or not log.is_file():
+            raise CollectionError(f"{key}: missing corner log for {path}")
 
     if backend == "batch" and args.max_in_flight > 1:
         return klt_driver.submit_set(list(reqs.items()), work, klt_cmd=args.klt_cmd, max_in_flight=args.max_in_flight,
                                      capacity_retries=args.capacity_retries,
                                      wait_for_capacity=args.wait_for_capacity, validate_report=validate)
-    done = {}
-    for key in reqs:  # validate every cached report before launching the first pending request
-        path = work / f"report_{key}.json"
-        if klt_driver.report_has_corners(path):
-            validate(key, path)
-            done[key] = path
+    done = klt_driver.cached_reports(list(reqs.items()), work, recover_batch=backend == "batch", validate_report=validate)
     for key, req in reqs.items():
         if key in done:
             continue

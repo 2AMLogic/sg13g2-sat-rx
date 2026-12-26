@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -270,6 +271,32 @@ def test_submit_set_copies_every_member_report_into_the_workdir(tmp_path, monkey
     assert cmd[cmd.index("--max-in-flight") + 1] == "2"
     assert cmd[cmd.index("--capacity-retries") + 1] == "3"
     assert cmd[cmd.index("--wait-for-capacity") + 1] == "600"
+
+
+@pytest.mark.parametrize("legacy_copy", [False, True])
+def test_batch_cache_keeps_each_members_relative_artifacts_on_resume(tmp_path, monkeypatch, legacy_copy):
+    import json
+    keys = ["low_two", "vdd-low.low_two"]
+    measurements = ["iip3 = -8.58", "iip3 = -14.79"]
+    requests = _set_requests(tmp_path, keys)
+    env = _set_env(tmp_path, keys)
+    for key, entry, measurement in zip(keys, env["requests"], measurements):
+        member = Path(entry["report"])
+        (member.parent / "ngspice.log").write_text(measurement)
+        corner = {"process": "hbt_typ", "temperature_c": 27, "artifacts": {"log": "ngspice.log"}}
+        member.write_text(json.dumps({"corners": [corner]}))
+        if legacy_copy:
+            (tmp_path / f"report_{key}.json").write_bytes(member.read_bytes())
+        entry["report"] = str(member.relative_to(tmp_path))
+    # The top-level name exists and even contains a valid measurement.
+    (tmp_path / "ngspice.log").write_text(measurements[0])
+    calls = _fake_run(monkeypatch, 0, json.dumps(env))
+    for attempt in range(2):
+        reports = kd.submit_set(requests, tmp_path)
+        assert [kd.read_unit(reports[key])[1] for key in keys] == measurements
+        if attempt == 0:
+            (tmp_path / "ngspice.log").unlink()
+    assert len(calls) == (0 if legacy_copy else 1)
 
 
 def test_submit_set_skips_requests_whose_report_is_already_complete(tmp_path, monkeypatch):

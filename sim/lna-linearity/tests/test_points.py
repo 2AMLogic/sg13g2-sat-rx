@@ -170,7 +170,10 @@ def test_resume_requires_a_report_for_the_declared_point(tmp_path, key, max_in_f
     reqs = R.write_requests(plan, tmp_path, "batch", a)
     request = {key: reqs[key]}
     report = tmp_path / f"report_{key}.json"
-    report.write_text(json.dumps(fake_report(plan, key, tmp_path)))
+    data = fake_report(plan, key, tmp_path)
+    (tmp_path / "corner.log").write_text("log")
+    data["corners"][0]["artifacts"] = {"log": "corner.log"}
+    report.write_text(json.dumps(data))
     assert R.submit_all(plan, request, tmp_path, "batch", a) == {key: report}
 
     wrong = fake_report(plan, "low_two", tmp_path)
@@ -182,11 +185,61 @@ def test_resume_requires_a_report_for_the_declared_point(tmp_path, key, max_in_f
         R.submit_all(plan, request, tmp_path, "batch", a)
 
 
-def test_reference_workdir_is_refused_before_its_decks_are_rewritten(tmp_path):
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, monkeypatch, retry_in_flight):
+    plan = plan_v4()
+    a = args(klt_cmd="klt", max_in_flight=4)
+    all_reqs = R.write_requests(plan, tmp_path, "batch", a)
+    keys = ["low_two", "vdd-low.low_two", "high_two", "mid_two"]
+    reqs = {key: all_reqs[key] for key in keys}
+    submitted = []
+
+    def run(cmd, *, stdout, **kwargs):
+        batch = "--batch-set" in cmd
+        paths = cmd[3:cmd.index("--backend")] if batch else [cmd[2]]
+        attempt = [Path(path).stem.removeprefix("request_") for path in paths]
+        submitted.append(attempt)
+        entries, manifest = [], []
+        for key in attempt:
+            directory = tmp_path / "set" / reqs[key].stem
+            directory.mkdir(parents=True, exist_ok=True)
+            report = fake_report(plan, key, tmp_path)
+            # One terminal report has the wrong corner, another lacks its log.
+            # The running member already has a plausible report on disk.
+            if len(submitted) == 1 and key == "high_two":
+                report["corners"][0]["temperature_c"] = 125
+            if len(submitted) > 1 or key != "mid_two":
+                (directory / "ngspice.log").write_text(f"log for {key}")
+            report["corners"][0]["artifacts"] = {"log": "ngspice.log" if batch else str(directory / "ngspice.log")}
+            member = directory / "report.json"
+            member.write_text(json.dumps(report))
+            entries.append({"request": str(reqs[key]), "report": str(member), "status": "pass", "exit_code": 0})
+            manifest.append({"request": str(reqs[key]), "dir": str(directory), "job_id": key, "job_ids": [key],
+                             "status": "running" if key == "vdd-low.low_two" else "pass"})
+        if len(submitted) == 1:
+            (tmp_path / "set/set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": manifest}))
+            raise KeyboardInterrupt  # KLT has yet to print the aggregate envelope
+        json.dump({"status": "pass", "requests": entries} if batch else report, stdout)
+        return types.SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with pytest.raises(KeyboardInterrupt):
+        R.submit_all(plan, reqs, tmp_path, "batch", a)
+    assert not list(tmp_path.glob("report_*.json"))
+    a.max_in_flight = retry_in_flight
+    done = R.submit_all(plan, reqs, tmp_path, "batch", a)
+    assert [key for attempt in submitted[1:] for key in attempt] == keys[1:]
+    assert {key: R.read_unit(path)[1] for key, path in done.items()} == {key: f"log for {key}" for key in keys}
+
+
+@pytest.mark.parametrize("cached_as", ["report_low_two.json", "set/request_low_two/report.json"])
+def test_reference_workdir_is_refused_before_its_decks_are_rewritten(tmp_path, cached_as):
     plan = plan_v4()
     snap = BENCH / "netlist-snapshots" / plan["nominal_repeat_of"]
-    for name in ("report_low_two.json", "body_low_two.spice"):
-        (tmp_path / name).write_bytes((snap / name).read_bytes())
+    report = tmp_path / cached_as
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_bytes((snap / "report_low_two.json").read_bytes())
+    (tmp_path / "body_low_two.spice").write_bytes((snap / "body_low_two.spice").read_bytes())
     with pytest.raises(R.CollectionError, match="reports with no campaign identity"):
         R.write_requests(plan, tmp_path, "batch", args())
     assert (tmp_path / "body_low_two.spice").read_bytes() == (snap / "body_low_two.spice").read_bytes()
@@ -265,12 +318,12 @@ def test_failed_batch_member_with_readable_log_is_retried_alone(
         entries = []
         first = len(attempts) == 1
         for key in keys:
-            member = work / "set" / key / "report.json"
+            member = work / "set" / f"request_{key}" / "report.json"
             member.parent.mkdir(parents=True, exist_ok=True)
             log = member.with_suffix(".log")
             log.write_text(fakes.fake_log(plan, key, a1=10.0, a3=-2000.0, floor_v=1e-9))
             data = fake_report(plan, key, work)
-            data["corners"][0]["artifacts"] = {"log": str(log)}
+            data["corners"][0]["artifacts"] = {"log": log.name}
             failed = first and key == "low_two"
             if failed:
                 data["status"] = report_status
@@ -278,6 +331,9 @@ def test_failed_batch_member_with_readable_log_is_retried_alone(
             member.write_text(json.dumps(data))
             entries.append({"request": str(work / f"request_{key}.json"), "report": str(member),
                             "status": member_status if failed else "pass", "exit_code": member_exit if failed else 0})
+        manifest = [{"request": e["request"], "dir": str(Path(e["report"]).parent),
+                     "job_id": key, "job_ids": [key], "status": e["status"]} for key, e in zip(keys, entries)]
+        (work / "set/set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": manifest}))
         json.dump({"status": member_status if first else "pass", "requests": entries}, stdout)
         return types.SimpleNamespace(returncode=member_exit if first else 0, stderr="")
 
