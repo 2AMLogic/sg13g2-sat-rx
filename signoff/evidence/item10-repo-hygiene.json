@@ -24,7 +24,7 @@
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:ee0747ac68dff9aeab9d892e9a65301f94725e56027f4f502150ece8710b3427"
+        "content_hash": "sha256:476dd0f82dac6678155e878a0ec7eaec0b987a1b229e0c2211899eee8b5f0d27"
       },
       {
         "check": "present",

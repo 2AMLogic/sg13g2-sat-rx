@@ -341,6 +341,54 @@ def test_completed_envelope_with_an_uncollected_job_attaches_instead_of_launchin
     assert [c for c in calls if "--attach" in c] and not [c for c in calls if "--batch-set" in c]
 
 
+def test_omitted_request_keeps_its_staged_job_across_later_sets(tmp_path, monkeypatch):
+    hot, warm, nominal = _set_requests(tmp_path, ["hot.low_two", "warm", "nominal"])
+    launches = []
+    recovered = []
+
+    def run(cmd, *, stdout=None, **kw):
+        if "--job-status" in cmd:
+            recovered.append(cmd[-3:])
+            return SimpleNamespace(returncode=0, stdout='{"job_id":"J1","state":"running","terminal":false}')
+        out = Path(cmd[cmd.index("-o") + 1])
+        if "--attach" in cmd:
+            assert cmd[2] == str(hot[1]) and cmd[-1] == "J1"
+            assert out == launches[0][1] / hot[1].stem
+            json.dump({"status": "pass", "corners": [{}],
+                       "environment": {"remote": {"job_id": "J1"}}}, stdout)
+            return SimpleNamespace(returncode=0, stderr="")
+        request, = cmd[3:cmd.index("--backend")]
+        launches.append((Path(request), out))
+        member_dir = out / Path(request).stem
+        member_dir.mkdir()
+        failed = request == str(hot[1])
+        status = "error" if failed else "pass"
+        entry = {"request": request, "dir": str(member_dir), "status": status,
+                 "exit_code": int(failed), "job_id": "J1" if failed else None,
+                 "job_ids": ["J1"] if failed else []}
+        (out / "set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+        if failed:
+            entry["error"] = {"code": "batch_no_capacity"}
+        else:
+            report = member_dir / "report.json"
+            report.write_text('{"status":"pass","corners":[{}]}')
+            entry["report"] = str(report)
+        json.dump({"status": status, "requests": [entry]}, stdout)
+        return SimpleNamespace(returncode=int(failed), stderr="")
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    with pytest.raises(kd.CollectionError, match="batch_no_capacity"):
+        kd.submit_set([hot], tmp_path)
+    for other in (warm, nominal):
+        assert set(kd.submit_set([other], tmp_path)) == {other[0]}
+    assert recovered == []
+    reports = kd.submit_set([hot, warm, nominal], tmp_path)
+    assert recovered == [["J1", "--format", "json"]]
+    assert [req for req, _ in launches] == [hot[1], warm[1], nominal[1]]
+    assert len({out for _, out in launches}) == 3
+    assert json.loads(reports[hot[0]].read_text())["environment"]["remote"]["job_id"] == "J1"
+
+
 def test_serial_retry_finds_the_job_in_its_submission_receipt(tmp_path, monkeypatch):
     requests = _set_requests(tmp_path, ["x"])
     kd.record_submission(tmp_path, [requests[0][1]])

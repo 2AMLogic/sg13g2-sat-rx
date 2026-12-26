@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import fcntl
 import gzip
 import hashlib
 import json
@@ -34,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import uuid
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
@@ -196,6 +198,19 @@ def klt_request(plan: dict, body_name: str, backend: str, args, key: str = "cont
                                   stage_models=not args.no_stage_models, runner_version_check=args.runner_version_check)
 
 
+@contextmanager
+def lock_workdir(work: Path):
+    """Keep one collector in the workdir, including any still-running KLT child."""
+    work.mkdir(parents=True, exist_ok=True)
+    with (work / ".collect.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise CollectionError(f"{work} is in use by another linearity build or collection") from exc
+        # Closing releases the lock when the last holder (parent or child) exits.
+        yield lock.fileno()
+
+
 def prepare_campaign(plan: dict, work: Path, backend: str, args) -> str | None:
     """Keep one execution identity on resume. Each multi-point deck carries it in a SPICE comment."""
     marker = work / "campaign.json"
@@ -209,12 +224,10 @@ def prepare_campaign(plan: dict, work: Path, backend: str, args) -> str | None:
         if has_submissions(work):
             raise CollectionError(f"{work} has submissions or reports with no campaign identity. "
                                   "Start in a new workdir.")
-        try:
-            with marker.open("x") as fh:
-                json.dump({"id": uuid.uuid4().hex, "plan": plan, "control_request": request}, fh, indent=2)
-                fh.write("\n")
-        except FileExistsError:
-            pass  # another invocation created the identity first
+        staged = marker.with_suffix(".tmp")
+        staged.write_text(json.dumps({"id": uuid.uuid4().hex, "plan": plan, "control_request": request},
+                                     indent=2) + "\n")
+        staged.replace(marker)
     try:
         saved = json.loads(marker.read_text())
     except ValueError as exc:
@@ -254,7 +267,8 @@ def write_requests(plan: dict, work: Path, backend: str, args) -> dict[str, Path
     return reqs
 
 
-def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args) -> dict[str, Path]:
+def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args, *,
+               lock_fd: int | None = None) -> dict[str, Path]:
     """Every request on an explicit backend; complete reports are reused (resume). One ``klt sim``
     per request by default; on ``batch``, ``--max-in-flight N`` (N > 1) submits them as one set with
     N members at once. Any failure raises: there is no local fallback."""
@@ -275,15 +289,17 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
     if backend == "batch" and args.max_in_flight > 1:
         return klt_driver.submit_set(list(reqs.items()), work, klt_cmd=args.klt_cmd, max_in_flight=args.max_in_flight,
                                      capacity_retries=args.capacity_retries,
-                                     wait_for_capacity=args.wait_for_capacity, validate_report=validate)
+                                     wait_for_capacity=args.wait_for_capacity, validate_report=validate,
+                                     lock_fd=lock_fd)
     done = klt_driver.cached_reports(list(reqs.items()), work, recover_batch=backend == "batch",
-                                     klt_cmd=args.klt_cmd, validate_report=validate)
+                                     klt_cmd=args.klt_cmd, validate_report=validate, lock_fd=lock_fd)
     for key, req in reqs.items():
         if key in done:
             continue
         pending = work / f"report_{key}.pending.json"
         klt_driver.submit_request(req, pending, key, backend, args.klt_cmd, work,
-                                  wait_for_capacity=args.wait_for_capacity, reuse_existing=False)
+                                  wait_for_capacity=args.wait_for_capacity, reuse_existing=False,
+                                  lock_fd=lock_fd)
         try:
             validate(key, pending)
         except CollectionError:
@@ -303,8 +319,8 @@ def cmd_build(args) -> int:
         print("\n".join(probs), file=sys.stderr)
         return 1
     work = Path(args.workdir or SCRATCH / "build").resolve()
-    work.mkdir(parents=True, exist_ok=True)
-    reqs = write_requests(plan, work, args.backend, args)
+    with lock_workdir(work):
+        reqs = write_requests(plan, work, args.backend, args)
     print(f"wrote {len(reqs)} bodies/requests under {work}")
     return 0
 
@@ -620,10 +636,14 @@ def collect(args) -> int:
         return 1
     started = _dt.datetime.now(_dt.timezone.utc)
     work = Path(args.workdir or SCRATCH / f"klt-{started.strftime('%Y%m%d-%H%M%S')}").resolve()
-    work.mkdir(parents=True, exist_ok=True)
     if "points" in plan and (args.backend != "batch" or args.no_stage_models):
         print("multi-point collection requires batch jobs with staged models", file=sys.stderr)
         return 1
+    with lock_workdir(work) as lock_fd:
+        return _collect_in_workdir(plan, work, pyc, started, args, lock_fd)
+
+
+def _collect_in_workdir(plan, work, pyc, started, args, lock_fd) -> int:
     reqs = write_requests(plan, work, args.backend, args)
     omitted = omitted_points(args)
     bad = [n for n, why in omitted.items() if not why or n not in [p["name"] for p in A.plan_points(plan)[1:]]]
@@ -643,7 +663,7 @@ def collect(args) -> int:
     pdk = klt_driver.find_pdk_or_exit(SIM_DIR, require_artifact=True)
     texts, reports = {}, {}
     try:
-        for key, rep in submit_all(plan, reqs, work, args.backend, args).items():
+        for key, rep in submit_all(plan, reqs, work, args.backend, args, lock_fd=lock_fd).items():
             data, text = read_unit(rep)
             texts[key] = text
             reports[key] = data

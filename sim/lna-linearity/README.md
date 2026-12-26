@@ -55,14 +55,16 @@ workdir and its `campaign.json`. It identifies the plan and request options and 
 every deck in that campaign a common ID in a SPICE comment. After an interrupted
 set, the collector reuses passing members. On a serial interruption it
 revalidates a pending result before promoting it. Both retry modes check
-submission receipts, the set manifest, saved reports and per-request stderr
-logs for job IDs. Keep `stderr_<key>.log` with the workdir. It may be the only
-record of a job staged before a capacity refusal. A job that failed or timed out, or whose
-results were collected and rejected, can be resubmitted. Otherwise the
-collector runs `klt sim --attach`. An uncertain status stops collection so the
-same workdir can be retried. Attaching requires the request and deck digests
-recorded in `submitted-inputs.json` at launch, and a workdir with submissions
-is never rewritten with different inputs.
+submission receipts, all previous set manifests, saved reports and per-request
+stderr logs for job IDs. Keep the workdir intact when omitting a point for
+one retry. A serial `stderr_<key>.log` may be the only record of a job staged
+before a capacity refusal. If KLT only announced an ID before an upload
+failed, the collector checks for absence in the same fleet context before
+submitting again. It attaches to existing jobs and stops if it cannot
+determine their state. Jobs that failed, timed out or returned rejected
+results can be resubmitted. Attaching requires the request and deck digests
+recorded in `submitted-inputs.json` at launch. The workdir allows one
+collector or build at a time, through record publication.
 
 Plan v4 requires a matching fleet runner and the staged model files pinned in
 `sim/pdk-artifact.json`, including the HBT dependencies. Use the staging

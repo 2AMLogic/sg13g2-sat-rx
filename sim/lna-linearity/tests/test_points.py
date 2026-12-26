@@ -7,6 +7,8 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import json
+import subprocess
+import sys
 import types
 from pathlib import Path
 
@@ -427,6 +429,80 @@ def test_serial_capacity_refusal_recovers_staged_job(tmp_path, monkeypatch, retr
 
 
 @pytest.mark.parametrize("retry_in_flight", [1, 4])
+@pytest.mark.parametrize("condition", [
+    "absent", "unreadable", "other bucket", "published", "changed profile", "never announced",
+])
+def test_serial_upload_failure_retries_only_after_confirming_absence(
+        tmp_path, monkeypatch, retry_in_flight, condition):
+    plan = plan_v4()
+    a = args()
+    key = "vdd-low.low_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    script = tmp_path / "batch-fleet-provision.sh"
+    script.touch()
+    (tmp_path / "batch-fleet.env").write_text('BATCH_JOB_BUCKET="original-fleet"\nBATCH_JOBS_PREFIX=sim-jobs\n')
+    monkeypatch.setenv("KLT_BATCH_PROVISION_SCRIPT", str(script))
+    monkeypatch.delenv("KLT_BATCH_JOB_BUCKET", raising=False)
+    monkeypatch.setenv("KLT_BATCH_PROFILE", "original-profile")
+    launches = []
+    status_reads = []
+
+    def run(cmd, *, stdout=None, stderr=None, **kwargs):
+        assert "--attach" not in cmd
+        if "--job-status" in cmd:
+            assert cmd[cmd.index("--job-status") + 1] == "J1"
+            status_reads.append("J1")
+            if condition == "unreadable":
+                error = {"command": "sim", "code": "batch_transport_failed", "message": "access denied"}
+            else:
+                bucket = "other-fleet" if condition == "other bucket" else "original-fleet"
+                error = {"command": "sim", "code": "batch_job_not_found",
+                         "message": f"no batch job 'J1' under {bucket}/sim-jobs/"}
+            return types.SimpleNamespace(returncode=1, stdout="", stderr=json.dumps(
+                {"schema_version": 1, "error": error}, indent=2))
+
+        launches.append(cmd)
+        if len(launches) == 1:
+            if condition != "never announced":
+                stderr.write("klt: batch job J1 submitting to s3://<bucket>/sim-jobs/J1\n")
+            if condition == "published":
+                stderr.write("klt sim: batch job J1: submitted\n")
+            stderr.write('{"schema_version": 1, "error": {"code": "batch_input_upload_failed"}}\n')
+            return types.SimpleNamespace(returncode=1, stderr=None)
+
+        assert status_reads == ([] if condition == "never announced" else ["J1"])
+        report = fake_report(plan, key, tmp_path)
+        report["environment"]["remote"]["job_id"] = "J2"
+        log = tmp_path / "result.log"
+        log.write_text("result from J2")
+        report["corners"][0]["artifacts"] = {"log": str(log)}
+        if "--batch-set" in cmd:
+            member = Path(cmd[cmd.index("-o") + 1]) / req.stem / "report.json"
+            member.parent.mkdir()
+            member.write_text(json.dumps(report))
+            report = {"status": "pass", "requests": [{"request": str(req), "status": "pass",
+                                                      "exit_code": 0, "report": str(member)}]}
+        json.dump(report, stdout)
+        return types.SimpleNamespace(returncode=0, stderr=None)
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with pytest.raises(R.CollectionError, match="batch_input_upload_failed"):
+        R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    a.max_in_flight = retry_in_flight
+    if condition in ("changed profile", "never announced"):
+        monkeypatch.setenv("KLT_BATCH_PROFILE", "different-profile")
+    if condition in ("absent", "never announced"):
+        done = R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+        assert R.read_unit(done[key])[1] == "result from J2"
+        assert len(launches) == 2
+    else:
+        with pytest.raises(R.CollectionError, match="fleet context"):
+            R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+        assert len(launches) == 1
+    assert status_reads == ([] if condition in ("changed profile", "never announced") else ["J1"])
+
+
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
 @pytest.mark.parametrize("lost_log", [False, True])
 def test_interrupted_serial_promotion_reuses_validated_result(tmp_path, monkeypatch, retry_in_flight, lost_log):
     plan = plan_v4()
@@ -488,6 +564,60 @@ def test_serial_exit_zero_with_an_error_report_is_rejected(tmp_path, monkeypatch
     assert (tmp_path / f"report_{key}.rejected.json").is_file()
 
 
+def test_workdir_is_locked_during_launch_and_record_publication(tmp_path, monkeypatch, capsys):
+    plan = plan_v4()
+    work = tmp_path / "work"
+    monkeypatch.setattr(R, "PLAN_PATH", PLAN)
+    monkeypatch.setattr(R, "dirty_code", lambda: [])
+    monkeypatch.setattr(R.klt_driver, "find_pdk_or_exit", lambda *a, **kw: None)
+    command = ["collect", "--workdir", str(work)]
+    for point in plan["points"][1:]:
+        command += ["--omit-point", point["name"] + "=fixture exercises the nominal point"]
+    launched = []
+    published = []
+
+    def competing_collect():
+        assert R.main(command + ["--max-in-flight", "4"]) == 1
+        assert "is in use by another linearity build or collection" in capsys.readouterr().err
+
+    def run(cmd, *, stdout=None, pass_fds=(), **kwargs):
+        assert "--batch-set" not in cmd and len(pass_fds) == 1
+        key = Path(cmd[2]).stem.removeprefix("request_")
+        if not launched:
+            competing_collect()
+        launched.append(key)
+        data = fake_report(plan, key, work)
+        log = work / f"{key}.log"
+        log.write_text("fixture")
+        data["corners"][0]["artifacts"] = {"log": str(log)}
+        json.dump(data, stdout)
+        return types.SimpleNamespace(returncode=0, stderr=None)
+
+    def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args):
+        competing_collect()
+        published.extend(reports)
+        return 0
+
+    monkeypatch.setattr(R, "finalize", finalize)
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    assert R.main(command) == 0
+    assert launched == published == A.request_keys(plan, R.omitted_points(args(omit_point=command[4::2])))
+    assert R.main(["build", "--workdir", str(work), "--timeout-s", "7200"]) == 0
+
+
+def test_running_client_retains_the_lock_after_collector_exits(tmp_path):
+    with R.lock_workdir(tmp_path) as lock_fd:
+        client = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
+                                  stdin=subprocess.PIPE, pass_fds=(lock_fd,))
+    try:
+        with pytest.raises(R.CollectionError, match="is in use"), R.lock_workdir(tmp_path):
+            pytest.fail("a running client must exclude a replacement collector")
+    finally:
+        client.communicate(timeout=5)
+    with R.lock_workdir(tmp_path):
+        assert client.returncode == 0
+
+
 @pytest.mark.parametrize("member_status,member_exit,report_status,corner_status", [
     ("error", 4, "error", "error"),  # the failed execution still returned every log measurement
     ("error", 0, "pass", "pass"),
@@ -513,6 +643,7 @@ def test_failed_batch_member_with_readable_log_is_retried_alone(
         if "--job-status" in cmd:
             return job_status(cmd, "done")
         assert cmd[:3] == ["klt", "sim", "--batch-set"]
+        assert len(kwargs["pass_fds"]) == 1
         keys = [Path(path).stem.removeprefix("request_") for path in cmd[3:cmd.index("--backend")]]
         attempts.append(keys)
         entries = []

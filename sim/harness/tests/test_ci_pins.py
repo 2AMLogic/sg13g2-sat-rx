@@ -18,6 +18,13 @@ def test_workflow_pins_match_manifest():
     assert re.search(r"NGSPICE_SHA256: (\w+)", wf).group(1) == m["ngspice"]["source_sha256"]
 
 
+def test_harness_checkout_includes_recorded_collection_commits():
+    workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text())
+    steps = workflow["jobs"]["harness-tests"]["steps"]
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+
+
 def _job_blocks(wf):
     """Job name -> that job's list of lines (plain-text split, no YAML parser:
     under the top-level `jobs:` key a job is a key indented exactly two spaces,
