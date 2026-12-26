@@ -387,11 +387,8 @@ def _require_submitted_inputs(work: Path, key: str, req: Path, job: str) -> None
             "and start in a new workdir.")
 
 
-def _set_entries(path: Path) -> dict[Path, dict]:
-    """Index the manifest or final envelope by the submitted request path."""
-    if not path.is_file():
-        return {}
-    data = _json_object(path)
+def _set_entries(path: Path, data: dict) -> dict[Path, dict]:
+    """Index a manifest or complete envelope by the submitted request path."""
     if not isinstance(data.get("requests"), list):
         raise CollectionError(f"unreadable batch set: {path}")
     if path.name.startswith("set-manifest") and data.get("schema_version") != 1:
@@ -407,6 +404,10 @@ def _set_entries(path: Path) -> dict[Path, dict]:
     return by_request
 
 
+def _manifest_entries(path: Path) -> dict[Path, dict]:
+    return _set_entries(path, _json_object(path)) if path.is_file() else {}
+
+
 @dataclass(frozen=True)
 class _BatchSet:
     directory: Path
@@ -419,14 +420,20 @@ def _batch_sets(work: Path) -> list[_BatchSet]:
     sets = []
     for directory in [*sorted(root.glob("attempt-*"), reverse=True), root]:
         envelope = directory / "set-report.json"
+        if not envelope.exists():
+            # The collector may have stopped after KLT wrote a complete result
+            # but before the rename. Its member rejections still apply.
+            envelope = directory / "set-report.stdout"
         if directory == root and not envelope.exists():
             envelope = work / "set-report.json"  # legacy workdir
-        # The collector leaves an empty placeholder until the client finishes.
-        final = _set_entries(envelope) if envelope.is_file() and envelope.stat().st_size else None
-        sets.append(_BatchSet(directory, _set_entries(directory / "set-manifest.json"), final))
+        data = _json_object(envelope)
+        # Older collectors could publish truncated stdout under the final name.
+        # Only a parsed summary can supersede the durable member state.
+        final = _set_entries(envelope, data) if isinstance(data.get("requests"), list) else None
+        sets.append(_BatchSet(directory, _manifest_entries(directory / "set-manifest.json"), final))
     previous = root / "set-manifest.previous.json"  # legacy workdir saved one previous set
     if previous.is_file():
-        sets.append(_BatchSet(root, _set_entries(previous), None))
+        sets.append(_BatchSet(root, _manifest_entries(previous), None))
     return sets
 
 
@@ -872,36 +879,24 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
     if wait_for_capacity is not None:
         cmd += ["--wait-for-capacity", str(wait_for_capacity)]
     print("$ " + " ".join(cmd), flush=True)
-    # The final envelope acknowledges that cache promotion finished. Keep it
-    # empty across a client interruption, including one during promotion.
-    envelope = out / "set-report.json"
-    envelope.write_text("")
-    with tempfile.TemporaryDirectory(dir=work) as staging:
-        output = Path(staging) / envelope.name
-        with output.open("w") as fh:
-            proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, text=True,
-                                  pass_fds=() if lock_fd is None else (lock_fd,))
-        if proc.stderr:
-            (work / "stderr_set.log").write_text(proc.stderr)
-        try:
-            done.update(_cache_set_envelope(output, work, pending, proc, validate_report))
-        except CollectionError:
-            output.replace(envelope)  # preserve the envelope's rejections on the next attempt
-            raise
-        output.replace(envelope)
+    output = out / "set-report.stdout"
+    with output.open("w") as fh:
+        proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, text=True,
+                              pass_fds=() if lock_fd is None else (lock_fd,))
+    if proc.stderr:
+        (work / "stderr_set.log").write_text(proc.stderr)
+    data = _json_object(output)
+    if not isinstance(data.get("requests"), list):
+        raise CollectionError(f"klt sim --batch-set returned no usable envelope (exit {proc.returncode}, "
+                              f"stdout kept in {output}): {proc.stderr[-3000:] or 'no stderr'}")
+    output.replace(out / "set-report.json")
+    done.update(_cache_set_envelope(data, work, pending, proc, validate_report))
     return done
 
 
-def _cache_set_envelope(envelope: Path, work: Path, pending: list[tuple[str, Path]],
+def _cache_set_envelope(data: dict, work: Path, pending: list[tuple[str, Path]],
                         proc: subprocess.CompletedProcess,
                         validate_report: Callable[[str, Path], None] | None) -> dict[str, Path]:
-    try:
-        data = json.loads(envelope.read_text() or "null")
-    except ValueError:
-        data = None
-    if not isinstance(data, dict) or not isinstance(data.get("requests"), list):
-        raise CollectionError(f"klt sim --batch-set returned no usable envelope (exit {proc.returncode}): "
-                              f"{proc.stderr[-3000:] or 'empty output'}")
     by_request = {req.resolve(): key for key, req in pending}
     problems: list[str] = []
     seen = set()
@@ -1075,6 +1070,21 @@ def build_jobs(tb, pdk, points, workdir: Path, backend: str, timeout_s: int,
         jobs.append(KltJob(key=key, supply_v=vdd, temp_c=temp, request=request, body=body,
                            report_path=workdir / f"report_{key}.json"))
     return jobs
+
+
+def retained_log_problem(corner: dict) -> str | None:
+    """Check KLT's per-execution artifact metadata without consulting the client filesystem."""
+    diagnostics = corner.get("diagnostics")
+    if not isinstance(diagnostics, list) or not all(isinstance(d, dict) for d in diagnostics):
+        return "corner lacks readable engine log diagnostics"
+    if any(d.get("code") == "engine_log_not_retained" for d in diagnostics):
+        # KLT can still report a localized path occupied by a previous job's log.
+        return "engine_log_not_retained: this execution did not return its engine log"
+    artifacts = corner.get("artifacts")
+    log = artifacts.get("log") if isinstance(artifacts, dict) else None
+    if not isinstance(log, str) or not log.strip():
+        return "corner lacks a reported engine log artifact"
+    return None
 
 
 def corner_log_path(corner: dict, report_path: Path) -> Path | None:

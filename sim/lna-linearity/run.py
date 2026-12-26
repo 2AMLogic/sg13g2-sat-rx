@@ -721,6 +721,9 @@ def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str
     corner = corners[0]
     if corner.get("status") != "pass":
         problems.append(f"{key}: corner status {corner.get('status')!r}, expected 'pass'")
+    log_problem = klt_driver.retained_log_problem(corner)
+    if log_problem:
+        problems.append(f"{key}: {log_problem}")
     remote = env.get("remote") if isinstance(env, dict) else None
     job = remote.get("job_id") if isinstance(remote, dict) else None
     if isinstance(job, str) and job in reference_jobs:

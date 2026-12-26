@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from sim.harness import pdkartifact
+from sim.harness import klt_driver, pdkartifact
 
 from .common import (Problems, SHA1_RE, SOLVER_ARTIFACTS_DIR, check_sidecar_group_bench, has_section, header_field, is_number_not_nan, is_usable_floor_dbm, load_json_object, need_record_commit, need_sha256, need_str, read_gzip_text, rel, sha256_of)
 from .spec_rows import SPEC_PATH, SPEC_ROW_RE
@@ -434,6 +434,9 @@ def lin_check_snapshot(problems: Problems, root: Path, snap: Path, key: str, pla
             return
         if corners[0].get("status") != "pass":
             problems.add(rel(root, report), "klt corner status must be pass")
+        log_problem = klt_driver.retained_log_problem(corners[0])
+        if log_problem:
+            problems.add(rel(root, report), log_problem)
         if multi and (corners[0].get("process") != point.get("process")
                       or corners[0].get("temperature_c") != point.get("temperature_c")):
             problems.add(rel(root, report), "report corner differs from its point's declared process and temperature")

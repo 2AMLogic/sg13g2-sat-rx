@@ -53,7 +53,10 @@ Start a new campaign in a fresh workdir, including when migrating from a
 workdir with reports that predate campaign IDs. To resume, keep the same
 workdir and its `campaign.json`. It identifies the plan and request options and gives
 every deck in that campaign a common ID in a SPICE comment. After an interrupted
-set, the collector reuses passing members. On a serial interruption it
+set, the collector reuses passing members. Each set attempt keeps incomplete
+KLT output in `set-report.stdout`. A retry uses the member manifest when the
+summary is truncated. A complete summary retains its member rejections.
+On a serial interruption the collector
 revalidates a pending result before promoting it. Both retry modes check
 submission receipts, all previous set manifests, saved reports and per-request
 stderr logs for job IDs. Keep the workdir intact when omitting a point for
@@ -85,6 +88,9 @@ The collector checks the original member against its manifest, envelope,
 inputs and log. A missing or incomplete local log triggers retrieval from
 the original job. The recovered log must contain the completion marker and
 pass the same per-run measurement checks before the report is cached.
+Collection and verification require the corner report to identify its log.
+KLT's `engine_log_not_retained` diagnostic rejects that execution even when
+an earlier job left a complete log at the reported path.
 The nominal repeat and its controls require executions distinct from the
 reference record.
 Collection requires the model pin to match the committed file at HEAD.
