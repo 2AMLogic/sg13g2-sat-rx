@@ -89,17 +89,18 @@ def lin_check_points(problems: Problems, where: str, where_md: str, md: str, pla
     if not isinstance(pts, dict):
         problems.add(where, "a multi-point record must carry 'points'")
         return
-    for n in declared:
-        if n not in pts:
-            problems.add(where, f"declared point {n!r} is missing without a stated reason")
     for n in sorted(set(pts) - set(declared)):
         problems.add(where, f"point {n!r} is not declared by the plan")
     names = [p.get("name") for p in plan.get("placements", []) if isinstance(p, dict)]
     omitted = lin_omitted(plan, rec)
     collected = {"nominal": rec.get("placements")}
     for n in declared:
-        pt = pts.get(n)
+        if n not in pts:
+            problems.add(where, f"declared point {n!r} is missing without a stated reason")
+            continue
+        pt = pts[n]
         if not isinstance(pt, dict):
+            problems.add(where, f"point {n!r} must be an object with results or an omission reason")
             continue
         w = f"{where} point {n}"
         if pt.get("corner") != {k: v for k, v in lin_points(plan)[n].items() if k != "name"}:
@@ -125,24 +126,34 @@ def lin_check_points(problems: Problems, where: str, where_md: str, md: str, pla
     worst = rec.get("worst")
     for kind, key in (("iip3", "iip3_dbm"), ("p1db", "p1db_in_dbm")):
         values, bounds = [], []
-        for pls in collected.values():
-            for pe in (pls or {}).values():
+        for point, pls in collected.items():
+            if not isinstance(pls, dict):
+                continue
+            for placement, pe in pls.items():
                 try:
                     status, res = pe["final"][kind]["status"], pe["results"][kind]
-                    if status == "ok":
-                        values.append(res[key])
-                    elif status == "bounded":
-                        bounds.append(res["p1db_in_dbm_gt"])
-                except (KeyError, TypeError):
+                    if status == "ok" and is_number_not_nan(res.get(key)):
+                        values.append((point, placement, res[key]))
+                    elif status == "bounded" and is_number_not_nan(res.get("p1db_in_dbm_gt")):
+                        bounds.append((point, placement, res["p1db_in_dbm_gt"]))
+                except (KeyError, TypeError, AttributeError):
                     continue  # reported by the placement checks
         w = worst.get(kind) if isinstance(worst, dict) else None
         if not isinstance(w, dict):
             problems.add(where, f"worst.{kind} missing")
             continue
-        for field, vals, vkey in (("lowest_value", values, "value_dbm"), ("lowest_bound", bounds, "greater_than_dbm")):
-            got = (w.get(field) or {}).get(vkey)
-            if (got is None) != (not vals) or (vals and abs(got - min(vals)) > 1e-6):
-                problems.add(where, f"worst.{kind}.{field} is not the lowest over the collected points")
+        for field, candidates, vkey in (("lowest_value", values, "value_dbm"), ("lowest_bound", bounds, "greater_than_dbm")):
+            entry = w.get(field)
+            if not candidates:
+                if field not in w or entry is not None:
+                    problems.add(where, f"worst.{kind}.{field} must be null without a collected result")
+                continue
+            if isinstance(entry, dict):
+                value = entry.get(vkey)
+                location = (entry.get("point"), entry.get("placement"), value)
+                if is_number_not_nan(value) and location in candidates and value == min(v for _, _, v in candidates):
+                    continue  # ties may name any placement attaining the minimum
+            problems.add(where, f"worst.{kind}.{field} must name a collected point and placement with the lowest result")
 
 
 def lin_sweep_len(plan: dict, kind: str) -> int | None:
@@ -375,6 +386,51 @@ def lin_check_placement(problems: Problems, where: str, plan: dict, name: str, p
             problems.add(wk, "an unconverged estimator must be 'not_determined'")
 
 
+def lin_check_snapshot(problems: Problems, root: Path, snap: Path, key: str, plan: dict) -> None:
+    body = snap / f"body_{key}.spice"
+    request = snap / f"request_{key}.json"
+    report = snap / f"report_{key}.json"
+    for path in (body, request, report):
+        if not path.is_file():
+            problems.add(rel(root, snap), f"snapshot lacks {path.name}")
+    point = lin_key_point(plan, key)
+    multi = "points" in plan
+    if request.is_file():
+        data = load_json_object(problems, root, request)
+        if data is not None:
+            if data.get("netlist") != body.name:
+                problems.add(rel(root, request), f"request does not name {body.name}")
+            corners = data.get("corners")
+            if multi:
+                if corners != {"process": [point.get("process")], "temperature_c": [point.get("temperature_c")]}:
+                    problems.add(rel(root, request), "request does not target its point's declared process and temperature")
+            elif not (isinstance(corners, dict) and corners.get("process") == [point.get("process")]):
+                problems.add(rel(root, request), "request does not target the plan's nominal process corner")
+    if multi and body.is_file() and not key.startswith("control_"):
+        match = re.search(r"^\.param vdd_val=(\S+)$", body.read_text(encoding="utf-8", errors="replace"), re.M)
+        try:
+            supply = float(match.group(1)) if match else None
+        except ValueError:
+            supply = None
+        if supply is None or supply != point.get("vdd_v"):
+            problems.add(rel(root, body), "body does not carry its point's declared supply")
+    if report.is_file():
+        data = load_json_object(problems, root, report)
+        if data is None:
+            return
+        env = data.get("environment")
+        if body.is_file() and (not isinstance(env, dict) or env.get("netlist_sha256") != sha256_of(body)):
+            problems.add(rel(root, report), f"report netlist_sha256 does not match {body.name}")
+        if "corners" not in data:
+            problems.add(rel(root, report), "klt report has no corners")
+        elif multi:
+            corners = data["corners"]
+            if not (isinstance(corners, list) and len(corners) == 1 and isinstance(corners[0], dict)
+                    and corners[0].get("process") == point.get("process")
+                    and corners[0].get("temperature_c") == point.get("temperature_c")):
+                problems.add(rel(root, report), "report corner differs from its point's declared process and temperature")
+
+
 def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) -> None:
     md_path = exp_dir / "records" / f"{rid}.md"
     where_md = rel(root, md_path)
@@ -423,6 +479,9 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
     if not dut_snap.is_file():
         problems.add(rel(root, snap), "snapshot lacks the frozen DUT lna_stage1.spice")
     if plan is None:
+        return
+    if plan.get("plan_version", 1) not in (1, 2, 3) and not (isinstance(plan.get("points"), list) and plan["points"]):
+        problems.add(rel(root, plan_snap), "points must be a non-empty list for a multi-point plan")
         return
     prov = rec.get("plan")
     if not isinstance(prov, dict):
@@ -477,35 +536,7 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
         elif r["backend"] == "batch" and not (isinstance(r.get("remote"), dict) and r["remote"].get("job_id")):
             problems.add(where_js, f"request {k}: a batch request must carry its remote job id")
     for k in keys:
-        for stem in (f"body_{k}.spice", f"request_{k}.json", f"report_{k}.json"):
-            if not (snap / stem).is_file():
-                problems.add(rel(root, snap), f"snapshot lacks {stem}")
-        rp = snap / f"report_{k}.json"
-        if rp.is_file():
-            rj = load_json_object(problems, root, rp)
-            if rj is not None and "corners" not in rj:
-                problems.add(rel(root, rp), "klt report has no corners")
-        qp = snap / f"request_{k}.json"
-        if qp.is_file():
-            qj = load_json_object(problems, root, qp)
-            point = lin_key_point(plan, k)
-            corners = qj.get("corners") if qj is not None else None
-            if qj is not None and "points" not in plan:
-                if not (isinstance(corners, dict) and corners.get("process") == [point.get("process")]):
-                    problems.add(rel(root, qp), "request does not target the plan's nominal process corner")
-            elif qj is not None:
-                if corners != {"process": [point.get("process")], "temperature_c": [point.get("temperature_c")]}:
-                    problems.add(rel(root, qp), "request does not target its point's declared process and temperature")
-        bp = snap / f"body_{k}.spice"
-        if "points" in plan and bp.is_file():
-            m = re.search(r"^\.param vdd_val=(\S+)$", bp.read_text(encoding="utf-8", errors="replace"), re.M)
-            if not k.startswith("control_") and (m is None or float(m.group(1)) != lin_key_point(plan, k).get("vdd_v")):
-                problems.add(rel(root, bp), "body does not carry its point's declared supply")
-        if "points" in plan and rp.is_file() and rj is not None:
-            point = lin_key_point(plan, k)
-            got = [(c.get("process"), c.get("temperature_c")) for c in rj.get("corners") or [] if isinstance(c, dict)]
-            if got != [(point.get("process"), point.get("temperature_c"))]:
-                problems.add(rel(root, rp), "report corner differs from its point's declared process and temperature")
+        lin_check_snapshot(problems, root, snap, k, plan)
     for p in sorted(snap.iterdir()):
         if p.name in ("plan.json", "lna_stage1.spice"):
             continue

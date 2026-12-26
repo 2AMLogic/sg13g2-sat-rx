@@ -28,9 +28,9 @@ def plan_points(plan: dict) -> list[dict]:
 
 def point_problems(plan: dict) -> list[str]:
     """Malformed or duplicate declared points (the ``check-plan`` gate for ``points``)."""
-    if "points" not in plan:
+    if "points" not in plan and plan.get("plan_version", 1) in (1, 2, 3):
         return []
-    pts = plan["points"]
+    pts = plan.get("points")
     if not (isinstance(pts, list) and pts):
         return ["points must be a non-empty list"]
     out: list[str] = []

@@ -49,7 +49,10 @@ python3 sim/lna-linearity/run.py collect --plan sim/lna-linearity/testbench/plan
 ```
 
 `--max-in-flight N` above 1 submits the pending requests as one `klt sim
---batch-set`; a rerun with the same `--workdir` reuses every complete report.
+--batch-set`; a rerun with the same `--workdir` checks each complete report's
+netlist hash against the generated body and its corner against the declared
+point before reuse. If a cached report fails either check, collection stops
+before submission. Move the named report aside and resume to rerun that request.
 `--omit-point NAME=REASON` records a declared off-nominal point as not
 collected, with the reason; the nominal point cannot be omitted.
 
@@ -250,7 +253,7 @@ and first out-of-limit powers, all converged), and 2 of the 6 requests of
 `bcs` completed; no off-nominal point completed. Nothing was run locally in
 place of the fleet, and no partial record was written. Collect with the
 command under "Cold start" once the fleet admits launches; a rerun with the
-same `--workdir` reuses every complete report.
+same `--workdir` reuses matching reports.
 
 Method-development probes (a handful of local single-unit runs at the mid
 placement) fixed the solver options, the sweep ranges and the IM3 floor margin

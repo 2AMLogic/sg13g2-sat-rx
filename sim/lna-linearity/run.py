@@ -202,10 +202,16 @@ def write_requests(plan: dict, work: Path, backend: str, args) -> dict[str, Path
     return reqs
 
 
-def submit_all(reqs: dict[str, Path], work: Path, backend: str, args) -> dict[str, Path]:
+def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args) -> dict[str, Path]:
     """Every request on an explicit backend; complete reports are reused (resume). One ``klt sim``
     per request by default; on ``batch``, ``--max-in-flight N`` (N > 1) submits them as one set with
     N members at once. Any failure raises: there is no local fallback."""
+    for key in reqs:
+        report = work / f"report_{key}.json"
+        if klt_driver.report_has_corners(report):
+            problems = report_problems(plan, key, json.loads(report.read_text()), work / f"body_{key}.spice")
+            if problems:
+                raise CollectionError(f"Cannot reuse {report}: {'; '.join(problems)}. Move it aside to resubmit.")
     if backend == "batch" and args.max_in_flight > 1:
         return klt_driver.submit_set(list(reqs.items()), work, klt_cmd=args.klt_cmd, max_in_flight=args.max_in_flight,
                                      capacity_retries=args.capacity_retries,
@@ -556,7 +562,7 @@ def collect(args) -> int:
     pdk = klt_driver.find_pdk_or_exit(SIM_DIR, require_artifact=True)
     texts, reports = {}, {}
     try:
-        for key, rep in submit_all(reqs, work, args.backend, args).items():
+        for key, rep in submit_all(plan, reqs, work, args.backend, args).items():
             data, text = read_unit(rep)
             texts[key] = text
             reports[key] = data
@@ -572,15 +578,21 @@ def omitted_points(args) -> dict[str, str]:
     return {name: reason.strip() for name, _, reason in pairs}
 
 
-def report_corner_problems(plan: dict, key: str, report: dict) -> list[str]:
-    """The report must have simulated the process corner and temperature its point declares."""
-    if "points" not in plan:
-        return []
-    want = A.point_of_key(plan, key)
-    got = [(c.get("process"), c.get("temperature_c")) for c in report.get("corners") or []]
-    if got != [(want["process"], want["temperature_c"])]:
-        return [f"{key}: report corners {got} != declared {want['process']}, {want['temperature_c']:g} C"]
-    return []
+def report_problems(plan: dict, key: str, report: dict, body: Path) -> list[str]:
+    """Bind the simulation result to its deck and (for a PVT campaign) its requested corner."""
+    env = report.get("environment")
+    digest = env.get("netlist_sha256") if isinstance(env, dict) else None
+    problems = []
+    if digest != sha256_file(body):
+        problems.append(f"{key}: report netlist_sha256 does not match {body.name}")
+    if "points" in plan:
+        want = A.point_of_key(plan, key)
+        corners = report.get("corners")
+        if not (isinstance(corners, list) and len(corners) == 1 and isinstance(corners[0], dict)
+                and corners[0].get("process") == want["process"]
+                and corners[0].get("temperature_c") == want["temperature_c"]):
+            problems.append(f"{key}: report corner differs from declared {want['process']}, {want['temperature_c']:g} C")
+    return problems
 
 
 def repeat_of(plan: dict, placements: dict) -> dict | None:
@@ -617,7 +629,8 @@ def host_ngspice_version() -> list[str]:
 def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     omitted = omitted_points(args)
     res = A.analyze(plan, texts, omitted)
-    res["problems"] += [p for k in texts for p in report_corner_problems(plan, k, reports[k])]
+    for key, report in reports.items():
+        res["problems"] += report_problems(plan, key, report, work / f"body_{key}.spice")
     if res["problems"]:
         for p in res["problems"][:40]:
             print("FAIL:", p, file=sys.stderr)
@@ -690,8 +703,11 @@ def A_roundtrip(x):
 
 def verify_record(rid: str) -> list[str]:
     plan = json.loads((SNAPS / rid / "plan.json").read_text())
+    plan_errors = A.point_problems(plan)
+    if plan_errors:
+        return plan_errors
     rec = json.loads((RECORDS / f"{rid}.json").read_text())
-    omitted = {n: p["not_collected"] for n, p in (rec.get("points") or {}).items() if "not_collected" in p}
+    omitted = {n: p["not_collected"] for n, p in (rec.get("points") or {}).items() if isinstance(p, dict) and "not_collected" in p}
     keys = A.request_keys(plan, omitted)
     texts = {}
     for key in keys:
@@ -725,14 +741,16 @@ def verify_record(rid: str) -> list[str]:
     dut_text = (SNAPS / rid / "lna_stage1.spice").read_text()
     for key in keys:
         report = SNAPS / rid / f"report_{key}.json"
+        body = SNAPS / rid / f"body_{key}.spice"
+        out += report_problems(plan, key, json.loads(report.read_text()), body)
+        request = json.loads((SNAPS / rid / f"request_{key}.json").read_text())
+        if request.get("netlist") != body.name:
+            out.append(f"frozen request_{key}.json does not name {body.name}")
         if "points" in plan:
-            out += report_corner_problems(plan, key, json.loads(report.read_text()))
-            request = json.loads((SNAPS / rid / f"request_{key}.json").read_text())
             pt = A.point_of_key(plan, key)
             if request.get("corners") != {"process": [pt["process"]], "temperature_c": [float(pt["temperature_c"])]}:
                 out.append(f"frozen request_{key}.json does not target its declared point")
-        frozen = (SNAPS / rid / f"body_{key}.spice").read_text()
-        if frozen != body_for_key(plan, key, dut_text):
+        if body.read_text() != body_for_key(plan, key, dut_text):
             out.append(f"frozen body_{key}.spice does not regenerate from the frozen plan and DUT")
     return out
 

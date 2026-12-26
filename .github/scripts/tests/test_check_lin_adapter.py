@@ -63,6 +63,9 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
     amp40 = L.cubic_tone_amps(10.0, -2000.0, L.vs_peak_from_pav_dbm(-40.0), False)["f0"]
     kw = dict(excursion_per_v=0.14 / amp40, floor_v=floor_v) if limit_violation else dict(floor_v=floor_v)
     texts = FAKES.fake_logs(plan, **kw)
+    # Give one collected placement a distinct IIP3 minimum.
+    if "hot.low_two" in texts:
+        texts["hot.low_two"] = FAKES.fake_log(plan, "hot.low_two", a1=10.0, a3=-4000.0, **kw)
     work = root / "work"
     work.mkdir(exist_ok=True)
     args = types.SimpleNamespace(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=True,
@@ -75,7 +78,8 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
         point = A.point_of_key(plan, key)
         corner = {"process": point["process"], "temperature_c": point["temperature_c"]}
         rep = {"status": "pass", "corners": [corner], "environment": {
-            "engine": "ngspice", "engine_version": "46", "models_lib_sha256": SHA, "netlist_sha256": SHA,
+            "engine": "ngspice", "engine_version": "46", "models_lib_sha256": SHA,
+            "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
             "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{key}"}},
             "provenance": {"klt_version": "test"}}
         (work / f"report_{key}.json").write_text(json.dumps(rep))
@@ -515,6 +519,10 @@ class MultiPointRecord(Base):
         edit_json(self.js, lambda d: d["points"].pop("hot"))
         self.assertFails("declared point 'hot' is missing without a stated reason")
 
+    def test_declared_point_cannot_be_null(self):
+        edit_json(self.js, lambda d: d["points"].update(hot=None))
+        self.assertFails("point 'hot' must be an object")
+
     def test_omission_needs_a_reason(self):
         edit_json(self.js, lambda d: d["points"]["cold"].update(not_collected=" "))
         self.assertFails("non-empty not_collected reason")
@@ -529,6 +537,24 @@ class MultiPointRecord(Base):
     def test_report_corner_must_match(self):
         edit_json(self.snap / "report_wcs.mid_one.json", lambda d: d["corners"][0].update(process="hbt_typ"))
         self.assertFails("report corner differs")
+
+    def test_same_corner_report_for_a_different_supply(self):
+        shutil.copyfile(self.snap / "report_low_two.json", self.snap / "report_vdd-low.low_two.json")
+        self.assertFails("netlist_sha256")
+
+    def test_worst_measurement_must_name_a_collected_point(self):
+        edit_json(self.js, lambda d: d["worst"]["iip3"]["lowest_value"].update(point="cold"))
+        self.assertFails("worst.iip3.lowest_value")
+
+    def test_worst_measurement_must_match_at_the_named_placement(self):
+        worst = json.loads(self.js.read_text())["worst"]["iip3"]["lowest_value"]
+        self.assertEqual((worst["point"], worst["placement"]), ("hot", "low"))
+        edit_json(self.js, lambda d: d["worst"]["iip3"]["lowest_value"].update(placement="mid"))
+        self.assertFails("worst.iip3.lowest_value")
+
+    def test_worst_bound_must_name_a_measured_placement(self):
+        edit_json(self.js, lambda d: d["worst"]["p1db"]["lowest_bound"].update(placement="missing"))
+        self.assertFails("worst.p1db.lowest_bound")
 
     def test_worst_must_follow_from_the_points(self):
         edit_json(self.js, lambda d: d["worst"]["iip3"]["lowest_value"].update(value_dbm=99.0))
