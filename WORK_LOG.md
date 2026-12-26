@@ -9,6 +9,12 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #405**: Collect the plan-v4 linearity campaign at nominal and hbt_bcs
+- **PR #403**: lna-linearity: per-point bench and plan-v4 for the nine-point campaign (#399)
+- **Issue #399** (closed): Measure LNA IIP3 and P1dB across process, supply and temperature on the current core
+
 ### 2026-12-25
 
 - **PR #401**: ci: drop the duplicate multi-bench collection step
