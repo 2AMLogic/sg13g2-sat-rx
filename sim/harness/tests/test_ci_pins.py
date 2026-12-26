@@ -18,11 +18,16 @@ def test_workflow_pins_match_manifest():
     assert re.search(r"NGSPICE_SHA256: (\w+)", wf).group(1) == m["ngspice"]["source_sha256"]
 
 
-def test_harness_checkout_includes_recorded_collection_commits():
-    workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text())
-    steps = workflow["jobs"]["harness-tests"]["steps"]
+@pytest.mark.parametrize(("workflow_name", "job_name"), [
+    ("ci.yml", "harness-tests"),
+    ("ci.yml", "evidence-formats"),
+    ("signoff.yml", "tier-report"),
+])
+def test_evidence_checkouts_include_recorded_collection_commits(workflow_name, job_name):
+    workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / workflow_name).read_text())
+    steps = workflow["jobs"][job_name]["steps"]
     checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
-    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout.get("with", {}).get("fetch-depth") == 0
 
 
 def _job_blocks(wf):
