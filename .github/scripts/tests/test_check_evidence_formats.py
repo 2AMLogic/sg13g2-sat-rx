@@ -25,7 +25,7 @@ REPO = SCRIPTS.parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import check_evidence_formats as chk  # noqa: E402
-from _helpers import commit, mirror_manifests, mirror_signoff, run  # noqa: E402
+from _helpers import commit, mirror_git_objects, mirror_manifests, mirror_signoff, run  # noqa: E402
 
 NATIVE = "lna-sparam-nf"
 NATIVE2 = "mixer-conversion-iip3"
@@ -67,6 +67,7 @@ def tree(tmp_path):
     if (REPO / "manifests" / "artifacts").is_dir():
         shutil.copytree(REPO / "manifests", dst / "manifests")
     mirror_signoff(dst, REPO)
+    mirror_git_objects(dst, REPO)
     return dst
 
 
@@ -525,7 +526,8 @@ def upstream(tmp_path_factory):
     # the lna-linearity adapter reads the ratified row 7/8 targets from the spec table
     (root / "spec").mkdir()
     shutil.copyfile(REPO / "spec" / "target-spec.md", root / "spec" / "target-spec.md")
-    run(root, "git", "init", "-q", "-b", "trunk")
+    mirror_git_objects(root, REPO)
+    run(root, "git", "symbolic-ref", "HEAD", "refs/heads/trunk")
     commit(root, "base")
     return root
 

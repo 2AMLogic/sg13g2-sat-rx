@@ -52,6 +52,25 @@ def mirror_signoff(root: Path, repo: Path) -> None:
     shutil.copyfile(repo / "signoff" / "block-coverage.json", root / "signoff" / "block-coverage.json")
 
 
+def mirror_git_objects(root: Path, repo: Path) -> None:
+    """Let a copied fixture tree read the repository's committed Git objects.
+
+    Records that bind a model pin to their recorded commit (lna-linearity
+    plan-v4) are checked with ``git cat-file`` in the tree under test, so a
+    bare file copy cannot validate them. The fixture gets its own empty
+    repository that borrows the objects (alternates): no refs are shared and
+    nothing is written to ``repo``.
+    """
+    common = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    run(root, "git", "init", "-q", "-b", "main")
+    info = Path(root) / ".git" / "objects" / "info"
+    info.mkdir(parents=True, exist_ok=True)
+    (info / "alternates").write_text(f"{common}/objects\n")
+
+
 def commit(cwd, msg="c"):
     run(cwd, "git", "add", "-A")
     run(cwd, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg)
