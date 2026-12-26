@@ -44,7 +44,7 @@ sys.path.insert(0, str(BENCH_DIR))
 
 import analysis as A  # noqa: E402
 import linearity as L  # noqa: E402
-from harness import frozen_dut, klt_driver  # noqa: E402
+from harness import frozen_dut, klt_driver, pdkartifact  # noqa: E402
 from harness.provenance import git_out as _git_out, sha256_file  # noqa: E402
 from harness.report import RecordExists, allocate_record_id, git_provenance  # noqa: E402
 
@@ -259,7 +259,8 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
         return klt_driver.submit_set(list(reqs.items()), work, klt_cmd=args.klt_cmd, max_in_flight=args.max_in_flight,
                                      capacity_retries=args.capacity_retries,
                                      wait_for_capacity=args.wait_for_capacity, validate_report=validate)
-    done = klt_driver.cached_reports(list(reqs.items()), work, recover_batch=backend == "batch", validate_report=validate)
+    done = klt_driver.cached_reports(list(reqs.items()), work, recover_batch=backend == "batch",
+                                     klt_cmd=args.klt_cmd, validate_report=validate)
     for key, req in reqs.items():
         if key in done:
             continue
@@ -599,6 +600,9 @@ def collect(args) -> int:
     started = _dt.datetime.now(_dt.timezone.utc)
     work = Path(args.workdir or SCRATCH / f"klt-{started.strftime('%Y%m%d-%H%M%S')}").resolve()
     work.mkdir(parents=True, exist_ok=True)
+    if "points" in plan and (args.backend != "batch" or args.no_stage_models):
+        print("multi-point collection requires batch jobs with staged models", file=sys.stderr)
+        return 1
     reqs = write_requests(plan, work, args.backend, args)
     omitted = omitted_points(args)
     bad = [n for n, why in omitted.items() if not why or n not in [p["name"] for p in A.plan_points(plan)[1:]]]
@@ -653,6 +657,10 @@ def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str
     if backend == "batch" and not (isinstance(job, str) and job.strip()):
         problems.append(f"{key}: batch report lacks a job ID")
     if "points" in plan:
+        if backend != "batch":
+            problems.append(f"{key}: multi-point evidence requires the batch backend")
+        models = pdkartifact.verify_job_models(env, SIM_DIR)
+        problems.extend(f"{key}: {problem}" for problem in models.problems)
         want = A.point_of_key(plan, key)
         if corner.get("process") != want["process"] or corner.get("temperature_c") != want["temperature_c"]:
             problems.append(f"{key}: report corner differs from declared {want['process']}, {want['temperature_c']:g} C")
@@ -817,6 +825,8 @@ def verify_record(rid: str) -> list[str]:
     campaign_id = rec.get("campaign_id")
     if "points" in plan and not (isinstance(campaign_id, str) and re.fullmatch(r"[0-9a-f]{32}", campaign_id)):
         out.append("missing or invalid campaign_id")
+    if "points" in plan and rec.get("environment", {}).get("pdk_artifact_sha256") != sha256_file(SIM_DIR / "pdk-artifact.json"):
+        out.append("campaign pdk_artifact_sha256 differs from the model pin")
     requests = {}
     for key in keys:
         report = SNAPS / rid / f"report_{key}.json"

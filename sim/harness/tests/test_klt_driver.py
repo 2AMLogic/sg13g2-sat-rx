@@ -255,6 +255,41 @@ def _set_requests(tmp_path, keys):
     return out
 
 
+@pytest.mark.parametrize("state,terminal,retry", [
+    ("running", False, False), ("done", True, False), ("failed", True, True), ("timeout", True, True),
+])
+def test_attach_failure_needs_confirmed_terminal_failure_before_resubmission(
+        tmp_path, monkeypatch, state, terminal, retry):
+    import json
+    requests = _set_requests(tmp_path, ["x"])
+    req = requests[0][1]
+    (tmp_path / "set").mkdir()
+    # Interruption between KLT persisting job_ids and updating the scalar job_id.
+    entry = {"request": str(req), "status": "running", "job_id": None, "job_ids": ["saved-1"]}
+    manifest = tmp_path / "set/set-manifest.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if "--attach" in cmd:
+            return SimpleNamespace(returncode=1, stderr="poll failed")
+        assert "--job-status" in cmd
+        status = {"job_id": "saved-1", "terminal": terminal, "state": state}
+        return SimpleNamespace(returncode=0, stdout=json.dumps(status))
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    if retry:
+        assert kd.cached_reports(requests, tmp_path) == {}
+    else:
+        with pytest.raises(kd.CollectionError, match="poll failed"):
+            kd.submit_set(requests, tmp_path)
+    assert len(calls) == 2
+    assert calls[0][-2:] == ["--attach", "saved-1"]
+    assert calls[1][3:5] == ["--job-status", "saved-1"]
+    assert manifest.is_file()
+
+
 def test_submit_set_copies_every_member_report_into_the_workdir(tmp_path, monkeypatch):
     import json
     keys = ["a__2.250v", "b__2.500v"]

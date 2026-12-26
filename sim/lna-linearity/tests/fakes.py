@@ -7,10 +7,19 @@ exercised. Everything the real log would carry is emitted in the same
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import analysis as A
 import linearity as L
+
+
+def model_environment():
+    pin = json.loads((Path(__file__).resolve().parents[2] / "pdk-artifact.json").read_text())
+    return {"models_lib_sha256": pin["files"][pin["model_lib"]],
+            "staged_model_inputs": [{"name": Path(name).name, "sha256": digest}
+                                    for name, digest in pin["files"].items()]}
 
 
 def fake_log(plan: dict, key: str, *, a1: float, a3: float, floor_v: float = 1e-7, excursion_per_v: float | None = None,

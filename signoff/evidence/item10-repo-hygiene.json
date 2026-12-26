@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/scripts/check_evidence_formats.py",
         "passed": true,
-        "content_hash": "sha256:b0e0de37a374ef48de02693840d4304609d4f8cd2cf8c65612de975955cea1b8"
+        "content_hash": "sha256:a380754ef4ce19a9061d69d311465b1e18e3088304b01b259e71b9b57be6af95"
       },
       {
         "check": "present",

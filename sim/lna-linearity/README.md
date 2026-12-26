@@ -52,7 +52,15 @@ python3 sim/lna-linearity/run.py collect --plan sim/lna-linearity/testbench/plan
 Start a new campaign in a fresh workdir, including when migrating from a
 workdir with reports that predate campaign IDs. To resume, keep the same
 workdir and its `campaign.json`. It identifies the plan and request options and gives
-every deck in that campaign a common ID in a SPICE comment. The collector
+every deck in that campaign a common ID in a SPICE comment. After an interrupted
+set, the collector reuses passing members and runs `klt sim --attach` for a
+running member with a saved job ID. If attachment fails, it checks the job
+status. A failed or timed-out job can be resubmitted. An uncertain status stops
+collection so the same workdir can be retried.
+
+Plan v4 requires a matching fleet runner and the staged model files pinned in
+`sim/pdk-artifact.json`, including the HBT dependencies. Use the staging
+defaults in the nine-point command above. The collector
 checks the resulting deck hash and the requested corner, and requires the
 report and its corner to pass. A batch member must also pass with exit code zero. Passing
 siblings stay cached when a member fails, so a retry submits only the pending
@@ -66,8 +74,8 @@ collected, with the reason; the nominal point cannot be omitted.
 uses an explicit `--backend batch` for every request, including the
 single-unit ones, so the sweeps run on the fleet and never as a local loop. A
 failed submit stops the collection, writes nothing and does not fall back to
-a local run. The two flags above are the documented skew between this host's
-`klt` client and the fleet runner (see `../mixer-topology-feasibility/README.md`).
+a local run. The two flags in the single-point example address the version skew between
+this host's `klt` client and the fleet runner (see `../mixer-topology-feasibility/README.md`).
 
 ## Method (declared in `testbench/plan.json` before any collection)
 

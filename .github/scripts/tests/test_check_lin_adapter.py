@@ -59,6 +59,7 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
         (exp / sub).mkdir(parents=True, exist_ok=True)
     shutil.copyfile(BENCH / "README.md", exp / "README.md")
     shutil.copyfile(BENCH / "testbench" / "plan.json", exp / "testbench" / "plan.json")
+    shutil.copyfile(BENCH.parent / "pdk-artifact.json", root / "sim/pdk-artifact.json")
     plan = L.load_plan(BENCH / "testbench" / plan_file)
     amp40 = L.cubic_tone_amps(10.0, -2000.0, L.vs_peak_from_pav_dbm(-40.0), False)["f0"]
     kw = dict(excursion_per_v=0.14 / amp40, floor_v=floor_v) if limit_violation else dict(floor_v=floor_v)
@@ -68,7 +69,7 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
         texts["hot.low_two"] = FAKES.fake_log(plan, "hot.low_two", a1=10.0, a3=-4000.0, **kw)
     work = root / "work"
     work.mkdir(exist_ok=True)
-    args = types.SimpleNamespace(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=True,
+    args = types.SimpleNamespace(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=False,
                                  runner_version_check="warn", omit_point=list(omit))
     reqs = R.write_requests(plan, work, "batch", args)
     reqs = {k: reqs[k] for k in A.request_keys(plan, R.omitted_points(args))}
@@ -78,9 +79,9 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
         point = A.point_of_key(plan, key)
         corner = {"process": point["process"], "temperature_c": point["temperature_c"], "status": "pass"}
         rep = {"status": "pass", "corners": [corner], "environment": {
-            "engine": "ngspice", "engine_version": "46", "models_lib_sha256": SHA,
+            "engine": "ngspice", "engine_version": "46", **FAKES.model_environment(),
             "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
-            "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{key}"}},
+            "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{key}", "runner_compatibility": "match"}},
             "provenance": {"klt_version": "test"}}
         (work / f"report_{key}.json").write_text(json.dumps(rep))
         reports[key] = rep
@@ -533,6 +534,14 @@ class MultiPointRecord(Base):
         body = self.snap / "body_vdd-low.low_two.spice"
         body.write_text(body.read_text().replace(".param vdd_val=2.25", ".param vdd_val=2.5"))
         self.assertFails("declared supply")
+
+    def test_staged_dependency_must_match_even_with_the_pinned_top_level_library(self):
+        def change_dependency(report):
+            inputs = report["environment"]["staged_model_inputs"]
+            next(asset for asset in inputs if asset["name"] == "sg13g2_hbt_mod.lib")["sha256"] = "0" * 64
+
+        edit_json(self.snap / "report_hot.low_two.json", change_dependency)
+        self.assertFails("sg13g2_hbt_mod.lib")
 
     def test_report_corner_must_match(self):
         edit_json(self.snap / "report_wcs.mid_one.json", lambda d: d["corners"][0].update(process="hbt_typ"))

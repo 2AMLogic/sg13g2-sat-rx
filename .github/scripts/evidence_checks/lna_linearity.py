@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from sim.harness import pdkartifact
+
 from .common import (Problems, SHA1_RE, SOLVER_ARTIFACTS_DIR, check_sidecar_group_bench, has_section, header_field, is_number_not_nan, is_usable_floor_dbm, load_json_object, need_record_commit, need_sha256, need_str, read_gzip_text, rel, sha256_of)
 from .spec_rows import SPEC_PATH, SPEC_ROW_RE
 
@@ -419,6 +421,9 @@ def lin_check_snapshot(problems: Problems, root: Path, snap: Path, key: str, pla
         if data is None:
             return
         env = data.get("environment")
+        if multi:
+            for problem in pdkartifact.verify_job_models(env, root / "sim").problems:
+                problems.add(rel(root, report), problem)
         if body.is_file() and (not isinstance(env, dict) or env.get("netlist_sha256") != sha256_of(body)):
             problems.add(rel(root, report), f"report netlist_sha256 does not match {body.name}")
         corners = data.get("corners")
@@ -513,6 +518,10 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
     env = rec.get("environment") if isinstance(rec.get("environment"), dict) else {}
     need_record_commit(problems, where_js, env, rid)
     need_sha256(problems, where_js, env.get("pdk_artifact_sha256"), "environment.pdk_artifact_sha256")
+    if "points" in plan:
+        pin = root / "sim/pdk-artifact.json"
+        if not pin.is_file() or env.get("pdk_artifact_sha256") != sha256_of(pin):
+            problems.add(where_js, "campaign pdk_artifact_sha256 differs from the model pin")
     need_str(problems, where_js, env, "klt_client", "environment.klt_client")
 
     targets = lin_spec_targets(root)

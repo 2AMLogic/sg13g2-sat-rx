@@ -26,7 +26,7 @@ def plan_v4() -> dict:
 
 
 def args(**kw):
-    base = dict(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=True,
+    base = dict(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=False,
                 runner_version_check="warn", wait_for_capacity=600, max_in_flight=1, capacity_retries=0, omit_point=[])
     return types.SimpleNamespace(**dict(base, **kw))
 
@@ -84,8 +84,9 @@ def test_each_points_request_and_body_carry_its_declared_corner(tmp_path):
 def fake_report(plan, key, work):
     point = A.point_of_key(plan, key)
     return {"status": "pass", "corners": [{"process": point["process"], "temperature_c": point["temperature_c"], "status": "pass"}],
-            "environment": {"engine": "ngspice", "engine_version": "46", "models_lib_sha256": "a" * 64,
-                            "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"), "remote": {"job_id": key}}, "provenance": {}}
+            "environment": {"engine": "ngspice", "engine_version": "46", **fakes.model_environment(),
+                            "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
+                            "remote": {"job_id": key, "runner_compatibility": "match"}}, "provenance": {}}
 
 
 def build(tmp_path, monkeypatch, omit=(), swap_supply=False):
@@ -141,6 +142,21 @@ def test_multi_point_record_round_trips_and_names_the_worst_point(tmp_path, monk
     assert any("vdd-low.low_two" in p and "netlist_sha256" in p for p in R.verify_record(rid))
 
 
+def replace_hbt(inputs):
+    next(asset for asset in inputs if asset["name"] == "sg13g2_hbt_mod.lib")["sha256"] = "0" * 64
+
+
+def test_frozen_off_nominal_job_requires_the_pinned_hbt(tmp_path, monkeypatch):
+    rc, _, _ = build(tmp_path, monkeypatch)
+    assert rc == 0
+    rid = next(R.RECORDS.glob("*.md")).stem
+    report = R.SNAPS / rid / "report_hot.low_two.json"
+    data = json.loads(report.read_text())
+    replace_hbt(data["environment"]["staged_model_inputs"])
+    report.write_text(json.dumps(data))
+    assert any("hot.low_two" in p and "sg13g2_hbt_mod.lib" in p for p in R.verify_record(rid))
+
+
 def test_fresh_report_from_the_wrong_supply_writes_no_record(tmp_path, monkeypatch, capsys):
     rc, _, _ = build(tmp_path, monkeypatch, swap_supply=True)
     assert rc == 1
@@ -176,6 +192,11 @@ def test_resume_requires_a_report_for_the_declared_point(tmp_path, key, max_in_f
     report.write_text(json.dumps(data))
     assert R.submit_all(plan, request, tmp_path, "batch", a) == {key: report}
 
+    replace_hbt(data["environment"]["staged_model_inputs"])
+    report.write_text(json.dumps(data))
+    with pytest.raises(R.CollectionError, match="sg13g2_hbt_mod.lib"):
+        R.submit_all(plan, request, tmp_path, "batch", a)
+
     wrong = fake_report(plan, "low_two", tmp_path)
     if key.startswith("hot."):
         # Isolate the corner check from the independent deck hash check.
@@ -193,8 +214,17 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
     keys = ["low_two", "vdd-low.low_two", "high_two", "mid_two"]
     reqs = {key: all_reqs[key] for key in keys}
     submitted = []
+    attached = []
 
     def run(cmd, *, stdout, **kwargs):
+        if "--attach" in cmd:
+            job = cmd[cmd.index("--attach") + 1]
+            attached.append(job)
+            assert Path(cmd[2]) == reqs[job]
+            directory = tmp_path / "set" / reqs[job].stem
+            assert Path(cmd[cmd.index("-o") + 1]) == directory
+            stdout.write((directory / "remote.json").read_text())
+            return types.SimpleNamespace(returncode=0, stderr="")
         batch = "--batch-set" in cmd
         paths = cmd[3:cmd.index("--backend")] if batch else [cmd[2]]
         attempt = [Path(path).stem.removeprefix("request_") for path in paths]
@@ -205,14 +235,18 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
             directory.mkdir(parents=True, exist_ok=True)
             report = fake_report(plan, key, tmp_path)
             # One terminal report has the wrong corner, another lacks its log.
-            # The running member already has a plausible report on disk.
+            # The running job must be attached even when it has no local result.
             if len(submitted) == 1 and key == "high_two":
                 report["corners"][0]["temperature_c"] = 125
             if len(submitted) > 1 or key != "mid_two":
                 (directory / "ngspice.log").write_text(f"log for {key}")
             report["corners"][0]["artifacts"] = {"log": "ngspice.log" if batch else str(directory / "ngspice.log")}
             member = directory / "report.json"
-            member.write_text(json.dumps(report))
+            if key == "vdd-low.low_two" and len(submitted) == 1:
+                # The remote job survives the interruption. Only --attach can retrieve it.
+                (directory / "remote.json").write_text(json.dumps(report))
+            else:
+                member.write_text(json.dumps(report))
             entries.append({"request": str(reqs[key]), "report": str(member), "status": "pass", "exit_code": 0})
             manifest.append({"request": str(reqs[key]), "dir": str(directory), "job_id": key, "job_ids": [key],
                              "status": "running" if key == "vdd-low.low_two" else "pass"})
@@ -228,7 +262,8 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
     assert not list(tmp_path.glob("report_*.json"))
     a.max_in_flight = retry_in_flight
     done = R.submit_all(plan, reqs, tmp_path, "batch", a)
-    assert [key for attempt in submitted[1:] for key in attempt] == keys[1:]
+    assert attached == ["vdd-low.low_two"]
+    assert [key for attempt in submitted[1:] for key in attempt] == keys[2:]
     assert {key: R.read_unit(path)[1] for key, path in done.items()} == {key: f"log for {key}" for key in keys}
 
 
@@ -267,6 +302,10 @@ def test_cache_requires_a_pass_from_the_same_campaign(tmp_path, max_in_flight):
     rejects(dict(data, status="error"), "report status")
     rejects(dict(data, corners=[dict(data["corners"][0], status="error")]), "corner status")
     remote = data["environment"]["remote"]
+    remote["runner_model_inputs"] = copy.deepcopy(data["environment"]["staged_model_inputs"])
+    assert R.report_problems(plan, key, data, tmp_path / f"body_{key}.spice", "batch", set()) == []
+    replace_hbt(remote["runner_model_inputs"])
+    rejects(data, "runner model 'sg13g2_hbt_mod.lib'")
     remote.clear()
     rejects(data, "batch report lacks a job ID")
     ref = json.loads((BENCH / "records" / f"{plan['nominal_repeat_of']}.json").read_text())

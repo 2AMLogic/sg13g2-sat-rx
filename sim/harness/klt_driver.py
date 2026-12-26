@@ -358,9 +358,45 @@ def _finished_member(entry: dict, work: Path, req: Path) -> Path | None:
     return member
 
 
-def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *, recover_batch: bool = True,
+def _attach_member(entry: dict, work: Path, key: str, req: Path, klt_cmd: str) -> Path | None:
+    """A persisted single-job member belongs to the fleet even if the set client died."""
+    job = entry.get("job_id")
+    ids = entry.get("job_ids", [job] if job else [])
+    if not ids and not job:
+        return None  # interrupted before submission
+    if not isinstance(ids, list) or len(ids) != 1 or (job and ids != [job]):
+        raise CollectionError(f"{key}: cannot safely attach to batch jobs {ids!r}")
+    job = ids[0]  # KLT can persist job_ids just before updating job_id.
+    if not isinstance(job, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", job):
+        raise CollectionError(f"{key}: invalid saved job ID")
+    # Reuse the member output directory so KLT can check its submission receipt.
+    pending = work / "set" / req.stem / "attached.json"
+    pending.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        submit_request(req, pending, key, "batch", klt_cmd, work, reuse_existing=False, attach=job)
+    except CollectionError:
+        # A poll timeout or a transport failure says nothing about the job's lifetime.
+        cmd = shlex.split(klt_cmd) + ["sim", str(req), "--job-status", job, "--format", "json"]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        try:
+            status = json.loads(result.stdout)
+        except ValueError:
+            status = None
+        if (result.returncode == 0 and isinstance(status, dict) and status.get("job_id") == job
+                and status.get("terminal") is True and status.get("state") in ("failed", "timeout")):
+            return None
+        raise
+    data = _json_object(pending)
+    env = data.get("environment")
+    remote = env.get("remote") if isinstance(env, dict) else None
+    if data.get("status") != "pass" or not isinstance(remote, dict) or remote.get("job_id") != job:
+        raise CollectionError(f"{key}: expected a passing report for attached job {job}")
+    return pending
+
+
+def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *, recover_batch: bool = True, klt_cmd: str = "klt",
                    validate_report: Callable[[str, Path], None] | None = None) -> dict[str, Path]:
-    """Resolve the workdir cache and recover finished KLT members before submitting work."""
+    """Reuse finished members and attach to previously submitted jobs before any new launch."""
     done = {}
     missing = []
     for key, req in keys_and_requests:
@@ -379,13 +415,20 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *, rec
     if missing and recover_batch:
         interrupted = _interrupted_set(work)
         for key, req in missing:
-            member = _finished_member(interrupted.get(req.resolve(), {}), work, req)
+            entry = interrupted.get(req.resolve(), {})
+            attaching = entry.get("status") == "running"
+            if attaching:
+                member = _attach_member(entry, work, key, req, klt_cmd)
+            else:
+                member = _finished_member(entry, work, req)
             if member is None:
                 continue
             if validate_report:
                 try:
                     validate_report(key, member)
                 except CollectionError as exc:
+                    if attaching:
+                        raise  # an invalid attachment is not permission to launch a second job
                     print(f"  retry {key}: {exc}", flush=True)
                     continue
             done[key] = work / f"report_{key}.json"
@@ -424,7 +467,7 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
     """
     if max_in_flight < 1:
         raise CollectionError(f"submit_set: max_in_flight must be >= 1, got {max_in_flight}")
-    done = cached_reports(keys_and_requests, work, validate_report=validate_report)
+    done = cached_reports(keys_and_requests, work, klt_cmd=klt_cmd, validate_report=validate_report)
     pending = [(key, req) for key, req in keys_and_requests if key not in done]
     if not pending:
         return done
@@ -523,7 +566,7 @@ def _cache_set_envelope(envelope: Path, work: Path, pending: list[tuple[str, Pat
 
 def submit_request(req: Path, report: Path, key: str, backend: str, klt_cmd: str,
                    work: Path, wait_for_capacity: int | None = None, *,
-                   dry_run: bool = False, reuse_existing: bool = True) -> Path:
+                   dry_run: bool = False, reuse_existing: bool = True, attach: str | None = None) -> Path:
     """Strict one-request ``klt sim`` for the per-study collect drivers.
 
     When *reuse_existing* is true (default), reuses *report* when it already
@@ -542,10 +585,12 @@ def submit_request(req: Path, report: Path, key: str, backend: str, klt_cmd: str
                 return report
         except ValueError:
             pass
-    out = (work / f"out_{key}").resolve()
+    out = report.parent.resolve() if attach else (work / f"out_{key}").resolve()
     cmd = shlex.split(klt_cmd) + ["sim", str(req), "--backend", backend, "-o", str(out),
                                   "--format", "json"]
-    if backend == "batch" and wait_for_capacity is not None:
+    if attach is not None:
+        cmd += ["--attach", attach]
+    elif backend == "batch" and wait_for_capacity is not None:
         cmd += ["--wait-for-capacity", str(wait_for_capacity)]
     print("$ " + " ".join(cmd), flush=True)
     if dry_run:
