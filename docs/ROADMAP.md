@@ -63,9 +63,13 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   `sim/lna-linearity/records/20261116-020942-22340f5.md`: IIP3 -8.58 / -8.18 /
   -6.45 dBm low/mid/high against the -15 dBm target; P1dB still only
   bounded). A nine-point process/supply/temperature declaration and the
-  per-point bench are committed (#399, `plan-v4`), but its 56-request
-  campaign has not completed on the batch fleet, so corner dependence is
-  still not established. The headroom and match-tradeoff records
+  per-point bench are committed (#399, `plan-v4`), and its campaign is
+  collected at two of the nine points
+  (`sim/lna-linearity/records/20261226-192410-d551ab4.md`: the nominal
+  point repeats 20261116 exactly, and `hbt_bcs` gives IIP3 -7.17 / -7.58 /
+  -6.69 dBm with P1dB still only bounded); the batch fleet admitted too few
+  launches for the other seven points, so corner dependence is established
+  for nominal versus `hbt_bcs` only, and not for temperature or supply. The headroom and match-tradeoff records
   describe the pre-#79 core by recorded disposition (`design/lna_stage1.md`).
 - **LNA headroom** (`sim/lna-headroom`): variant C08 buys +10 dB
   input-referred stress-free headroom for 4.4 dB gain and about 0.06 dB NF;
