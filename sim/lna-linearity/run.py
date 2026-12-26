@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import gzip
+import hashlib
 import json
 import re
 import shutil
@@ -205,8 +206,9 @@ def prepare_campaign(plan: dict, work: Path, backend: str, args) -> str | None:
     # Cached members keep their original request settings when their inputs are frozen.
     request = klt_request(plan, "body_control_two.spice", backend, args)
     if not marker.exists():
-        if any(work.glob("report_*.json")) or any((work / "set").glob("*/report.json")):
-            raise CollectionError(f"{work} has reports with no campaign identity. Start in a new workdir.")
+        if has_submissions(work):
+            raise CollectionError(f"{work} has submissions or reports with no campaign identity. "
+                                  "Start in a new workdir.")
         try:
             with marker.open("x") as fh:
                 json.dump({"id": uuid.uuid4().hex, "plan": plan, "control_request": request}, fh, indent=2)
@@ -224,16 +226,31 @@ def prepare_campaign(plan: dict, work: Path, backend: str, args) -> str | None:
     raise CollectionError(f"{marker} is invalid or belongs to different campaign inputs. Start in a new workdir.")
 
 
+def has_submissions(work: Path) -> bool:
+    """Has anything been launched (or collected) from this workdir?"""
+    return ((work / "set").exists() or (work / klt_driver.SUBMITTED_INPUTS).exists()
+            or any(work.glob("out_*")) or any(work.glob("report_*.json")))
+
+
 def write_requests(plan: dict, work: Path, backend: str, args) -> dict[str, Path]:
+    """Write every deck and request. Inputs of a workdir with submissions are never rewritten
+    differently: a live job's report is attributed to whatever these files hold."""
     campaign_id = prepare_campaign(plan, work, backend, args)
     dut_text = DUT_PATH.read_text()
-    reqs = {}
+    reqs, files = {}, {}
     for key in A.request_keys(plan):
         body = work / f"body_{key}.spice"
-        body.write_text(body_for_key(plan, key, dut_text, campaign_id))
+        files[body] = body_for_key(plan, key, dut_text, campaign_id)
         req = work / f"request_{key}.json"
-        req.write_text(json.dumps(klt_request(plan, body.name, backend, args, key), indent=2) + "\n")
+        files[req] = json.dumps(klt_request(plan, body.name, backend, args, key), indent=2) + "\n"
         reqs[key] = req
+    if has_submissions(work):
+        changed = sorted(p.name for p, text in files.items() if p.is_file() and p.read_text() != text)
+        if changed:
+            raise CollectionError(f"{work} has submissions, and {', '.join(changed)} would change. "
+                                  "Start in a new workdir.")
+    for path, text in files.items():
+        path.write_text(text)
     return reqs
 
 
@@ -633,8 +650,11 @@ def omitted_points(args) -> dict[str, str]:
 
 
 def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str,
-                    reference_jobs: set[str]) -> list[str]:
-    """Require a passing execution of this deck at this point, independent of the reference run."""
+                    reference_jobs: set[str], pin_dir: Path | None = None) -> list[str]:
+    """Require a passing execution of this deck at this point, independent of the reference run.
+
+    *pin_dir* holds the model pin to judge the job against: the active one (default) at
+    collection, the record's frozen copy at verification, so a later pin update is harmless."""
     if not isinstance(report, dict):
         return [f"{key}: report must be an object"]
     env = report.get("environment")
@@ -659,7 +679,7 @@ def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str
     if "points" in plan:
         if backend != "batch":
             problems.append(f"{key}: multi-point evidence requires the batch backend")
-        models = pdkartifact.verify_job_models(env, SIM_DIR)
+        models = pdkartifact.verify_job_models(env, pin_dir or SIM_DIR)
         problems.extend(f"{key}: {problem}" for problem in models.problems)
         want = A.point_of_key(plan, key)
         if corner.get("process") != want["process"] or corner.get("temperature_c") != want["temperature_c"]:
@@ -710,6 +730,7 @@ def host_ngspice_version() -> list[str]:
 
 def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     omitted = omitted_points(args)
+    pin = (SIM_DIR / "pdk-artifact.json").read_bytes()  # frozen with the record
     res = A.analyze(plan, texts, omitted)
     reference, reference_jobs = nominal_reference(plan)
     campaign_id = prepare_campaign(plan, work, args.backend, args)
@@ -737,7 +758,7 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
         "python_controls": pyc, "controls": res["ngspice_control"], "placements": res["placements"], "rows": res["rows"],
         "klt_requests": requests, "sweeps_file": f"{rid}-sweeps.json.gz",
         "environment": {"git": git, "klt_client": klt_driver.klt_client_version(args.klt_cmd),
-                        "pdk_artifact_sha256": sha256_file(SIM_DIR / "pdk-artifact.json"),
+                        "pdk_artifact_sha256": hashlib.sha256(pin).hexdigest(),
                         "pdk": klt_driver.pdk_provenance(pdk, MODEL_FILES),
                         "host_ngspice": host_ngspice_version()},
     }
@@ -764,6 +785,8 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     snap = SNAPS / rid
     (snap / "plan.json").write_bytes(PLAN_PATH.read_bytes())
     (snap / "lna_stage1.spice").write_bytes(DUT_PATH.read_bytes())
+    if "points" in plan:
+        (snap / "pdk-artifact.json").write_bytes(pin)
     for key in reqs:
         for stem in ("body_{}.spice", "request_{}.json", "report_{}.json"):
             (snap / stem.format(key)).write_bytes((work / stem.format(key)).read_bytes())
@@ -825,15 +848,16 @@ def verify_record(rid: str) -> list[str]:
     campaign_id = rec.get("campaign_id")
     if "points" in plan and not (isinstance(campaign_id, str) and re.fullmatch(r"[0-9a-f]{32}", campaign_id)):
         out.append("missing or invalid campaign_id")
-    if "points" in plan and rec.get("environment", {}).get("pdk_artifact_sha256") != sha256_file(SIM_DIR / "pdk-artifact.json"):
-        out.append("campaign pdk_artifact_sha256 differs from the model pin")
+    pin = SNAPS / rid / "pdk-artifact.json"
+    if "points" in plan and not (pin.is_file() and rec.get("environment", {}).get("pdk_artifact_sha256") == sha256_file(pin)):
+        out.append("campaign pdk_artifact_sha256 differs from the frozen model pin")
     requests = {}
     for key in keys:
         report = SNAPS / rid / f"report_{key}.json"
         body = SNAPS / rid / f"body_{key}.spice"
         request = json.loads((SNAPS / rid / f"request_{key}.json").read_text())
         data = json.loads(report.read_text())
-        errors = report_problems(plan, key, data, body, request.get("backend"), reference_jobs)
+        errors = report_problems(plan, key, data, body, request.get("backend"), reference_jobs, SNAPS / rid)
         out.extend(errors)
         if not errors:
             requests[key] = request_summary(key, data, request.get("backend"))

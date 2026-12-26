@@ -298,11 +298,47 @@ def _cache_set_report(member: Path, report: Path, *, upgrade_copy: bool = False)
         staged.replace(report)
 
 
-def _interrupted_set(work: Path) -> dict[Path, dict]:
+#: Digests of the request and deck each batch submission in a workdir was launched with.
+SUBMITTED_INPUTS = "submitted-inputs.json"
+
+
+def _input_digests(req: Path) -> dict[str, str]:
+    if not req.is_file():
+        return {}
+    digests = {req.name: sha256_file(req)}
+    netlist = _json_object(req).get("netlist")
+    if isinstance(netlist, str) and (req.parent / netlist).is_file():
+        digests[netlist] = sha256_file(req.parent / netlist)
+    return digests
+
+
+def record_submission(work: Path, requests: Iterable[Path]) -> None:
+    """Persist what is about to be launched, so a later attach can tell whether the local inputs still match."""
+    path = work / SUBMITTED_INPUTS
+    saved = _json_object(path)
+    for req in requests:
+        saved.update(_input_digests(req))
+    staged = path.with_suffix(".tmp")
+    staged.write_text(json.dumps(saved, indent=2) + "\n")
+    staged.replace(path)
+
+
+def _require_submitted_inputs(work: Path, key: str, req: Path, job: str) -> None:
+    """KLT hashes an attached report's deck from the LOCAL file, so it must be the submitted one."""
+    saved = _json_object(work / SUBMITTED_INPUTS)
+    current = _input_digests(req)
+    if not current or any(saved.get(name) != digest for name, digest in current.items()):
+        raise CollectionError(
+            f"{key}: cannot attach to job {job}: {req.name} and its deck are not bound to the submitted "
+            f"digests in {work / SUBMITTED_INPUTS}. Restore the submitted inputs, or wait for the job to end "
+            "and start in a new workdir.")
+
+
+def _set_manifest(work: Path) -> dict[Path, dict]:
     """KLT writes set-manifest.json on each transition, before printing the final envelope."""
     manifest = work / "set" / "set-manifest.json"
-    if not manifest.is_file() or isinstance(_json_object(work / "set-report.json").get("requests"), list):
-        return {}  # A completed envelope has already decided which members can enter the cache.
+    if not manifest.is_file():
+        return {}
     data = _json_object(manifest)
     if data.get("schema_version") != 1 or not isinstance(data.get("requests"), list):
         raise CollectionError(f"unreadable or unsupported batch manifest: {manifest}")
@@ -315,6 +351,72 @@ def _interrupted_set(work: Path) -> dict[Path, dict]:
             raise CollectionError(f"duplicate request {request} in {manifest}")
         by_request[request] = entry
     return by_request
+
+
+def _set_decided(work: Path) -> bool:
+    """A completed envelope has already decided which members can enter the cache."""
+    return isinstance(_json_object(work / "set-report.json").get("requests"), list)
+
+
+def _report_jobs(data: dict) -> list[str]:
+    env = data.get("environment")
+    remote = env.get("remote") if isinstance(env, dict) else None
+    if not isinstance(remote, dict):
+        return []
+    fleet = remote.get("fleet")
+    jobs = fleet if isinstance(fleet, list) else [remote]
+    return [job["job_id"] for job in jobs if isinstance(job, dict) and job.get("job_id")]
+
+
+def _collected(data: dict, job: str) -> bool:
+    """True when *data* holds the job's own results, as opposed to a client that stopped waiting."""
+    corners = data.get("corners")
+    if not isinstance(corners, list) or not corners or job not in _report_jobs(data):
+        return False
+    unfinished = {"batch_poll_timeout", "batch_job_interrupted"}
+    return not any(isinstance(d, dict) and d.get("code") in unfinished
+                   for c in corners if isinstance(c, dict) for d in c.get("diagnostics") or [])
+
+
+def _saved_reports(work: Path, key: str, req: Path) -> list[Path]:
+    member = work / "set" / req.stem
+    return [member / "report.json", member / "attached.json", work / f"out_{key}" / "attached.json",
+            work / f"report_{key}.pending.json", work / f"report_{key}.failed.json"]
+
+
+def _known_jobs(entry: dict, work: Path, key: str, req: Path) -> dict[str, Path]:
+    """Every job id this workdir holds for a request -> the output directory it was launched into."""
+    default = work / "set" / req.stem
+    jobs: dict[str, Path] = {}
+    for root in (default, work / f"out_{key}"):
+        for receipt in sorted(root.rglob("batch-receipt.json")):
+            job = _json_object(receipt).get("job_id")
+            if job:
+                jobs.setdefault(job, receipt.parent)
+    ids = entry.get("job_ids") or []
+    if not isinstance(ids, list):
+        raise CollectionError(f"{key}: invalid saved job IDs {ids!r}")
+    for job in [*ids, entry.get("job_id")]:
+        if job:
+            jobs.setdefault(job, default)
+    for report in _saved_reports(work, key, req):
+        for job in _report_jobs(_json_object(report)):
+            jobs.setdefault(job, default)
+    if any(not isinstance(job, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", job) for job in jobs):
+        raise CollectionError(f"{key}: invalid saved job ID")
+    return jobs
+
+
+def _job_status(req: Path, job: str, klt_cmd: str) -> dict | None:
+    cmd = shlex.split(klt_cmd) + ["sim", str(req), "--job-status", job, "--format", "json"]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        status = json.loads(result.stdout)
+    except ValueError:
+        return None
+    if result.returncode != 0 or not isinstance(status, dict) or status.get("job_id") != job:
+        return None
+    return status
 
 
 def _finished_member(entry: dict, work: Path, req: Path) -> Path | None:
@@ -358,32 +460,30 @@ def _finished_member(entry: dict, work: Path, req: Path) -> Path | None:
     return member
 
 
-def _attach_member(entry: dict, work: Path, key: str, req: Path, klt_cmd: str) -> Path | None:
-    """A persisted single-job member belongs to the fleet even if the set client died."""
-    job = entry.get("job_id")
-    ids = entry.get("job_ids", [job] if job else [])
-    if not ids and not job:
-        return None  # interrupted before submission
-    if not isinstance(ids, list) or len(ids) != 1 or (job and ids != [job]):
-        raise CollectionError(f"{key}: cannot safely attach to batch jobs {ids!r}")
-    job = ids[0]  # KLT can persist job_ids just before updating job_id.
-    if not isinstance(job, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", job):
-        raise CollectionError(f"{key}: invalid saved job ID")
-    # Reuse the member output directory so KLT can check its submission receipt.
-    pending = work / "set" / req.stem / "attached.json"
+def _reconcile_job(work: Path, key: str, req: Path, job: str, out: Path, klt_cmd: str) -> Path | None:
+    """Settle a previously submitted job before any new launch of its request.
+
+    Returns the attached report, or ``None`` when a new launch is safe: the job
+    failed on the fleet, or it ended and its results were already collected and
+    not accepted. A live job, or an unknown state, never permits a new launch.
+    """
+    def spent(status: dict | None) -> bool:
+        if status is None or status.get("terminal") is not True:
+            return False
+        return (status.get("state") in ("failed", "timeout", "cancelled")
+                or any(_collected(_json_object(p), job) for p in _saved_reports(work, key, req)))
+
+    if spent(_job_status(req, job, klt_cmd)):
+        return None
+    _require_submitted_inputs(work, key, req, job)
+    # Reuse the launch output directory so KLT can check its submission receipt.
+    pending = out / "attached.json"
     pending.parent.mkdir(parents=True, exist_ok=True)
     try:
         submit_request(req, pending, key, "batch", klt_cmd, work, reuse_existing=False, attach=job)
     except CollectionError:
         # A poll timeout or a transport failure says nothing about the job's lifetime.
-        cmd = shlex.split(klt_cmd) + ["sim", str(req), "--job-status", job, "--format", "json"]
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        try:
-            status = json.loads(result.stdout)
-        except ValueError:
-            status = None
-        if (result.returncode == 0 and isinstance(status, dict) and status.get("job_id") == job
-                and status.get("terminal") is True and status.get("state") in ("failed", "timeout")):
+        if spent(_job_status(req, job, klt_cmd)):
             return None
         raise
     data = _json_object(pending)
@@ -413,24 +513,26 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *, rec
         done[key] = report
 
     if missing and recover_batch:
-        interrupted = _interrupted_set(work)
+        manifest = _set_manifest(work)
+        interrupted = not _set_decided(work)
         for key, req in missing:
-            entry = interrupted.get(req.resolve(), {})
-            attaching = entry.get("status") == "running"
-            if attaching:
-                member = _attach_member(entry, work, key, req, klt_cmd)
-            else:
-                member = _finished_member(entry, work, req)
-            if member is None:
-                continue
-            if validate_report:
+            entry = manifest.get(req.resolve(), {})
+            member = _finished_member(entry, work, req) if interrupted else None
+            if member is not None and validate_report:
                 try:
                     validate_report(key, member)
                 except CollectionError as exc:
-                    if attaching:
-                        raise  # an invalid attachment is not permission to launch a second job
                     print(f"  retry {key}: {exc}", flush=True)
-                    continue
+                    member = None
+            if member is None:
+                for job, out in _known_jobs(entry, work, key, req).items():
+                    member = _reconcile_job(work, key, req, job, out, klt_cmd)
+                    if member is not None:
+                        if validate_report:
+                            validate_report(key, member)  # an invalid attachment raises
+                        break
+            if member is None:
+                continue
             done[key] = work / f"report_{key}.json"
             _cache_set_report(member, done[key])
             print(f"  recovered {member} for {key}", flush=True)
@@ -485,6 +587,7 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
     manifest = out / "set-manifest.json"
     if manifest.is_file():
         manifest.replace(out / "set-manifest.previous.json")  # KLT replaces this map on every launch
+    record_submission(work, [req for _, req in pending])
     envelope = work / "set-report.json"
     envelope.write_text("")
     with tempfile.TemporaryDirectory(dir=work) as staging:
@@ -595,6 +698,8 @@ def submit_request(req: Path, report: Path, key: str, backend: str, klt_cmd: str
     print("$ " + " ".join(cmd), flush=True)
     if dry_run:
         return report
+    if backend == "batch" and attach is None:
+        record_submission(work, [req])
     with report.open("w") as fh:
         proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, text=True)
     if proc.stderr:

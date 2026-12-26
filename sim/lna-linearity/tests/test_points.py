@@ -142,6 +142,20 @@ def test_multi_point_record_round_trips_and_names_the_worst_point(tmp_path, monk
     assert any("vdd-low.low_two" in p and "netlist_sha256" in p for p in R.verify_record(rid))
 
 
+def test_record_verifies_against_the_pin_it_was_collected_under(tmp_path, monkeypatch):
+    rc, _, _ = build(tmp_path, monkeypatch)
+    assert rc == 0
+    rid = next(R.RECORDS.glob("*.md")).stem
+    pin = json.loads((R.SIM_DIR / "pdk-artifact.json").read_text())
+    pin["ngspice"].update(major=47, version="47")
+    pin["files"] = {name: "1" * 64 for name in pin["files"]}  # a later model update, too
+    (tmp_path / "pdk-artifact.json").write_text(json.dumps(pin))
+    monkeypatch.setattr(R, "SIM_DIR", tmp_path)
+    assert R.verify_record(rid) == []
+    (R.SNAPS / rid / "pdk-artifact.json").write_text(json.dumps(pin))
+    assert any("differs from the frozen model pin" in p for p in R.verify_record(rid))
+
+
 def replace_hbt(inputs):
     next(asset for asset in inputs if asset["name"] == "sg13g2_hbt_mod.lib")["sha256"] = "0" * 64
 
@@ -216,7 +230,10 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
     submitted = []
     attached = []
 
-    def run(cmd, *, stdout, **kwargs):
+    def run(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            job = cmd[cmd.index("--job-status") + 1]
+            return job_status(cmd, "running" if job == "vdd-low.low_two" else "done")
         if "--attach" in cmd:
             job = cmd[cmd.index("--attach") + 1]
             attached.append(job)
@@ -234,6 +251,7 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
             directory = tmp_path / "set" / reqs[key].stem
             directory.mkdir(parents=True, exist_ok=True)
             report = fake_report(plan, key, tmp_path)
+            report["environment"]["remote"]["job_id"] = key
             # One terminal report has the wrong corner, another lacks its log.
             # The running job must be attached even when it has no local result.
             if len(submitted) == 1 and key == "high_two":
@@ -267,6 +285,30 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
     assert {key: R.read_unit(path)[1] for key, path in done.items()} == {key: f"log for {key}" for key in keys}
 
 
+def job_status(cmd, state):
+    job = cmd[cmd.index("--job-status") + 1]
+    status = {"job_id": job, "terminal": state != "running", "state": state}
+    return types.SimpleNamespace(returncode=0, stdout=json.dumps(status))
+
+
+@pytest.mark.parametrize("change", ["generator", "campaign marker"])
+def test_workdir_with_a_submission_is_never_rewritten(tmp_path, monkeypatch, change):
+    plan = plan_v4()
+    R.write_requests(plan, tmp_path, "batch", args())
+    (tmp_path / "set").mkdir()  # something has been launched from here
+    before = (tmp_path / "body_vdd-low.low_two.spice").read_bytes()
+    if change == "generator":
+        real = R.body_for_key
+        monkeypatch.setattr(R, "body_for_key", lambda *a: real(*a) + "* new generator\n")
+        message = "would change"
+    else:
+        (tmp_path / "campaign.json").unlink()
+        message = "no campaign identity"
+    with pytest.raises(R.CollectionError, match=message):
+        R.write_requests(plan, tmp_path, "batch", args())
+    assert (tmp_path / "body_vdd-low.low_two.spice").read_bytes() == before
+
+
 @pytest.mark.parametrize("cached_as", ["report_low_two.json", "set/request_low_two/report.json"])
 def test_reference_workdir_is_refused_before_its_decks_are_rewritten(tmp_path, cached_as):
     plan = plan_v4()
@@ -275,7 +317,7 @@ def test_reference_workdir_is_refused_before_its_decks_are_rewritten(tmp_path, c
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_bytes((snap / "report_low_two.json").read_bytes())
     (tmp_path / "body_low_two.spice").write_bytes((snap / "body_low_two.spice").read_bytes())
-    with pytest.raises(R.CollectionError, match="reports with no campaign identity"):
+    with pytest.raises(R.CollectionError, match="no campaign identity"):
         R.write_requests(plan, tmp_path, "batch", args())
     assert (tmp_path / "body_low_two.spice").read_bytes() == (snap / "body_low_two.spice").read_bytes()
     assert not (tmp_path / "campaign.json").exists()
@@ -350,7 +392,9 @@ def test_failed_batch_member_with_readable_log_is_retried_alone(
     monkeypatch.setattr(R, "host_ngspice_version", lambda: ["test"])
     attempts = []
 
-    def batch(cmd, *, stdout, **kwargs):
+    def batch(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            return job_status(cmd, "done")
         assert cmd[:3] == ["klt", "sim", "--batch-set"]
         keys = [Path(path).stem.removeprefix("request_") for path in cmd[3:cmd.index("--backend")]]
         attempts.append(keys)
@@ -363,6 +407,7 @@ def test_failed_batch_member_with_readable_log_is_retried_alone(
             log.write_text(fakes.fake_log(plan, key, a1=10.0, a3=-2000.0, floor_v=1e-9))
             data = fake_report(plan, key, work)
             data["corners"][0]["artifacts"] = {"log": log.name}
+            data["environment"]["remote"]["job_id"] = key
             failed = first and key == "low_two"
             if failed:
                 data["status"] = report_status

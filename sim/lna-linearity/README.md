@@ -53,10 +53,15 @@ Start a new campaign in a fresh workdir, including when migrating from a
 workdir with reports that predate campaign IDs. To resume, keep the same
 workdir and its `campaign.json`. It identifies the plan and request options and gives
 every deck in that campaign a common ID in a SPICE comment. After an interrupted
-set, the collector reuses passing members and runs `klt sim --attach` for a
-running member with a saved job ID. If attachment fails, it checks the job
-status. A failed or timed-out job can be resubmitted. An uncertain status stops
-collection so the same workdir can be retried.
+set, the collector reuses passing members. Before launching anything, serial or
+parallel, it checks every job ID the workdir holds for a pending request
+(submission receipts, the set manifest and saved reports), whether or not the
+set printed its final envelope. A job that failed or timed out, or whose
+results were collected and rejected, can be resubmitted. Otherwise the
+collector runs `klt sim --attach`. An uncertain status stops collection so the
+same workdir can be retried. Attaching requires the request and deck digests
+recorded in `submitted-inputs.json` at launch, and a workdir with submissions
+is never rewritten with different inputs.
 
 Plan v4 requires a matching fleet runner and the staged model files pinned in
 `sim/pdk-artifact.json`, including the HBT dependencies. Use the staging
@@ -67,6 +72,9 @@ siblings stay cached when a member fails, so a retry submits only the pending
 requests. If a cached report fails validation, move it aside before retrying.
 The nominal repeat and its controls require executions distinct from the
 reference record.
+The record freezes the model pin it was collected under
+(`netlist-snapshots/<id>/pdk-artifact.json`) and is verified against that copy,
+so a later pin update does not invalidate it.
 `--omit-point NAME=REASON` records a declared off-nominal point as not
 collected, with the reason; the nominal point cannot be omitted.
 

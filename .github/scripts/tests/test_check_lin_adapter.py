@@ -520,6 +520,16 @@ class MultiPointRecord(Base):
         edit_json(self.js, lambda d: d["points"].pop("hot"))
         self.assertFails("declared point 'hot' is missing without a stated reason")
 
+    def test_a_later_pin_update_does_not_invalidate_the_record(self):
+        pin = self.root / "sim/pdk-artifact.json"
+        edit_json(pin, lambda d: d["ngspice"].update(major=47, version="47"))
+        self.assertEqual(self.problems(), [])
+
+    def test_frozen_pin_must_be_the_one_the_record_names(self):
+        frozen = self.exp / "netlist-snapshots" / self.rid / "pdk-artifact.json"
+        edit_json(frozen, lambda d: d["ngspice"].update(version="47"))
+        self.assertFails("differs from the frozen model pin")
+
     def test_declared_point_cannot_be_null(self):
         edit_json(self.js, lambda d: d["points"].update(hot=None))
         self.assertFails("point 'hot' must be an object")

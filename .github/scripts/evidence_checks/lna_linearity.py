@@ -422,7 +422,7 @@ def lin_check_snapshot(problems: Problems, root: Path, snap: Path, key: str, pla
             return
         env = data.get("environment")
         if multi:
-            for problem in pdkartifact.verify_job_models(env, root / "sim").problems:
+            for problem in pdkartifact.verify_job_models(env, snap).problems:
                 problems.add(rel(root, report), problem)
         if body.is_file() and (not isinstance(env, dict) or env.get("netlist_sha256") != sha256_of(body)):
             problems.add(rel(root, report), f"report netlist_sha256 does not match {body.name}")
@@ -519,9 +519,10 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
     need_record_commit(problems, where_js, env, rid)
     need_sha256(problems, where_js, env.get("pdk_artifact_sha256"), "environment.pdk_artifact_sha256")
     if "points" in plan:
-        pin = root / "sim/pdk-artifact.json"
+        # The pin as it was at collection: the live one may have moved on since.
+        pin = snap / "pdk-artifact.json"
         if not pin.is_file() or env.get("pdk_artifact_sha256") != sha256_of(pin):
-            problems.add(where_js, "campaign pdk_artifact_sha256 differs from the model pin")
+            problems.add(where_js, "campaign pdk_artifact_sha256 differs from the frozen model pin")
     need_str(problems, where_js, env, "klt_client", "environment.klt_client")
 
     targets = lin_spec_targets(root)
@@ -550,7 +551,7 @@ def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) ->
     for k in keys:
         lin_check_snapshot(problems, root, snap, k, plan)
     for p in sorted(snap.iterdir()):
-        if p.name in ("plan.json", "lna_stage1.spice"):
+        if p.name in ("plan.json", "lna_stage1.spice") or ("points" in plan and p.name == "pdk-artifact.json"):
             continue
         m = re.match(r"^(body|request|report)_(.+)\.(spice|json)$", p.name)
         if not m or m.group(2) not in keys:
