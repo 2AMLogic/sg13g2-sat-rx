@@ -11,6 +11,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-24
 
+- **PR #397**: lna-headroom: build writes the stage-3 screening requests (#394 follow-up)
 - **PR #395**: lna-headroom: plan version 3, Rd below 200 ohm on the current core (#394)
 
 ### 2026-12-23
