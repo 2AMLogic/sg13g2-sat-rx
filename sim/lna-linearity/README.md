@@ -5,9 +5,11 @@ row 7, ratified target >= -15 dBm) and **single-tone input P1dB** (spec row 8,
 ratified target >= -25 dBm). It is kept apart from `sim/lna-sparam-nf`, which
 measures small-signal S parameters and noise.
 
-**PLACEHOLDER CIRCUIT, ONE CORNER.** The DUT has IDEAL lossless L/C matching
-(no PDK inductor model exists) and is evaluated at `hbt_typ`, 27 C, 2.5 V only.
-Results are placeholder-circuit, nominal-corner evidence. They are not
+**PLACEHOLDER CIRCUIT, ONE CORNER MEASURED.** The DUT has IDEAL lossless L/C
+matching (no PDK inductor model exists). Every record so far evaluates it at
+`hbt_typ`, 27 C, 2.5 V only; the nine-point declaration of `plan-v4.json`
+(issue #399) has not been collected yet, so linearity's corner dependence is
+still not established. Results are placeholder-circuit evidence. They are not
 compliance for rows 7 or 8, the band (row 1) is still a draft, and nothing here
 relaxes a ratified target: a failing, bounded, unavailable or unconverged
 outcome is published as it is.
@@ -36,6 +38,20 @@ python3 sim/lna-linearity/run.py collect \
     --runner-version-check warn --no-stage-models         # submit to the Spot batch fleet, write ONE record
 python3 sim/lna-linearity/run.py verify                   # re-derive every committed verdict from the frozen logs
 ```
+
+The nine-point declaration (issue #399) is selected with `--plan`; the default
+stays the frozen `plan.json`:
+
+```bash
+python3 sim/lna-linearity/run.py check-plan --plan sim/lna-linearity/testbench/plan-v4.json
+python3 sim/lna-linearity/run.py collect --plan sim/lna-linearity/testbench/plan-v4.json \
+    --max-in-flight 4 --wait-for-capacity 600 --workdir sim/lna-linearity/_build/campaign
+```
+
+`--max-in-flight N` above 1 submits the pending requests as one `klt sim
+--batch-set`; a rerun with the same `--workdir` reuses every complete report.
+`--omit-point NAME=REASON` records a declared off-nominal point as not
+collected, with the reason; the nominal point cannot be omitted.
 
 `collect` needs the plan, code and DUT committed (it refuses a dirty tree) and
 uses an explicit `--backend batch` for every request, including the
@@ -110,6 +126,20 @@ a local run. The two flags above are the documented skew between this host's
   and current-only violation and missing/non-finite controls are exercised.
   Select the plan with `run.py <cmd> --plan testbench/plan-v2.json`; no v2
   campaign has been collected, and collection stays on the Spot fleet.
+* **PVT points (plan_version 4, `testbench/plan-v4.json`, issue #399).** The
+  version-3 method, unchanged, declared at nine points: nominal (`hbt_typ`,
+  27 C, 2.5 V), the six one-axis moves the spec's corner definitions use
+  (`hbt_bcs`, `hbt_wcs`, -40 C, 125 C, 2.25 V, 2.75 V) and two paired
+  extremes (`hbt_wcs`, 125 C, 2.25 V; `hbt_bcs`, -40 C, 2.75 V). The other 18
+  of the 27 process x temperature x supply combinations are not covered, nor
+  are resistor/capacitor corners (every passive is ideal), mismatch or any
+  passive/EM axis. One klt request per placement, tone kind and point (54)
+  plus the two analytic controls (56): the point's process and temperature go
+  into the request's `corners` and its supply into the body's `vdd_val`.
+  `check-plan` rejects a malformed or duplicate point; the record reports IIP3
+  and P1dB per point with convergence status, the worst collected point per
+  quantity, and the repeated nominal point against the record the plan names
+  (`nominal_repeat_of`) at the convergence tolerances.
 * **Aborted transients.** A transient that the simulator aborts (solver
   timestep too small at high drive) is a published `sim_failed` sweep point,
   excluded from every fit; it is not a corrupt log.
@@ -164,38 +194,63 @@ collection stays on the fleet. It runs in the sim-smoke CI job.
 
 | file | role |
 |---|---|
-| `testbench/plan.json` | the declaration: ports, placements, sweeps, time grid, solver options, tolerances, limits, controls, ratified targets |
+| `testbench/plan.json` | the frozen version-1 declaration: ports, placements, sweeps, time grid, solver options, tolerances, limits, controls, ratified targets |
+| `testbench/plan-v4.json` | version 4: the same method with the nine declared PVT points (issue #399); versions 2 and 3 stay frozen for their records |
 | `linearity.py` | pure logic: power conventions, coherence, deck text, log parsing, the IIP3 and P1dB estimators, convergence verdicts, analytic controls |
-| `analysis.py` | frozen logs to published verdicts (deterministic, simulator-free) |
+| `analysis.py` | frozen logs to published verdicts (deterministic, simulator-free): per point, the worst point per quantity, the nominal repeat |
 | `run.py` | CLI: `check-plan`, `controls`, `build`, `collect`, `verify` |
 | `ci_assert.py` | reduced cubic-only CI control on the pinned ngspice (one process, records nothing; sim-smoke job) |
-| `tests/` | method qualification (`test_linearity.py`), CI-control assertions (`test_ci_assert.py`), record round trip (`test_records.py`), closed-form fake logs (`fakes.py`) |
+| `tests/` | method qualification (`test_linearity.py`), CI-control assertions (`test_ci_assert.py`), record round trip (`test_records.py`), declared points (`test_points.py`), current diagnostics (`test_current_instrumentation.py`), closed-form fake logs (`fakes.py`) |
 | `records/`, `corners/`, `netlist-snapshots/` | append-only evidence; the checker is the `lna-linearity` adapter in `.github/scripts/check_evidence_formats.py` |
 
-## Status: one record, nominal corner, ideal-matching placeholder
+## Status: nominal corner measured on the current core; nine-point campaign declared, not collected
 
-Record: `records/20261010-174208-0f67eaf.md` (plan committed at `0f67eaf`, all
-eight klt requests on the batch fleet, both analytic ngspice controls and all
-17 negative controls passing, every convergence check passing).
+Current-core record: `records/20261116-020942-22340f5.md` (plan-v3, committed
+at `c2be908` before the collection; all eight klt requests on the batch fleet,
+both analytic ngspice controls and all 17 negative controls passing, every
+convergence check passing). It supersedes `records/20261010-174208-0f67eaf.md`
+(pre-#79 core) as a new core revision: the circuit changed, not the method, and
+that record stays valid for its circuit.
 
 | placement | IIP3 (two-tone, row 7, target >= -15 dBm) | input P1dB (row 8, target >= -25 dBm) |
 |---|---|---|
-| 17.9/18.0 GHz | -13.29 dBm, `ok`, converged, fitted -56..-44 dBm per tone | `bounded` > -38 dBm within limits; limit-ignoring reference -16.1 dBm (NOT A RESULT) |
-| 19.4/19.5 GHz | -13.88 dBm, `ok`, converged | `bounded` > -38 dBm; reference -17.5 dBm |
-| 20.9/21.0 GHz | -11.77 dBm, `ok`, converged | `bounded` > -36 dBm; reference above -16 dBm |
+| 17.9/18.0 GHz | -8.58 dBm, `ok`, converged, fitted -52..-41 dBm per tone | `bounded` > -36 dBm within limits; limit-ignoring reference `bounded` > -16 dBm (NOT A RESULT) |
+| 19.4/19.5 GHz | -8.18 dBm, `ok`, converged, fitted -53..-40 dBm per tone | `bounded` > -34 dBm; reference `bounded` > -16 dBm |
+| 20.9/21.0 GHz | -6.45 dBm, `ok`, converged, fitted -51..-38 dBm per tone | `bounded` > -32 dBm; reference `bounded` > -16 dBm |
 
 * IIP3 meets the unchanged target at this corner on this placeholder, with a
-  ~30 dB extrapolation above the highest fitted power (the declared extrapolation
-  range). It is not recorded as measured compliance.
+  32 dB extrapolation above the highest fitted power, which the record reports
+  per sideband. It is not recorded as measured compliance.
 * **P1dB is not determined.** Q2's instantaneous V_CE exceeds the 1.4 V row-17
-  limit from -36 dBm (single tone; -43/-40 dBm per tone for two tones), far below
-  the -25 dBm target level, so no crossing lies inside the operating limits. The
-  DUT therefore cannot be shown to meet row 8 without also breaking row 17 at that
-  input level; that is a design finding for the first-stage biasing/output
-  network, not something the bench may relax.
-* Rows 7 and 8 in `spec/row-coverage.json` stay `placeholder_circuit`, now
-  citing this record. Corners other than nominal, real (lossy) passives and the
+  limit from -34 / -32 / -30 dBm single tone (low / mid / high; -40 / -39 /
+  -37 dBm per tone for two tones), below the -25 dBm target level, so no 1 dB
+  crossing lies inside the operating limits. The DUT therefore cannot be shown
+  to meet row 8 without also breaking row 17 at that input level; that is a
+  design finding for the first-stage biasing and output network (see
+  `sim/lna-headroom`), not something the bench may relax.
+* Rows 7 and 8 in `spec/row-coverage.json` stay `placeholder_circuit`, citing
+  that record. Corners other than nominal, real (lossy) passives and the
   second stage are not covered.
+
+**Nine-point campaign (issue #399, `testbench/plan-v4.json`): declared, not
+collected.** The plan and the per-point bench are committed and no plan-v4
+record exists, so linearity's corner dependence is still not established. The
+campaign is 56 one-unit requests, about 5 to 6 h of fleet instance time (a
+two-tone request takes 7 to 10 min on the fleet, a single-tone one 3 to 4
+min). The attempt of 2026-12-26 (03:18-05:27 UTC; one `klt sim --batch-set`
+with `--max-in-flight 6 --wait-for-capacity 600`, then single requests with
+the same wait) completed 8 of the 54 DUT requests and both controls: the
+fleet ran 2 to 8 of the 14 instances its shared vCPU budget allows while 4 to
+52 launch reservations held 128 to 1664 vCPU, a request took 2 to 111 minutes
+from its first submission to a launch, and the others ended `not_launched`
+when their wait budget ran out (2AMLogic/2am#10334). Both analytic controls
+passed, the nominal point completed and repeats `20261116-020942-22340f5` to
+the record's precision (IIP3 -8.58 / -8.18 / -6.45 dBm, the same P1dB bounds
+and first out-of-limit powers, all converged), and 2 of the 6 requests of
+`bcs` completed; no off-nominal point completed. Nothing was run locally in
+place of the fleet, and no partial record was written. Collect with the
+command under "Cold start" once the fleet admits launches; a rerun with the
+same `--workdir` reuses every complete report.
 
 Method-development probes (a handful of local single-unit runs at the mid
 placement) fixed the solver options, the sweep ranges and the IM3 floor margin
