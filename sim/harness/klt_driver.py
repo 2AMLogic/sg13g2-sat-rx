@@ -29,7 +29,9 @@ import math
 import os
 import re
 import shlex
+import shutil
 import subprocess
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -304,6 +306,17 @@ def _cache_set_report(member: Path, report: Path, *, upgrade_copy: bool = False)
 SUBMITTED_INPUTS = "submitted-inputs.json"
 
 
+def submitted_inputs(work: Path) -> dict:
+    """A damaged submission ledger must never be treated as an empty one."""
+    path = work / SUBMITTED_INPUTS
+    if not path.exists():
+        return {}
+    saved = _json_object(path)
+    if not saved or not isinstance(saved.get("fleet_contexts", {}), dict):
+        raise CollectionError(f"unreadable submission digests in {path}")
+    return saved
+
+
 def _input_digests(req: Path) -> dict[str, str]:
     if not req.is_file():
         return {}
@@ -346,7 +359,7 @@ def _fleet_context(req: Path) -> tuple[str, str]:
 def record_submission(work: Path, requests: Iterable[Path]) -> None:
     """Persist what is about to be launched, so a later attach can tell whether the local inputs still match."""
     path = work / SUBMITTED_INPUTS
-    saved = _json_object(path)
+    saved = submitted_inputs(work)
     fleet = saved.setdefault("fleet_contexts", {})
     for req in requests:
         saved.update(_input_digests(req))
@@ -359,29 +372,33 @@ def record_submission(work: Path, requests: Iterable[Path]) -> None:
 
 def _require_submitted_inputs(work: Path, key: str, req: Path, job: str) -> None:
     """KLT hashes an attached report's deck from the LOCAL file, so it must be the submitted one."""
-    saved = _json_object(work / SUBMITTED_INPUTS)
+    saved = submitted_inputs(work)
     current = _input_digests(req)
-    if not current or any(saved.get(name) != digest for name, digest in current.items()):
+    netlist = _json_object(req).get("netlist")
+    if (not current or (netlist and netlist not in current)
+            or any(saved.get(name) != digest for name, digest in current.items())):
         raise CollectionError(
             f"{key}: cannot attach to job {job}: {req.name} and its deck are not bound to the submitted "
             f"digests in {work / SUBMITTED_INPUTS}. Restore the submitted inputs, or wait for the job to end "
             "and start in a new workdir.")
 
 
-def _set_manifest(manifest: Path) -> dict[Path, dict]:
-    """KLT writes set-manifest.json on each transition, before printing the final envelope."""
-    if not manifest.is_file():
+def _set_entries(path: Path) -> dict[Path, dict]:
+    """Index the manifest or final envelope by the submitted request path."""
+    if not path.is_file():
         return {}
-    data = _json_object(manifest)
-    if data.get("schema_version") != 1 or not isinstance(data.get("requests"), list):
-        raise CollectionError(f"unreadable or unsupported batch manifest: {manifest}")
+    data = _json_object(path)
+    if not isinstance(data.get("requests"), list):
+        raise CollectionError(f"unreadable batch set: {path}")
+    if path.name.startswith("set-manifest") and data.get("schema_version") != 1:
+        raise CollectionError(f"unsupported batch manifest: {path}")
     by_request = {}
     for entry in data["requests"]:
         if not isinstance(entry, dict) or not isinstance(entry.get("request"), str):
-            raise CollectionError(f"invalid request in {manifest}")
+            raise CollectionError(f"invalid request in {path}")
         request = Path(entry["request"]).resolve()
         if request in by_request:
-            raise CollectionError(f"duplicate request {request} in {manifest}")
+            raise CollectionError(f"duplicate request {request} in {path}")
         by_request[request] = entry
     return by_request
 
@@ -390,7 +407,7 @@ def _set_manifest(manifest: Path) -> dict[Path, dict]:
 class _BatchSet:
     directory: Path
     requests: dict[Path, dict]
-    decided: bool
+    envelope: dict[Path, dict] | None
 
 
 def _batch_sets(work: Path) -> list[_BatchSet]:
@@ -400,11 +417,12 @@ def _batch_sets(work: Path) -> list[_BatchSet]:
         envelope = directory / "set-report.json"
         if directory == root and not envelope.exists():
             envelope = work / "set-report.json"  # legacy workdir
-        decided = isinstance(_json_object(envelope).get("requests"), list)
-        sets.append(_BatchSet(directory, _set_manifest(directory / "set-manifest.json"), decided))
+        # The collector leaves an empty placeholder until the client finishes.
+        final = _set_entries(envelope) if envelope.is_file() and envelope.stat().st_size else None
+        sets.append(_BatchSet(directory, _set_entries(directory / "set-manifest.json"), final))
     previous = root / "set-manifest.previous.json"  # legacy workdir saved one previous set
     if previous.is_file():
-        sets.append(_BatchSet(root, _set_manifest(previous), False))
+        sets.append(_BatchSet(root, _set_entries(previous), None))
     return sets
 
 
@@ -442,6 +460,56 @@ def _collected(data: dict, job: str) -> bool:
 class _SavedJob:
     directory: Path
     announced_only: bool = False
+    refused: bool = False
+
+
+_CAPACITY_REFUSALS = {"batch_no_capacity", "batch_concurrency_cap"}
+
+
+def _refused_job(entry: dict) -> str | None:
+    """A set's refusal belongs to its single outstanding job, never to all prior attempts."""
+    error = entry.get("error")
+    code = error.get("code") if isinstance(error, dict) else entry.get("error_code")
+    if entry.get("status") != "error" or not isinstance(code, str) or code not in _CAPACITY_REFUSALS:
+        return None
+    job = entry.get("job_id")
+    ids = entry.get("job_ids", [job])
+    if not isinstance(ids, list):
+        return None
+    if len(ids) == 1 and isinstance(ids[0], str) and (job is None or job == ids[0]):
+        return ids[0]
+    # KLT can leave job_ids empty on a launch refusal. Its set manifest
+    # still records the staged ID and the envelope names it in shards.
+    shards = entry.get("shards")
+    if not ids and not job and isinstance(shards, list) and len(shards) == 1:
+        shard = shards[0]
+        if (isinstance(shard, dict) and shard.get("last_state") == "pending"
+                and isinstance(shard.get("job_id"), str)):
+            return shard.get("job_id")
+    return None
+
+
+def _serial_refusals(progress: str) -> set[str]:
+    """Bind the final JSON error of a serial invocation to its own announcement."""
+    refused = set()
+    for attempt in re.split(r"(?m)(?=^klt: batch job \S+ submitting to )", progress):
+        match = re.match(r"klt: batch job (\S+) submitting to ", attempt)
+        if not match:
+            continue
+        # A progress message about a refused attempt can precede a successful
+        # launch. Only the client's final structured error proves exhaustion.
+        start = attempt.rfind("\n{")
+        if start < 0:
+            continue
+        try:
+            data, _ = json.JSONDecoder().raw_decode(attempt, start + 1)
+        except ValueError:
+            continue
+        error = data.get("error")
+        if (data.get("schema_version") == 1 and isinstance(error, dict)
+                and error.get("command") == "sim" and error.get("code") in _CAPACITY_REFUSALS):
+            refused.add(match[1])
+    return refused
 
 
 def _known_jobs(work: Path, key: str, members: list[tuple[Path, dict]]) -> dict[str, _SavedJob]:
@@ -455,7 +523,10 @@ def _known_jobs(work: Path, key: str, members: list[tuple[Path, dict]]) -> dict[
             job = _json_object(receipt).get("job_id")
             if job:
                 jobs.setdefault(job, _SavedJob(receipt.parent))
+    refused = set()
     for out, entry in members:
+        if job := _refused_job(entry):
+            refused.add(job)
         ids = entry.get("job_ids") or []
         if not isinstance(ids, list):
             raise CollectionError(f"{key}: invalid saved job IDs {ids!r}")
@@ -471,6 +542,7 @@ def _known_jobs(work: Path, key: str, members: list[tuple[Path, dict]]) -> dict[
     log = work / f"stderr_{key}.log"
     if log.is_file():
         progress = log.read_text(errors="replace")
+        refused.update(_serial_refusals(progress))
         published = re.findall(r"^klt sim: batch job (\S+): submitted$", progress, re.MULTILINE)
         for job in published:
             jobs.setdefault(job, _SavedJob(serial))
@@ -479,6 +551,10 @@ def _known_jobs(work: Path, key: str, members: list[tuple[Path, dict]]) -> dict[
             jobs.setdefault(job, _SavedJob(serial, announced_only=True))
     if any(not isinstance(job, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", job) for job in jobs):
         raise CollectionError(f"{key}: invalid saved job ID")
+    for job in refused & jobs.keys():
+        saved = jobs[job]
+        if _json_object(saved.directory / "batch-receipt.json").get("job_id") != job:
+            jobs[job] = _SavedJob(saved.directory, refused=True)
     return jobs
 
 
@@ -503,11 +579,16 @@ def _job_status(req: Path, job: str, klt_cmd: str, unpublished_namespace: str = 
     raise CollectionError(f"{req.name}: cannot confirm batch status for {job} in the original fleet context")
 
 
-def _finished_member(entry: dict, directory: Path, req: Path) -> Path | None:
+def _finished_member(entry: dict, final: dict | None, directory: Path, req: Path) -> Path | None:
     """Recover only a terminal pass with its own report, job identity and corner logs."""
     if entry.get("status") != "pass":
         return None
     member = directory / "report.json"
+    if final is not None:
+        path = final.get("report")
+        if (final.get("status") != "pass" or final.get("exit_code") != 0
+                or not isinstance(path, str) or (req.parent / path).resolve() != member):
+            return None
     data = _json_object(member)
     if data.get("status") != "pass":
         return None
@@ -515,10 +596,15 @@ def _finished_member(entry: dict, directory: Path, req: Path) -> Path | None:
     if not isinstance(env, dict):
         return None
     job_ids = _report_jobs(data)
-    if not job_ids or job_ids != entry.get("job_ids", [entry.get("job_id")]):
+    if not job_ids:
         return None
-    if entry.get("job_id") and job_ids != [entry["job_id"]]:
-        return None
+    for source in (entry, final):
+        if source is None:
+            continue
+        if job_ids != source.get("job_ids", [source.get("job_id")]):
+            return None
+        if source.get("job_id") and job_ids != [source["job_id"]]:
+            return None
     netlist = _json_object(req).get("netlist")
     if not isinstance(netlist, str):
         return None
@@ -537,8 +623,30 @@ def _finished_member(entry: dict, directory: Path, req: Path) -> Path | None:
     return member
 
 
+def _retry_launch(req: Path, job: str, klt_cmd: str, directory: Path, lock_fd: int | None,
+                  wait_for_capacity: int | None) -> None:
+    """Use the configured KLT installation, including a separate CLI virtualenv."""
+    marker = directory / f"launch-{job}.started"
+    if marker.exists():
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    cmd = shlex.split(klt_cmd)
+    executable = shutil.which(cmd[0])
+    python = Path(executable).resolve().with_name("python") if executable else None
+    if cmd[-1] == "klt" and len(cmd) > 1:
+        interpreter = [*cmd[:-1], "python"]
+    else:
+        interpreter = [str(python) if python and python.is_file() else sys.executable]
+    helper = Path(__file__).with_name("klt_retry.py")
+    budget = "" if wait_for_capacity is None else str(wait_for_capacity)
+    result = subprocess.run([*interpreter, str(helper), str(req), job, str(marker), budget],
+                            capture_output=True, text=True, pass_fds=() if lock_fd is None else (lock_fd,))
+    if result.returncode:
+        raise CollectionError(f"{req.name}: cannot retry launch of {job}: {result.stderr[-2000:]}")
+
+
 def _reconcile_job(work: Path, key: str, req: Path, job: str, saved: _SavedJob, klt_cmd: str,
-                   rejected: list[Path], lock_fd: int | None) -> Path | None:
+                   rejected: list[Path], lock_fd: int | None, wait_for_capacity: int | None) -> Path | None:
     """Settle a previously submitted job before any new launch of its request.
 
     Returns the attached report, or ``None`` when a new launch is safe: the job
@@ -554,15 +662,20 @@ def _reconcile_job(work: Path, key: str, req: Path, job: str, saved: _SavedJob, 
         # A pending report or attachment can be mid-promotion after a crash.
         return any(_collected(_json_object(p), job) for p in rejected)
 
-    contexts = _json_object(work / SUBMITTED_INPUTS).get("fleet_contexts", {})
+    contexts = submitted_inputs(work).get("fleet_contexts", {})
     submitted_context = contexts.get(req.name)
     namespace, context = _fleet_context(req)
     if submitted_context and submitted_context != context:
         raise CollectionError(f"{key}: batch fleet context differs from the saved submission for {job}")
     unpublished_namespace = namespace if saved.announced_only and submitted_context == context else ""
-    if spent(_job_status(req, job, klt_cmd, unpublished_namespace)):
+    status = _job_status(req, job, klt_cmd, unpublished_namespace)
+    if spent(status):
         return None
     _require_submitted_inputs(work, key, req, job)
+    if saved.refused and status["state"] == "pending" and not status["terminal"]:
+        if not namespace or submitted_context != context:
+            raise CollectionError(f"{key}: cannot confirm the original fleet for refused job {job}")
+        _retry_launch(req, job, klt_cmd, saved.directory, lock_fd, wait_for_capacity)
     # Reuse the launch output directory so KLT can check its submission receipt.
     pending = saved.directory / "attached.json"
     pending.parent.mkdir(parents=True, exist_ok=True)
@@ -602,7 +715,7 @@ def _recover_pending(work: Path, key: str, req: Path, pending: Path,
 def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
                    recover_batch: bool = True, klt_cmd: str = "klt",
                    validate_report: Callable[[str, Path], None] | None = None,
-                   lock_fd: int | None = None) -> dict[str, Path]:
+                   lock_fd: int | None = None, wait_for_capacity: int | None = None) -> dict[str, Path]:
     """Reuse finished members and attach to previously submitted jobs before any new launch."""
     done = {}
     missing = []
@@ -627,22 +740,27 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
             member = None
             request = req.resolve()
             for batch_set in sets:
-                entry = batch_set.requests.get(request, {})
+                final = None if batch_set.envelope is None else batch_set.envelope.get(request, {})
+                entry = batch_set.requests.get(request, final or {})
                 out = _member_dir(batch_set.directory, entry, req)
                 if not entry and not out.is_dir():
                     continue
                 members.append((out, entry))
-                if batch_set.decided or entry.get("status") in ("pass", "error"):
-                    rejected.append(out / "report.json")
-                if member is not None or batch_set.decided:
+                if final and final != entry:
+                    members.append((out, final))
+                if member is not None:
                     continue
-                candidate = _finished_member(entry, out, req)
+                candidate = _finished_member(entry, final, out, req)
+                if candidate is not None:
+                    _require_submitted_inputs(work, key, req, _report_jobs(_json_object(candidate))[0])
                 if candidate is not None and validate_report:
                     try:
                         validate_report(key, candidate)
                     except CollectionError as exc:
                         print(f"  retry {key}: {exc}", flush=True)
-                        continue
+                        candidate = None
+                if candidate is None and (final is not None or entry.get("status") in ("pass", "error")):
+                    rejected.append(out / "report.json")
                 member = candidate
             pending = work / f"report_{key}.pending.json"
             if member is None and validate_report and _recover_pending(work, key, req, pending, validate_report):
@@ -651,7 +769,8 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
                 continue
             if member is None:
                 for job, saved in _known_jobs(work, key, members).items():
-                    member = _reconcile_job(work, key, req, job, saved, klt_cmd, rejected, lock_fd)
+                    member = _reconcile_job(work, key, req, job, saved, klt_cmd, rejected, lock_fd,
+                                            wait_for_capacity)
                     if member is not None:
                         if validate_report:
                             validate_report(key, member)  # an invalid attachment raises
@@ -696,7 +815,7 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
     if max_in_flight < 1:
         raise CollectionError(f"submit_set: max_in_flight must be >= 1, got {max_in_flight}")
     done = cached_reports(keys_and_requests, work, klt_cmd=klt_cmd,
-                          validate_report=validate_report, lock_fd=lock_fd)
+                          validate_report=validate_report, lock_fd=lock_fd, wait_for_capacity=wait_for_capacity)
     pending = [(key, req) for key, req in keys_and_requests if key not in done]
     if not pending:
         return done

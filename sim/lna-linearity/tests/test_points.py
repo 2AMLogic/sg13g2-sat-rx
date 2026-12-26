@@ -321,8 +321,43 @@ def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, mo
 
 def job_status(cmd, state):
     job = cmd[cmd.index("--job-status") + 1]
-    status = {"job_id": job, "terminal": state != "running", "state": state}
+    status = {"job_id": job, "terminal": state not in ("running", "pending"), "state": state}
     return types.SimpleNamespace(returncode=0, stdout=json.dumps(status))
+
+
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+def test_quarantined_copy_is_recovered_from_finalized_set(tmp_path, monkeypatch, retry_in_flight):
+    plan = plan_v4()
+    a = args(max_in_flight=4)
+    key = "hot.low_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    requests = {key: req}
+
+    def batch(cmd, *, stdout, **kwargs):
+        assert "--batch-set" in cmd
+        out = Path(cmd[cmd.index("-o") + 1])
+        directory = out / req.stem
+        directory.mkdir()
+        (directory / "run.log").write_text("first execution")
+        report = fake_report(plan, key, tmp_path)
+        report["corners"][0]["artifacts"] = {"log": "run.log"}
+        member = directory / "report.json"
+        member.write_text(json.dumps(report))
+        entry = {"request": str(req), "status": "pass", "job_id": key, "job_ids": [key]}
+        manifest = {"schema_version": 1, "requests": [dict(entry, dir=str(directory))]}
+        (out / "set-manifest.json").write_text(json.dumps(manifest))
+        json.dump({"status": "pass", "requests": [dict(entry, exit_code=0, report=str(member))]}, stdout)
+        return types.SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver.subprocess, "run", batch)
+    cached = R.submit_all(plan, requests, tmp_path, "batch", a)[key]
+    cached.write_text("damaged")
+    cached.rename(cached.with_suffix(".bad"))
+    monkeypatch.setattr(R.klt_driver.subprocess, "run", lambda *a, **kw: pytest.fail("unexpected KLT call"))
+    a.max_in_flight = retry_in_flight
+    recovered = R.submit_all(plan, requests, tmp_path, "batch", a)[key]
+    assert recovered == cached
+    assert R.read_unit(recovered)[1] == "first execution"
 
 
 @pytest.mark.parametrize("change", ["generator", "campaign marker"])
@@ -341,6 +376,50 @@ def test_workdir_with_a_submission_is_never_rewritten(tmp_path, monkeypatch, cha
     with pytest.raises(R.CollectionError, match=message):
         R.write_requests(plan, tmp_path, "batch", args())
     assert (tmp_path / "body_vdd-low.low_two.spice").read_bytes() == before
+
+
+def test_submitted_inputs_are_unchanged_on_retry_and_restored_only_by_digest(tmp_path, monkeypatch):
+    plan = plan_v4()
+    a = args()
+    key = "control_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    deck = tmp_path / f"body_{key}.spice"
+    R.klt_driver.record_submission(tmp_path, [req])
+    original = {path: path.read_bytes() for path in (req, deck)}
+    inodes = {path: path.stat().st_ino for path in original}
+    R.write_requests(plan, tmp_path, "batch", a)
+    assert {path: path.stat().st_ino for path in original} == inodes
+
+    for path in original:
+        path.unlink()
+    with monkeypatch.context() as patch:
+        generate = R.body_for_key
+        patch.setattr(R, "body_for_key", lambda *args: generate(*args) + "* changed\n")
+        with pytest.raises(R.CollectionError, match=deck.name):
+            R.write_requests(plan, tmp_path, "batch", a)
+    assert not deck.exists() and not req.exists()
+    R.write_requests(plan, tmp_path, "batch", a)
+    assert {path: path.read_bytes() for path in original} == original
+
+
+def test_short_write_cannot_damage_existing_input(tmp_path, monkeypatch):
+    plan = plan_v4()
+    a = args()
+    R.write_requests(plan, tmp_path, "batch", a)
+    deck = tmp_path / "body_control_two.spice"
+    before = deck.read_bytes()
+    generate = R.body_for_key
+    monkeypatch.setattr(R, "body_for_key", lambda *args: generate(*args) + "* changed\n")
+    write = Path.write_bytes
+
+    def short_write(path, data):
+        write(path, data[:8192])
+        raise OSError("file size limit")
+
+    monkeypatch.setattr(Path, "write_bytes", short_write)
+    with pytest.raises(OSError, match="file size limit"):
+        R.write_requests(plan, tmp_path, "batch", a)
+    assert deck.read_bytes() == before
 
 
 @pytest.mark.parametrize("cached_as", ["report_low_two.json", "set/request_low_two/report.json"])
@@ -387,6 +466,64 @@ def test_cache_requires_a_pass_from_the_same_campaign(tmp_path, max_in_flight):
     ref = json.loads((BENCH / "records" / f"{plan['nominal_repeat_of']}.json").read_text())
     remote["job_id"] = ref["klt_requests"][0]["remote"]["job_id"]  # even a different reference request is ineligible
     rejects(data, "belongs to the nominal reference")
+
+
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+@pytest.mark.parametrize("first_in_flight", [1, 4])
+def test_capacity_returns_for_the_original_staged_job(tmp_path, monkeypatch, first_in_flight, retry_in_flight):
+    monkeypatch.setenv("KLT_BATCH_JOB_BUCKET", "fixture")
+    plan = plan_v4()
+    a = args(klt_cmd="klt", max_in_flight=first_in_flight)
+    key = "vdd-low.low_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    requests = {key: req}
+    calls = []
+
+    def run(cmd, *, stdout=None, stderr=None, **kwargs):
+        if "--job-status" in cmd:
+            calls.append("status")
+            return job_status(cmd, "pending")
+        if "--attach" in cmd:
+            calls.append("attach")
+            assert cmd[-1] == "J1"
+            report = fake_report(plan, key, tmp_path)
+            report["environment"]["remote"]["job_id"] = "J1"
+            log = tmp_path / "run.log"
+            log.write_text("one execution")
+            report["corners"][0]["artifacts"] = {"log": str(log)}
+            json.dump(report, stdout)
+            return types.SimpleNamespace(returncode=0, stderr="")
+        if Path(cmd[1]).name == "klt_retry.py":
+            calls.append("retry")
+            assert cmd[2:4] == [str(req), "J1"]
+            assert cmd[-1] == "600"
+            Path(cmd[4]).touch(exist_ok=False)
+            return types.SimpleNamespace(returncode=0, stderr="")
+        calls.append("submit")
+        error = {"command": "sim", "code": "batch_no_capacity", "message": "capacity wait exhausted"}
+        if "--batch-set" in cmd:
+            out = Path(cmd[cmd.index("-o") + 1])
+            entry = {"request": str(req), "status": "error", "job_id": "J1", "job_ids": ["J1"]}
+            (out / "set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+            # KLT records the ID in the manifest and shard list even when
+            # the error envelope's job_ids list is empty.
+            member = dict(entry, error=error, exit_code=1, job_id=None, job_ids=[],
+                          shards=[{"job_id": "J1", "last_state": "pending"}])
+            json.dump({"status": "error", "requests": [member]}, stdout)
+        else:
+            stderr.write("klt: batch job J1 submitting to s3://<bucket>/jobs/J1\n"
+                         "klt sim: batch job J1: submitted\n")
+            json.dump({"schema_version": 1, "error": error}, stderr, indent=2)
+        return types.SimpleNamespace(returncode=1, stderr="")
+
+    monkeypatch.setattr(R.klt_driver.subprocess, "run", run)
+    with pytest.raises(R.CollectionError, match="batch_no_capacity"):
+        R.submit_all(plan, requests, tmp_path, "batch", a)
+    a.max_in_flight = retry_in_flight
+    report = R.submit_all(plan, requests, tmp_path, "batch", a)[key]
+    assert R.read_unit(report)[1] == "one execution"
+    assert R.submit_all(plan, requests, tmp_path, "batch", a)[key] == report
+    assert calls == ["submit", "status", "retry", "attach"]
 
 
 @pytest.mark.parametrize("retry_in_flight", [1, 4])

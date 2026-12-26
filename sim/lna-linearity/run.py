@@ -34,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from contextlib import contextmanager
 from functools import partial
@@ -251,19 +252,37 @@ def write_requests(plan: dict, work: Path, backend: str, args) -> dict[str, Path
     campaign_id = prepare_campaign(plan, work, backend, args)
     dut_text = DUT_PATH.read_text()
     reqs, files = {}, {}
+    saved = klt_driver.submitted_inputs(work)
     for key in A.request_keys(plan):
         body = work / f"body_{key}.spice"
         files[body] = body_for_key(plan, key, dut_text, campaign_id)
         req = work / f"request_{key}.json"
+        if (req.name in saved) != (body.name in saved):
+            raise CollectionError(f"incomplete submitted digests for {key} in {work}")
         files[req] = json.dumps(klt_request(plan, body.name, backend, args, key), indent=2) + "\n"
         reqs[key] = req
-    if has_submissions(work):
-        changed = sorted(p.name for p, text in files.items() if p.is_file() and p.read_text() != text)
-        if changed:
-            raise CollectionError(f"{work} has submissions, and {', '.join(changed)} would change. "
-                                  "Start in a new workdir.")
-    for path, text in files.items():
-        path.write_text(text)
+    # Check the whole campaign before restoring anything. A missing file can
+    # still be bound to a job, even if its point is omitted on this retry.
+    frozen = has_submissions(work)
+    writes = {}
+    changed = []
+    for path, content in files.items():
+        data = content.encode()
+        existing = path.read_bytes() if path.is_file() else None
+        if ((frozen and existing is not None and existing != data)
+                or (path.name in saved and saved[path.name] != hashlib.sha256(data).hexdigest())):
+            changed.append(path.name)
+        elif existing != data:
+            writes[path] = data
+    if changed:
+        raise CollectionError(f"{work} has submissions, and {', '.join(sorted(changed))} would change. "
+                              "Start in a new workdir.")
+    if writes:
+        with tempfile.TemporaryDirectory(dir=work) as staging:
+            for path, data in writes.items():
+                staged = Path(staging) / path.name
+                staged.write_bytes(data)
+                staged.replace(path)
     return reqs
 
 
@@ -292,7 +311,8 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
                                      wait_for_capacity=args.wait_for_capacity, validate_report=validate,
                                      lock_fd=lock_fd)
     done = klt_driver.cached_reports(list(reqs.items()), work, recover_batch=backend == "batch",
-                                     klt_cmd=args.klt_cmd, validate_report=validate, lock_fd=lock_fd)
+                                     klt_cmd=args.klt_cmd, validate_report=validate, lock_fd=lock_fd,
+                                     wait_for_capacity=args.wait_for_capacity)
     for key, req in reqs.items():
         if key in done:
             continue
@@ -969,7 +989,7 @@ def main(argv=None) -> int:
         PLAN_PATH = Path(args.plan).resolve()
     try:
         return args.fn(args)
-    except (CollectionError, RecordExists) as exc:
+    except (CollectionError, RecordExists, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

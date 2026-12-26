@@ -1,11 +1,13 @@
+from contextlib import contextmanager
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import json
 
 import pytest
 
-from harness import klt_driver as kd
+from harness import klt_driver as kd, klt_retry
 
 
 def test_request_shape_and_options():
@@ -399,6 +401,52 @@ def test_serial_retry_finds_the_job_in_its_submission_receipt(tmp_path, monkeypa
         kd.cached_reports(requests, tmp_path)
     attach = [c for c in calls if "--attach" in c]
     assert len(attach) == 1 and attach[0][attach[0].index("-o") + 1] == str((tmp_path / "out_x").resolve())
+
+
+@pytest.mark.parametrize("state", ["pending", "launched", "running", None])
+def test_retry_launch_checks_klt_inventory_at_dispatch(tmp_path, monkeypatch, state):
+    req = tmp_path / "request.json"
+    req.write_text('{"options": {"timeout_s": 60}}')
+    marker = tmp_path / "launch-J1.started"
+    config = SimpleNamespace(bucket="bucket", jobs_prefix="jobs", provision_script="provision")
+    launches = []
+
+    @contextmanager
+    def guard(check):
+        batch.check = check
+        yield
+
+    def launch(config, job, *, on_phase):
+        # KLT checks admission at the paid dispatch, after the phase is
+        # recorded. A lost acknowledgement must leave the marker in place.
+        on_phase("launching")
+        batch.check()
+        launches.append(job)
+        raise OSError("lost acknowledgement")
+
+    batch = SimpleNamespace(
+        resolve_batch_config=lambda *a, **kw: config,
+        _read_fleet_config=lambda path: {"BATCH_JOB_BUCKET": "bucket", "BATCH_JOBS_PREFIX": "jobs"},
+        _submitted_job_config=lambda cfg, job: cfg, _run_subprocess=None, launch_job=launch)
+    klt = SimpleNamespace(sim_batch=batch, sim_batch_observer=SimpleNamespace(guard_attached_launch=guard),
+                          sim_batch_cancel=SimpleNamespace(withdrawal_state=lambda *a: state))
+    monkeypatch.setitem(sys.modules, "klayout_tools", klt)
+    if state == "pending":
+        with pytest.raises(OSError, match="lost acknowledgement"):
+            klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == ["J1"]
+        assert marker.is_file()
+        with pytest.raises(FileExistsError):
+            klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == ["J1"]
+    elif state is None:
+        with pytest.raises(RuntimeError, match="cannot confirm queued-only"):
+            klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == []
+        assert not marker.exists()
+    else:
+        klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == []
 
 
 @pytest.mark.parametrize("change", ["deck", "unrecorded"])
