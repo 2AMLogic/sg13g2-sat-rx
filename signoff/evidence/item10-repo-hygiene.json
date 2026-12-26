@@ -17,14 +17,14 @@
         "role": "hygiene",
         "path": ".github/scripts/check_evidence_formats.py",
         "passed": true,
-        "content_hash": "sha256:b0e0de37a374ef48de02693840d4304609d4f8cd2cf8c65612de975955cea1b8"
+        "content_hash": "sha256:a380754ef4ce19a9061d69d311465b1e18e3088304b01b259e71b9b57be6af95"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/ci.yml",
         "passed": true,
-        "content_hash": "sha256:ee0747ac68dff9aeab9d892e9a65301f94725e56027f4f502150ece8710b3427"
+        "content_hash": "sha256:476dd0f82dac6678155e878a0ec7eaec0b987a1b229e0c2211899eee8b5f0d27"
       },
       {
         "check": "present",

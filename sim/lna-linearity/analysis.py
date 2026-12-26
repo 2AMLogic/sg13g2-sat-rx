@@ -7,17 +7,91 @@ record. No simulator is needed here.
 
 from __future__ import annotations
 
+import math
+import re
+
 import linearity as L
 
+NOMINAL = "nominal"
+POINT_KEYS = ("name", "process", "temperature_c", "vdd_v")
+POINT_NAME_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+PROCESS_CORNERS = ("hbt_typ", "hbt_bcs", "hbt_wcs")
 CONTROL = "control"
 KINDS = ("two", "one")
 _round = L.roundtrip
 
 
-def request_keys(plan: dict) -> list[str]:
-    """One klt request per (subject, kind): the analytic control and each placement, two-tone and
-    single-tone, every convergence variant inside the request."""
-    return [f"{who}_{k}" for who in [CONTROL] + [p["name"] for p in plan["placements"]] for k in KINDS]
+def plan_points(plan: dict) -> list[dict]:
+    """The declared PVT points. A plan without ``points`` (versions 1-3) has one: its nominal."""
+    return plan["points"] if "points" in plan else [{"name": NOMINAL, **plan["nominal"]}]
+
+
+def point_problems(plan: dict) -> list[str]:
+    """Malformed or duplicate declared points (the ``check-plan`` gate for ``points``)."""
+    if "points" not in plan and plan.get("plan_version", 1) in (1, 2, 3):
+        return []
+    pts = plan.get("points")
+    if not (isinstance(pts, list) and pts):
+        return ["points must be a non-empty list"]
+    out: list[str] = []
+    names: set[str] = set()
+    corners: set[tuple] = set()
+    for i, pt in enumerate(pts):
+        where = f"points[{i}]"
+        if not isinstance(pt, dict) or set(pt) != set(POINT_KEYS):
+            out.append(f"{where}: must be an object with exactly the keys {', '.join(POINT_KEYS)}")
+            continue
+        name = pt["name"]
+        if not (isinstance(name, str) and POINT_NAME_RE.fullmatch(name)):
+            out.append(f"{where}: name {name!r} must be lower-case words joined by '-'")
+            continue
+        bad = []
+        if pt["process"] not in PROCESS_CORNERS:
+            bad.append(f"process {pt['process']!r} is not one of {', '.join(PROCESS_CORNERS)}")
+        for key in ("temperature_c", "vdd_v"):
+            v = pt[key]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                bad.append(f"{key} {v!r} is not a finite number")
+            elif key == "vdd_v" and v <= 0:
+                bad.append(f"vdd_v {v!r} is not positive")
+        if name in names:
+            bad.append(f"duplicate name {name!r}")
+        names.add(name)
+        if not bad:
+            corner = (pt["process"], float(pt["temperature_c"]), float(pt["vdd_v"]))
+            if corner in corners:
+                bad.append(f"duplicate PVT point {corner}")
+            corners.add(corner)
+        out += [f"{where} ({name}): {b}" for b in bad]
+    first = pts[0] if isinstance(pts[0], dict) else {}
+    if first.get("name") != NOMINAL or any(first.get(k) != plan["nominal"][k] for k in POINT_KEYS[1:]):
+        out.append("points[0] must be named 'nominal' and repeat the plan's nominal block")
+    return out
+
+
+def point_key(name: str, base: str) -> str:
+    """Request key of one point. Nominal keys are the single-point keys, unchanged."""
+    return base if name == NOMINAL else f"{name}.{base}"
+
+
+def placement_keys(plan: dict) -> list[str]:
+    return [f"{p['name']}_{k}" for p in plan["placements"] for k in KINDS]
+
+
+def request_keys(plan: dict, omitted: dict | None = None) -> list[str]:
+    """One klt request per (subject, kind): the analytic control (corner independent, once per
+    campaign) and each placement at each declared point, two-tone and single-tone, every
+    convergence variant inside the request. ``omitted`` points have no requests."""
+    keys = [f"{CONTROL}_{k}" for k in KINDS]
+    for pt in plan_points(plan):
+        if pt["name"] not in (omitted or {}):
+            keys += [point_key(pt["name"], b) for b in placement_keys(plan)]
+    return keys
+
+
+def point_of_key(plan: dict, key: str) -> dict:
+    name = key.split(".", 1)[0] if "." in key else NOMINAL
+    return next(p for p in plan_points(plan) if p["name"] == name)
 
 
 def control_placement(plan: dict) -> dict:
@@ -25,7 +99,8 @@ def control_placement(plan: dict) -> dict:
 
 
 def split_key(key: str) -> tuple[str, str]:
-    who, kind = key.rsplit("_", 1)
+    """(subject, kind) of a request key; the point prefix, if any, is dropped."""
+    who, kind = key.split(".", 1)[-1].rsplit("_", 1)
     return who, kind
 
 
@@ -81,11 +156,94 @@ def assess_target(kind: str, result: dict, target: float, conv_delta_db: float) 
     return {"verdict": "not_determined", "target_dbm": target}
 
 
-def analyze(plan: dict, texts: dict[str, str]) -> dict:
-    """Everything the record publishes, from the raw logs."""
+def analyze(plan: dict, texts: dict[str, str], omitted: dict[str, str] | None = None) -> dict:
+    """Everything the record publishes, from the raw logs.
+
+    ``placements`` / ``rows`` are the nominal point. A plan with ``points`` adds ``points``
+    (every other declared point: its results, or the stated reason it has none) and ``worst``.
+    """
+    out = analyze_point(plan, texts)
+    if "points" not in plan:
+        return out
+    omitted = omitted or {}
+    declared = [p["name"] for p in plan_points(plan)]
+    for name, reason in omitted.items():
+        if name == NOMINAL or name not in declared:
+            out["problems"].append(f"cannot omit point {name!r}: not a declared off-nominal point")
+        elif not str(reason).strip():
+            out["problems"].append(f"point {name}: omitted without a stated reason")
+    if out["problems"]:
+        return out
+    points = {}
+    for pt in plan_points(plan)[1:]:
+        name = pt["name"]
+        corner = {k: pt[k] for k in POINT_KEYS[1:]}
+        if name in omitted:
+            points[name] = {"corner": corner, "not_collected": omitted[name]}
+            continue
+        sub = {k: texts[k] for k in (f"{CONTROL}_{k}" for k in KINDS)}
+        sub.update({b: texts[point_key(name, b)] for b in placement_keys(plan) if point_key(name, b) in texts})
+        res = analyze_point(plan, sub)
+        if res["problems"]:
+            out["problems"] += [f"point {name}: {p}" for p in res["problems"]]
+            continue
+        points[name] = {"corner": corner, "placements": res["placements"], "rows": res["rows"]}
+    if not out["problems"]:
+        out["points"] = points
+        out["worst"] = worst_summary(out["placements"], points)
+    return out
+
+
+def worst_summary(nominal: dict, points: dict) -> dict:
+    """Worst declared point per quantity, over every point and placement. A value is compared
+    only with values and a lower bound only with lower bounds; neither is turned into the other."""
+    rank = {"fails": 0, "marginal": 1, "not_determined": 2, "meets": 3}
+    every = {NOMINAL: {"placements": nominal}, **points}
+    out = {}
+    for kind, vkey in (("iip3", "iip3_dbm"), ("p1db", "p1db_in_dbm")):
+        values, bounds, none, verdicts = [], [], [], []
+        for name, pt in every.items():
+            for pl, entry in (pt.get("placements") or {}).items():
+                fin, res = entry["final"][kind], entry["results"][kind]
+                at = {"point": name, "placement": pl}
+                verdicts.append(fin["assessment"]["verdict"])
+                if fin["status"] == "ok":
+                    values.append(dict(at, value_dbm=res[vkey], verdict=fin["assessment"]["verdict"]))
+                elif fin["status"] == "bounded":
+                    bounds.append(dict(at, greater_than_dbm=res["p1db_in_dbm_gt"]))
+                else:
+                    none.append(dict(at, status=fin["status"]))
+        out[kind] = {"lowest_value": min(values, key=lambda v: v["value_dbm"]) if values else None,
+                     "lowest_bound": min(bounds, key=lambda v: v["greater_than_dbm"]) if bounds else None,
+                     "n_values": len(values), "n_bounds": len(bounds), "without_number": none,
+                     "worst_verdict": min(verdicts, key=lambda v: rank[v]),
+                     "not_collected": sorted(n for n, p in points.items() if "not_collected" in p)}
+    return out
+
+
+def nominal_repeat(plan: dict, ref_id: str, ref_placements: dict, placements: dict) -> dict:
+    """The repeated nominal point against an earlier record, at the plan's convergence tolerances."""
+    out = {"record": ref_id, "placements": {}}
+    for name, entry in placements.items():
+        row = {}
+        for kind, vkey, tol in (("iip3", "iip3_dbm", "iip3_tol_db"), ("p1db", "p1db_in_dbm", "p1db_tol_db")):
+            old, new = ref_placements[name]["results"][kind], entry["results"][kind]
+            olds, news = ref_placements[name]["final"][kind]["status"], entry["final"][kind]["status"]
+            key = "p1db_in_dbm_gt" if news == "bounded" else vkey
+            delta = new[key] - old[key] if olds == news and news in ("ok", "bounded") else None
+            row[kind] = {"reference_status": olds, "status": news, "delta_db": delta,
+                         "tol_db": plan["convergence"][tol],
+                         "agrees": olds == news and (delta is None or abs(delta) <= plan["convergence"][tol])}
+        out["placements"][name] = row
+    out["agrees"] = all(r["agrees"] for p in out["placements"].values() for r in p.values())
+    return out
+
+
+def analyze_point(plan: dict, texts: dict[str, str]) -> dict:
+    """One point's verdicts from its logs under the single-point keys."""
     problems: list[str] = []
     summ: dict[str, list[dict]] = {}
-    for key in request_keys(plan):
+    for key in [f"{CONTROL}_{k}" for k in KINDS] + placement_keys(plan):
         if key not in texts:
             problems.append(f"{key}: no log")
             continue

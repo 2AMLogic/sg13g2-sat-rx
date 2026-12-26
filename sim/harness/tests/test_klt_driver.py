@@ -1,8 +1,13 @@
+from contextlib import contextmanager
+from pathlib import Path
+import sys
 from types import SimpleNamespace
+
+import json
 
 import pytest
 
-from harness import klt_driver as kd
+from harness import klt_driver as kd, klt_retry
 
 
 def test_request_shape_and_options():
@@ -224,6 +229,14 @@ def test_klt_client_version_survives_a_command_that_is_not_on_path():
     assert kd.klt_client_version("no-such-klt-on-this-host").startswith("unavailable (")
 
 
+@pytest.mark.parametrize("version, supported", [
+    ("0.10.1", False), ("0.10.2.dev1+gdeadbeef", False), ("unknown", False), (None, False),
+    ("0.10.2", True), ("0.10.12", True), ("0.10.13.dev24+gb7b6c5dbee44", True),
+])
+def test_per_job_log_retention_version(version, supported):
+    assert (kd.log_retention_client_problem(version) is None) == supported
+
+
 def _set_env(tmp_path, keys, *, statuses=None, missing=()):
     """An aggregate --batch-set envelope with one member report per key."""
     statuses = statuses or {}
@@ -254,6 +267,251 @@ def _set_requests(tmp_path, keys):
     return out
 
 
+@pytest.mark.parametrize("state,terminal,retry", [
+    ("running", False, False), ("done", True, False), ("failed", True, True), ("timeout", True, True),
+])
+def test_attach_failure_needs_confirmed_terminal_failure_before_resubmission(
+        tmp_path, monkeypatch, state, terminal, retry):
+    import json
+    requests = _set_requests(tmp_path, ["x"])
+    req = requests[0][1]
+    (tmp_path / "set").mkdir()
+    # Interruption between KLT persisting job_ids and updating the scalar job_id.
+    entry = {"request": str(req), "status": "running", "job_id": None, "job_ids": ["saved-1"]}
+    manifest = tmp_path / "set/set-manifest.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+    req.write_text('{"netlist": "body.spice"}')
+    (tmp_path / "body.spice").write_text("* submitted\n")
+    kd.record_submission(tmp_path, [req])
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if "--attach" in cmd:
+            return SimpleNamespace(returncode=1, stderr="poll failed")
+        assert "--job-status" in cmd
+        status = {"job_id": "saved-1", "terminal": terminal, "state": state}
+        return SimpleNamespace(returncode=0, stdout=json.dumps(status))
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    if retry:
+        assert kd.cached_reports(requests, tmp_path) == {}
+    else:
+        with pytest.raises(kd.CollectionError, match="poll failed"):
+            kd.submit_set(requests, tmp_path)
+    assert calls[0][3:5] == ["--job-status", "saved-1"]
+    if state in ("failed", "timeout"):
+        assert len(calls) == 1  # a failed job is never attached to
+    else:
+        assert calls[1][-2:] == ["--attach", "saved-1"]
+        assert calls[2][3:5] == ["--job-status", "saved-1"]
+    assert manifest.is_file()
+
+
+def _job_fleet(monkeypatch, state, job="saved-1"):
+    """Stub klt: one known job in *state*; records every call."""
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if "--job-status" in cmd:
+            status = {"job_id": job, "terminal": state != "running", "state": state}
+            return SimpleNamespace(returncode=0, stdout=json.dumps(status))
+        return SimpleNamespace(returncode=4, stderr="batch_poll_timeout")
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    return calls
+
+
+def _timed_out_member(tmp_path):
+    """A completed envelope whose member only records that the client stopped polling."""
+    requests = _set_requests(tmp_path, ["x"])
+    req = requests[0][1]
+    req.write_text('{"netlist": "body.spice"}')
+    (tmp_path / "body.spice").write_text("* submitted\n")
+    kd.record_submission(tmp_path, [req])
+    member = tmp_path / "set" / req.stem
+    member.mkdir(parents=True)
+    (member / "batch-receipt.json").write_text('{"job_id": "saved-1"}')
+    (member / "report.json").write_text(json.dumps({
+        "status": "error", "environment": {"remote": {"job_id": "saved-1", "state": "running"}},
+        "corners": [{"status": "error", "diagnostics": [{"code": "batch_poll_timeout"}]}]}))
+    entry = {"request": str(req), "status": "error", "job_id": "saved-1", "job_ids": ["saved-1"]}
+    (tmp_path / "set/set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+    (tmp_path / "set-report.json").write_text(json.dumps({"status": "error", "requests": [entry]}))
+    return requests
+
+
+@pytest.mark.parametrize("state", ["running", "done"])
+def test_completed_envelope_with_an_uncollected_job_attaches_instead_of_launching(tmp_path, monkeypatch, state):
+    requests = _timed_out_member(tmp_path)
+    calls = _job_fleet(monkeypatch, state)
+    with pytest.raises(kd.CollectionError, match="batch_poll_timeout"):
+        kd.submit_set(requests, tmp_path)
+    assert [c for c in calls if "--attach" in c] and not [c for c in calls if "--batch-set" in c]
+
+
+def test_omitted_request_keeps_its_staged_job_across_later_sets(tmp_path, monkeypatch):
+    hot, warm, nominal = _set_requests(tmp_path, ["hot.low_two", "warm", "nominal"])
+    launches = []
+    recovered = []
+
+    def run(cmd, *, stdout=None, **kw):
+        if "--job-status" in cmd:
+            recovered.append(cmd[-3:])
+            return SimpleNamespace(returncode=0, stdout='{"job_id":"J1","state":"running","terminal":false}')
+        out = Path(cmd[cmd.index("-o") + 1])
+        if "--attach" in cmd:
+            assert cmd[2] == str(hot[1]) and cmd[-1] == "J1"
+            assert out == launches[0][1] / hot[1].stem
+            json.dump({"status": "pass", "corners": [{}],
+                       "environment": {"remote": {"job_id": "J1"}}}, stdout)
+            return SimpleNamespace(returncode=0, stderr="")
+        request, = cmd[3:cmd.index("--backend")]
+        launches.append((Path(request), out))
+        member_dir = out / Path(request).stem
+        member_dir.mkdir()
+        failed = request == str(hot[1])
+        status = "error" if failed else "pass"
+        entry = {"request": request, "dir": str(member_dir), "status": status,
+                 "exit_code": int(failed), "job_id": "J1" if failed else None,
+                 "job_ids": ["J1"] if failed else []}
+        (out / "set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+        if failed:
+            entry["error"] = {"code": "batch_no_capacity"}
+        else:
+            report = member_dir / "report.json"
+            report.write_text('{"status":"pass","corners":[{}]}')
+            entry["report"] = str(report)
+        json.dump({"status": status, "requests": [entry]}, stdout)
+        return SimpleNamespace(returncode=int(failed), stderr="")
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    with pytest.raises(kd.CollectionError, match="batch_no_capacity"):
+        kd.submit_set([hot], tmp_path)
+    for other in (warm, nominal):
+        assert set(kd.submit_set([other], tmp_path)) == {other[0]}
+    assert recovered == []
+    reports = kd.submit_set([hot, warm, nominal], tmp_path)
+    assert recovered == [["J1", "--format", "json"]]
+    assert [req for req, _ in launches] == [hot[1], warm[1], nominal[1]]
+    assert len({out for _, out in launches}) == 3
+    assert json.loads(reports[hot[0]].read_text())["environment"]["remote"]["job_id"] == "J1"
+
+
+def test_serial_retry_finds_the_job_in_its_submission_receipt(tmp_path, monkeypatch):
+    requests = _set_requests(tmp_path, ["x"])
+    kd.record_submission(tmp_path, [requests[0][1]])
+    (tmp_path / "out_x").mkdir()
+    (tmp_path / "out_x/batch-receipt.json").write_text('{"job_id": "saved-1"}')
+    calls = _job_fleet(monkeypatch, "running")
+    with pytest.raises(kd.CollectionError, match="batch_poll_timeout"):
+        kd.cached_reports(requests, tmp_path)
+    attach = [c for c in calls if "--attach" in c]
+    assert len(attach) == 1 and attach[0][attach[0].index("-o") + 1] == str((tmp_path / "out_x").resolve())
+
+
+@pytest.mark.parametrize("condition", ["lost acknowledgement", "receipt", "unknown prior status", "running prior job"])
+def test_not_launched_history_never_dispatches_with_uncertain_or_existing_work(tmp_path, monkeypatch, condition):
+    monkeypatch.setenv("KLT_BATCH_JOB_BUCKET", "fixture")
+    requests = _set_requests(tmp_path, ["x"])
+    req = requests[0][1]
+    kd.record_submission(tmp_path, [req])
+    directory = tmp_path / "set" / req.stem
+    directory.mkdir(parents=True)
+    entry = {"request": str(req), "status": "error", "error": {"code": "not_launched"},
+             "job_ids": ["J2", "J1"], "job_id": None,
+             "shards": [{"job_id": "J1", "last_state": "cancelled"}, {"job_id": "J2", "last_state": "pending"}]}
+    (tmp_path / "set/set-report.json").write_text(json.dumps({"requests": [entry]}))
+    if condition == "lost acknowledgement":
+        (directory / "launch-J2.started").touch()
+    if condition == "receipt":
+        (directory / "batch-receipt.json").write_text('{"job_id":"J2"}')
+    attached = []
+
+    def run(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            job = cmd[cmd.index("--job-status") + 1]
+            if job == "J1" and condition == "unknown prior status":
+                return SimpleNamespace(returncode=1, stderr="status unavailable")
+            prior_state = "running" if condition == "running prior job" else "cancelled"
+            state = prior_state if job == "J1" else "pending"
+            return SimpleNamespace(returncode=0, stdout=json.dumps({
+                "job_id": job, "state": state, "terminal": state == "cancelled"}))
+        assert cmd[-2] == "--attach", f"unexpected dispatch: {cmd}"
+        attached.append(cmd[-1])
+        json.dump({"status": "pass", "corners": [{}], "environment": {"remote": {"job_id": cmd[-1]}}}, stdout)
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    if condition == "unknown prior status":
+        with pytest.raises(kd.CollectionError, match="cannot confirm batch status"):
+            kd.cached_reports(requests, tmp_path)
+        assert not attached
+    else:
+        assert kd.cached_reports(requests, tmp_path) == {"x": tmp_path / "report_x.json"}
+        assert attached == ["J1" if condition == "running prior job" else "J2"]
+
+
+@pytest.mark.parametrize("state", ["pending", "launched", "running", None])
+def test_retry_launch_checks_klt_inventory_at_dispatch(tmp_path, monkeypatch, state):
+    req = tmp_path / "request.json"
+    req.write_text('{"options": {"timeout_s": 60}}')
+    marker = tmp_path / "launch-J1.started"
+    config = SimpleNamespace(bucket="bucket", jobs_prefix="jobs", provision_script="provision")
+    launches = []
+
+    @contextmanager
+    def guard(check):
+        batch.check = check
+        yield
+
+    def launch(config, job, *, on_phase):
+        # KLT checks admission at the paid dispatch, after the phase is
+        # recorded. A lost acknowledgement must leave the marker in place.
+        on_phase("launching")
+        batch.check()
+        launches.append(job)
+        raise OSError("lost acknowledgement")
+
+    batch = SimpleNamespace(
+        resolve_batch_config=lambda *a, **kw: config,
+        _read_fleet_config=lambda path: {"BATCH_JOB_BUCKET": "bucket", "BATCH_JOBS_PREFIX": "jobs"},
+        _submitted_job_config=lambda cfg, job: cfg, _run_subprocess=None, launch_job=launch)
+    klt = SimpleNamespace(sim_batch=batch, sim_batch_observer=SimpleNamespace(guard_attached_launch=guard),
+                          sim_batch_cancel=SimpleNamespace(withdrawal_state=lambda *a: state))
+    monkeypatch.setitem(sys.modules, "klayout_tools", klt)
+    if state == "pending":
+        with pytest.raises(OSError, match="lost acknowledgement"):
+            klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == ["J1"]
+        assert marker.is_file()
+        with pytest.raises(FileExistsError):
+            klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == ["J1"]
+    elif state is None:
+        with pytest.raises(RuntimeError, match="cannot confirm queued-only"):
+            klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == []
+        assert not marker.exists()
+    else:
+        klt_retry.retry_launch(req, "J1", marker, 600)
+        assert launches == []
+
+
+@pytest.mark.parametrize("change", ["deck", "unrecorded"])
+def test_live_job_is_not_attached_to_inputs_it_was_not_submitted_with(tmp_path, monkeypatch, change):
+    requests = _timed_out_member(tmp_path)
+    if change == "deck":
+        (tmp_path / "body.spice").write_text("* rewritten\n")
+    else:
+        (tmp_path / kd.SUBMITTED_INPUTS).unlink()
+    calls = _job_fleet(monkeypatch, "running")
+    with pytest.raises(kd.CollectionError, match="not bound to the submitted"):
+        kd.submit_set(requests, tmp_path)
+    assert all("--job-status" in c for c in calls)
+
+
 def test_submit_set_copies_every_member_report_into_the_workdir(tmp_path, monkeypatch):
     import json
     keys = ["a__2.250v", "b__2.500v"]
@@ -270,6 +528,32 @@ def test_submit_set_copies_every_member_report_into_the_workdir(tmp_path, monkey
     assert cmd[cmd.index("--max-in-flight") + 1] == "2"
     assert cmd[cmd.index("--capacity-retries") + 1] == "3"
     assert cmd[cmd.index("--wait-for-capacity") + 1] == "600"
+
+
+@pytest.mark.parametrize("legacy_copy", [False, True])
+def test_batch_cache_keeps_each_members_relative_artifacts_on_resume(tmp_path, monkeypatch, legacy_copy):
+    import json
+    keys = ["low_two", "vdd-low.low_two"]
+    measurements = ["iip3 = -8.58", "iip3 = -14.79"]
+    requests = _set_requests(tmp_path, keys)
+    env = _set_env(tmp_path, keys)
+    for key, entry, measurement in zip(keys, env["requests"], measurements):
+        member = Path(entry["report"])
+        (member.parent / "ngspice.log").write_text(measurement)
+        corner = {"process": "hbt_typ", "temperature_c": 27, "artifacts": {"log": "ngspice.log"}}
+        member.write_text(json.dumps({"corners": [corner]}))
+        if legacy_copy:
+            (tmp_path / f"report_{key}.json").write_bytes(member.read_bytes())
+        entry["report"] = str(member.relative_to(tmp_path))
+    # The top-level name exists and even contains a valid measurement.
+    (tmp_path / "ngspice.log").write_text(measurements[0])
+    calls = _fake_run(monkeypatch, 0, json.dumps(env))
+    for attempt in range(2):
+        reports = kd.submit_set(requests, tmp_path)
+        assert [kd.read_unit(reports[key])[1] for key in keys] == measurements
+        if attempt == 0:
+            (tmp_path / "ngspice.log").unlink()
+    assert len(calls) == (0 if legacy_copy else 1)
 
 
 def test_submit_set_skips_requests_whose_report_is_already_complete(tmp_path, monkeypatch):
@@ -312,6 +596,15 @@ def test_submit_set_missing_envelope_entry_is_a_failure(tmp_path, monkeypatch):
     _fake_run(monkeypatch, 0, json.dumps(env))
     with pytest.raises(kd.CollectionError, match="no envelope entry for b"):
         kd.submit_set(_set_requests(tmp_path, keys), tmp_path, max_in_flight=2)
+
+
+def test_unsuccessful_set_with_only_passing_members_cannot_be_reused(tmp_path, monkeypatch):
+    import json
+    keys = ["a", "b"]
+    _fake_run(monkeypatch, 4, json.dumps(_set_env(tmp_path, keys)))
+    with pytest.raises(kd.CollectionError, match="contradicts passing members"):
+        kd.submit_set(_set_requests(tmp_path, keys), tmp_path, validate_report=lambda key, path: None)
+    assert not list(tmp_path.glob("report_*.json"))
 
 
 def test_submit_set_unusable_envelope_raises(tmp_path, monkeypatch):

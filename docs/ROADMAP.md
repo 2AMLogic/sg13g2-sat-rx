@@ -61,8 +61,11 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   stored objects live-verified against the artifact store (#230). Linearity
   was re-run at the nominal corner only (#273,
   `sim/lna-linearity/records/20261116-020942-22340f5.md`: IIP3 -8.58 / -8.18 /
-  -6.45 dBm low/mid/high against the -15 dBm target; P1dB still only bounded;
-  no corner dependence established). The headroom and match-tradeoff records
+  -6.45 dBm low/mid/high against the -15 dBm target; P1dB still only
+  bounded). A nine-point process/supply/temperature declaration and the
+  per-point bench are committed (#399, `plan-v4`), but its 56-request
+  campaign has not completed on the batch fleet, so corner dependence is
+  still not established. The headroom and match-tradeoff records
   describe the pre-#79 core by recorded disposition (`design/lna_stage1.md`).
 - **LNA headroom** (`sim/lna-headroom`): variant C08 buys +10 dB
   input-referred stress-free headroom for 4.4 dB gain and about 0.06 dB NF;
