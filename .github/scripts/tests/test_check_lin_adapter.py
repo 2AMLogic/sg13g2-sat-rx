@@ -82,8 +82,9 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
         rep = {"status": "pass", "corners": [corner], "environment": {
             "engine": "ngspice", "engine_version": "46", **FAKES.model_environment(),
             "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
-            "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{key}", "runner_compatibility": "match"}},
-            "provenance": {"klt_version": "test"}}
+            "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{key}",
+                       "runner_compatibility": "match", "client_klt_version": "0.10.2"}},
+            "provenance": {"klt_version": "0.10.2"}}
         (work / f"report_{key}.json").write_text(json.dumps(rep))
         reports[key] = rep
     saved = (R.RECORDS, R.LOGS, R.SNAPS, R.plan_provenance, R.dirty_code, R.PLAN_PATH)
@@ -578,6 +579,13 @@ class MultiPointRecord(Base):
         report = self.snap / "report_hot.low_two.json"
         edit_json(report, lambda d: d["corners"][0]["diagnostics"].append({"code": "engine_log_not_retained"}))
         self.assertFails("engine_log_not_retained")
+
+    def test_empty_diagnostics_from_old_installer_cannot_establish_retention(self):
+        def old_client(report):
+            report["environment"]["remote"]["client_klt_version"] = report["provenance"]["klt_version"] = "0.10.0"
+
+        edit_json(self.snap / "report_hot.low_two.json", old_client)
+        self.assertFails("per-job engine log retention")
 
     def test_failed_execution_in_frozen_report(self):
         report = self.snap / "report_low_two.json"

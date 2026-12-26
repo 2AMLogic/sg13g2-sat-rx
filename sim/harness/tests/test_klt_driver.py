@@ -229,6 +229,14 @@ def test_klt_client_version_survives_a_command_that_is_not_on_path():
     assert kd.klt_client_version("no-such-klt-on-this-host").startswith("unavailable (")
 
 
+@pytest.mark.parametrize("version, supported", [
+    ("0.10.1", False), ("0.10.2.dev1+gdeadbeef", False), ("unknown", False), (None, False),
+    ("0.10.2", True), ("0.10.12", True), ("0.10.13.dev24+gb7b6c5dbee44", True),
+])
+def test_per_job_log_retention_version(version, supported):
+    assert (kd.log_retention_client_problem(version) is None) == supported
+
+
 def _set_env(tmp_path, keys, *, statuses=None, missing=()):
     """An aggregate --batch-set envelope with one member report per key."""
     statuses = statuses or {}

@@ -267,6 +267,10 @@ class CornerLogError(CollectionError):
     """A local log is unavailable or incomplete. The fleet may still hold a good copy."""
 
 
+class UnretainedLogError(CollectionError):
+    """The client confirmed that this job did not return its log."""
+
+
 def _json_object(path: Path) -> dict:
     try:
         data = json.loads(path.read_bytes())
@@ -454,7 +458,10 @@ def _report_jobs(data: dict) -> list[str]:
         return []
     fleet = remote.get("fleet")
     jobs = fleet if isinstance(fleet, list) else [remote]
-    return [job["job_id"] for job in jobs if isinstance(job, dict) and job.get("job_id")]
+    ids = [job["job_id"] for job in jobs if isinstance(job, dict) and job.get("job_id")]
+    if any(not isinstance(job, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", job) for job in ids):
+        raise CollectionError("invalid job ID in batch report")
+    return ids
 
 
 def _collected_jobs(data: dict) -> list[str]:
@@ -463,9 +470,63 @@ def _collected_jobs(data: dict) -> list[str]:
     if not isinstance(corners, list) or not corners or not all(isinstance(c, dict) for c in corners):
         return []
     unfinished = {"batch_poll_timeout", "batch_job_interrupted"}
-    if any(isinstance(d, dict) and d.get("code") in unfinished for c in corners for d in c.get("diagnostics") or []):
+    diagnostics = [c.get("diagnostics", []) for c in corners]
+    if any(not isinstance(items, list) for items in diagnostics):
+        return []
+    if any(isinstance(d, dict) and d.get("code") in unfinished for items in diagnostics for d in items):
         return []
     return _report_jobs(data)
+
+
+def validate_for_promotion(work: Path, key: str, report: Path, validate: Callable[[str, Path], None]) -> None:
+    """Keep retrievable results in place. Archive a definitive rejection under its execution ID."""
+    try:
+        validate(key, report)
+    except CornerLogError:
+        raise
+    except CollectionError:
+        _archive_rejection(work, key, report)
+        raise
+
+
+def _archive_rejection(work: Path, key: str, report: Path) -> None:
+    jobs = _collected_jobs(_json_object(report))
+    if len(jobs) == 1:
+        directory = work / "rejected-jobs" / key
+        directory.mkdir(parents=True, exist_ok=True)
+        report.replace(directory / f"{jobs[0]}.json")
+    else:
+        # An incomplete response is useful for diagnosis but cannot retire a job.
+        report.replace(work / f"report_{key}.rejected.json")
+
+
+def _rejected_jobs(work: Path, key: str, validate: Callable[[str, Path], None] | None) -> set[str]:
+    """Read each job's rejection before considering any older cached copy of its result."""
+    jobs = set()
+    for path in (work / "rejected-jobs" / key).glob("*.json"):
+        if _collected_jobs(_json_object(path)) != [path.stem]:
+            raise CollectionError(f"{key}: invalid job identity in archived rejection {path}")
+        jobs.add(path.stem)
+    if validate:
+        for suffix in ("rejected", "failed"):
+            # Older serial rejections and nonzero client exits may carry a
+            # complete execution result. A poll/transport failure cannot retire it.
+            report = work / f"report_{key}.{suffix}.json"
+            completed = _collected_jobs(_json_object(report))
+            if len(completed) != 1:
+                continue
+            try:
+                validate(key, report)
+            except CornerLogError:
+                continue
+            except CollectionError as exc:
+                # A client error can precede an otherwise successful job.
+                # Only its explicit artifact verdict retires a nonzero exit.
+                if suffix == "failed" and not isinstance(exc, UnretainedLogError):
+                    continue
+                _archive_rejection(work, key, report)
+                jobs.update(completed)
+    return jobs
 
 
 @dataclass(frozen=True)
@@ -622,13 +683,7 @@ def _finished_member(entry: dict, final: dict | None, directory: Path, req: Path
     body = req.parent / netlist
     if not body.is_file() or env.get("netlist_sha256") != sha256_file(body):
         return None
-    for corner in corners:
-        if corner.get("status") != "pass":
-            return None
-        log = corner_log_path(corner, member)
-        if log is None or not log.is_file():
-            return None
-    return member
+    return member if all(c.get("status") == "pass" for c in corners) else None
 
 
 def _retry_launch(req: Path, job: str, klt_cmd: str, directory: Path, lock_fd: int | None,
@@ -654,7 +709,8 @@ def _retry_launch(req: Path, job: str, klt_cmd: str, directory: Path, lock_fd: i
 
 
 def _reconcile_jobs(work: Path, key: str, req: Path, jobs: dict[str, _SavedJob], klt_cmd: str,
-                    rejected: set[str], lock_fd: int | None, wait_for_capacity: int | None) -> Path | None:
+                    rejected: set[str], lock_fd: int | None, wait_for_capacity: int | None,
+                    validate: Callable[[str, Path], None] | None) -> Path | None:
     """Recover a retained result or a live job before considering any paid launch."""
     def spent(job: str, status: dict) -> bool:
         if not status["terminal"]:
@@ -709,35 +765,43 @@ def _reconcile_jobs(work: Path, key: str, req: Path, jobs: dict[str, _SavedJob],
         data = _json_object(pending)
         env = data.get("environment")
         remote = env.get("remote") if isinstance(env, dict) else None
-        if data.get("status") != "pass" or not isinstance(remote, dict) or remote.get("job_id") != job:
+        if not isinstance(remote, dict) or remote.get("job_id") != job:
+            raise CollectionError(f"{key}: expected a report for attached job {job}")
+        if validate:
+            validate_for_promotion(work, key, pending, validate)
+        if data.get("status") != "pass":
             raise CollectionError(f"{key}: expected a passing report for attached job {job}")
         return pending
     return None
 
 
 def _recover_pending(work: Path, key: str, req: Path, pending: Path,
-                     validate: Callable[[str, Path], None]) -> bool:
+                     validate: Callable[[str, Path], None], rejected: set[str]) -> bool:
     """Re-run the serial acceptance gate after an interruption before the atomic rename."""
     data = _json_object(pending)
     jobs = _report_jobs(data)
-    if data.get("status") != "pass" or len(jobs) != 1:
+    if data.get("status") != "pass" or len(jobs) != 1 or jobs[0] in rejected:
         return False
     _require_submitted_inputs(work, key, req, jobs[0])
     try:
         validate(key, pending)
-    except CollectionError:
+    except CornerLogError:
         # The client may have stopped before copying every artifact. Attach
         # to the saved job for a complete result instead of launching again.
+        return False
+    except CollectionError:
+        rejected.update(_collected_jobs(data))
+        _archive_rejection(work, key, pending)
         return False
     return True
 
 
 def _recover_result(work: Path, key: str, req: Path, sets: list[_BatchSet],
                     validate: Callable[[str, Path], None] | None, klt_cmd: str,
-                    lock_fd: int | None, wait_for_capacity: int | None) -> Path | None:
+                    lock_fd: int | None, wait_for_capacity: int | None, archived: set[str]) -> Path | None:
     """Use a validated local result first. Reconcile all attempts if the result needs retrieval."""
     members = []
-    rejected: set[str] = set()
+    rejected = set(archived)
     request = req.resolve()
     for batch_set in sets:
         final = None if batch_set.envelope is None else batch_set.envelope.get(request, {})
@@ -751,7 +815,10 @@ def _recover_result(work: Path, key: str, req: Path, sets: list[_BatchSet],
         candidate = _finished_member(entry, final, out, req, rejected)
         if candidate is None:
             continue
-        member_jobs = _report_jobs(_json_object(candidate))
+        data = _json_object(candidate)
+        member_jobs = _report_jobs(data)
+        if rejected.intersection(member_jobs):
+            continue
         _require_submitted_inputs(work, key, req, member_jobs[0])
         if validate:
             try:
@@ -763,25 +830,18 @@ def _recover_result(work: Path, key: str, req: Path, sets: list[_BatchSet],
                 print(f"  retry {key}: {exc}", flush=True)
                 rejected.update(member_jobs)
                 continue
-        return candidate
+        # Check local availability after the execution verdict. A missing file
+        # alone can mean local damage even though the job retained its log.
+        if all((log := corner_log_path(c, candidate)) and log.is_file() for c in data["corners"]):
+            return candidate
 
     pending = work / f"report_{key}.pending.json"
-    if validate and _recover_pending(work, key, req, pending, validate):
+    if validate and _recover_pending(work, key, req, pending, validate, rejected):
         return pending
-    serial_rejection = work / f"report_{key}.rejected.json"
-    if validate and serial_rejection.is_file():
-        try:
-            validate(key, serial_rejection)
-        except CornerLogError:
-            pass  # An older collector also used .rejected for a missing local log.
-        except CollectionError:
-            rejected.update(_collected_jobs(_json_object(serial_rejection)))
-
     jobs = _known_jobs(work, key, members)
-    attached = _reconcile_jobs(work, key, req, jobs, klt_cmd, rejected, lock_fd, wait_for_capacity)
-    if attached is not None and validate:
-        validate(key, attached)
-    return attached
+    for job in rejected:
+        jobs.setdefault(job, _SavedJob(work / f"out_{key}"))
+    return _reconcile_jobs(work, key, req, jobs, klt_cmd, rejected, lock_fd, wait_for_capacity, validate)
 
 
 def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
@@ -793,8 +853,10 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
     missing = []
     for key, req in keys_and_requests:
         report = work / f"report_{key}.json"
-        if not report_has_corners(report):
-            missing.append((key, req))
+        archived = _rejected_jobs(work, key, validate_report)
+        data = _json_object(report)
+        if not isinstance(data.get("corners"), list) or archived.intersection(_report_jobs(data)):
+            missing.append((key, req, archived))
             continue
         original = work / "set" / req.stem / "report.json"
         if original.is_file():
@@ -802,18 +864,28 @@ def cached_reports(keys_and_requests: list[tuple[str, Path]], work: Path, *,
         if validate_report:
             try:
                 validate_report(key, report)
+            except UnretainedLogError:
+                # Pre-gate caches may already contain an explicitly rejected
+                # result. Bind it to this submission before authorizing a retry.
+                jobs = _collected_jobs(data)
+                if not recover_batch or len(jobs) != 1 or not submitted_inputs(work):
+                    raise
+                _require_submitted_inputs(work, key, req, jobs[0])
+                _archive_rejection(work, key, report)
+                missing.append((key, req, archived | set(jobs)))
+                continue
             except CornerLogError:
                 if not recover_batch:
                     raise
-                missing.append((key, req))
+                missing.append((key, req, archived))
                 continue
         print(f"  reuse {report.name}", flush=True)
         done[key] = report
 
     if missing and recover_batch:
         sets = _batch_sets(work)
-        for key, req in missing:
-            member = _recover_result(work, key, req, sets, validate_report, klt_cmd, lock_fd, wait_for_capacity)
+        for key, req, archived in missing:
+            member = _recover_result(work, key, req, sets, validate_report, klt_cmd, lock_fd, wait_for_capacity, archived)
             if member is None:
                 continue
             report = work / f"report_{key}.json"
@@ -1072,19 +1144,44 @@ def build_jobs(tb, pdk, points, workdir: Path, backend: str, timeout_s: int,
     return jobs
 
 
-def retained_log_problem(corner: dict) -> str | None:
-    """Check KLT's per-execution artifact metadata without consulting the client filesystem."""
+def require_retained_log(report: dict, *, check_client: bool) -> None:
+    """Check a single corner's execution evidence before considering the local log file."""
+    if check_client:
+        problem = _report_log_client_problem(report)
+        if problem:
+            raise CornerLogError(problem)  # Retrieve the job with a capable client.
+    corner = report["corners"][0]
     diagnostics = corner.get("diagnostics")
     if not isinstance(diagnostics, list) or not all(isinstance(d, dict) for d in diagnostics):
-        return "corner lacks readable engine log diagnostics"
+        raise CollectionError("corner lacks readable engine log diagnostics")
     if any(d.get("code") == "engine_log_not_retained" for d in diagnostics):
         # KLT can still report a localized path occupied by a previous job's log.
-        return "engine_log_not_retained: this execution did not return its engine log"
+        raise UnretainedLogError("engine_log_not_retained: this execution did not return its engine log")
     artifacts = corner.get("artifacts")
     log = artifacts.get("log") if isinstance(artifacts, dict) else None
     if not isinstance(log, str) or not log.strip():
-        return "corner lacks a reported engine log artifact"
-    return None
+        raise CollectionError("corner lacks a reported engine log artifact")
+
+
+def log_retention_client_problem(version: object) -> str | None:
+    """KLT 0.10.2 first checked retention against the current job's downloaded files."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(\.dev\d+\+g[0-9a-f]+)?", version) if isinstance(version, str) else None
+    if match:
+        release = tuple(int(part) for part in match.group(1, 2, 3))
+        if release > (0, 10, 2) or (release == (0, 10, 2) and not match[4]):
+            return None
+    return f"per-job engine log retention requires KLT client 0.10.2 or later (got {version!r})"
+
+
+def _report_log_client_problem(report: dict) -> str | None:
+    env = report.get("environment")
+    remote = env.get("remote") if isinstance(env, dict) else None
+    client = remote.get("client_klt_version") if isinstance(remote, dict) else None
+    problem = log_retention_client_problem(client)
+    provenance = report.get("provenance")
+    if not problem and isinstance(provenance, dict) and provenance.get("klt_version", client) != client:
+        return "report provenance disagrees with the KLT client that installed the engine log"
+    return problem
 
 
 def corner_log_path(corner: dict, report_path: Path) -> Path | None:

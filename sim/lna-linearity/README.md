@@ -88,9 +88,13 @@ The collector checks the original member against its manifest, envelope,
 inputs and log. A missing or incomplete local log triggers retrieval from
 the original job. The recovered log must contain the completion marker and
 pass the same per-run measurement checks before the report is cached.
-Collection and verification require the corner report to identify its log.
-KLT's `engine_log_not_retained` diagnostic rejects that execution even when
-an earlier job left a complete log at the reported path.
+Plan v4 requires KLT client 0.10.2 or later to establish which execution
+returned each log. Both the active client and each report's client version
+are checked. A capable client can retrieve an older cached result by its
+original job ID. If KLT reports `engine_log_not_retained`, the collector
+rejects that execution even when an earlier job left a complete log at the
+reported path. A retry replaces the finished job and reuses its passing
+siblings. Frozen evidence must pass the same report checks.
 The nominal repeat and its controls require executions distinct from the
 reference record.
 Collection requires the model pin to match the committed file at HEAD.

@@ -434,9 +434,10 @@ def lin_check_snapshot(problems: Problems, root: Path, snap: Path, key: str, pla
             return
         if corners[0].get("status") != "pass":
             problems.add(rel(root, report), "klt corner status must be pass")
-        log_problem = klt_driver.retained_log_problem(corners[0])
-        if log_problem:
-            problems.add(rel(root, report), log_problem)
+        try:
+            klt_driver.require_retained_log(data, check_client=multi)
+        except klt_driver.CollectionError as exc:
+            problems.add(rel(root, report), str(exc))
         if multi and (corners[0].get("process") != point.get("process")
                       or corners[0].get("temperature_c") != point.get("temperature_c")):
             problems.add(rel(root, report), "report corner differs from its point's declared process and temperature")

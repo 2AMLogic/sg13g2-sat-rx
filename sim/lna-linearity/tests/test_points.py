@@ -23,6 +23,11 @@ BENCH = Path(__file__).resolve().parents[1]
 PLAN = BENCH / "testbench" / "plan-v4.json"
 
 
+@pytest.fixture(autouse=True)
+def fleet_client(monkeypatch):
+    monkeypatch.setattr(R.klt_driver, "klt_client_version", lambda cmd: "klt 0.10.2")
+
+
 def plan_v4() -> dict:
     return L.load_plan(PLAN)
 
@@ -90,7 +95,8 @@ def fake_report(plan, key, work):
     return {"status": "pass", "corners": [corner],
             "environment": {"engine": "ngspice", "engine_version": "46", **fakes.model_environment(),
                             "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
-                            "remote": {"job_id": key, "runner_compatibility": "match"}}, "provenance": {}}
+                            "remote": {"job_id": key, "runner_compatibility": "match", "client_klt_version": "0.10.2"}},
+            "provenance": {"klt_version": "0.10.2"}}
 
 
 def build(tmp_path, monkeypatch, omit=(), swap_supply=False):
@@ -213,15 +219,21 @@ def test_frozen_off_nominal_job_requires_the_pinned_hbt(tmp_path, monkeypatch):
     assert any("hot.low_two" in p and "sg13g2_hbt_mod.lib" in p for p in R.verify_record(rid))
 
 
-def test_frozen_report_must_confirm_log_retention(tmp_path, monkeypatch):
+@pytest.mark.parametrize("old_client", [False, True])
+def test_frozen_report_must_confirm_log_retention(tmp_path, monkeypatch, old_client):
     rc, _, _ = build(tmp_path, monkeypatch)
     assert rc == 0
     rid = next(R.RECORDS.glob("*.md")).stem
     report = R.SNAPS / rid / "report_hot.low_two.json"
     data = json.loads(report.read_text())
-    data["corners"][0]["diagnostics"].append({"code": "engine_log_not_retained", "severity": "info"})
+    if old_client:
+        data["environment"]["remote"]["client_klt_version"] = data["provenance"]["klt_version"] = "0.10.0"
+        problem = "per-job engine log retention"
+    else:
+        data["corners"][0]["diagnostics"].append({"code": "engine_log_not_retained", "severity": "info"})
+        problem = "engine_log_not_retained"
     report.write_text(json.dumps(data))
-    assert any("hot.low_two" in p and "engine_log_not_retained" in p for p in R.verify_record(rid))
+    assert any("hot.low_two" in p and problem in p for p in R.verify_record(rid))
 
 
 def test_fresh_report_from_the_wrong_supply_writes_no_record(tmp_path, monkeypatch, capsys):
@@ -348,8 +360,100 @@ def job_status(cmd, state):
     return types.SimpleNamespace(returncode=0, stdout=json.dumps(status))
 
 
+@pytest.mark.parametrize("width", [1, 4])
+def test_old_client_is_refused_before_any_fleet_call(tmp_path, monkeypatch, width):
+    plan = plan_v4()
+    a = args(max_in_flight=width)
+    reqs = R.write_requests(plan, tmp_path, "batch", a)
+    monkeypatch.setattr(R.klt_driver, "klt_client_version", lambda cmd: "klt 0.10.0")
+    monkeypatch.setattr(R.klt_driver.subprocess, "run", lambda *a, **kw: pytest.fail("unexpected fleet call"))
+    with pytest.raises(R.CollectionError, match="per-job engine log retention"):
+        R.submit_all(plan, reqs, tmp_path, "batch", a)
+    assert not R.klt_driver.submitted_inputs(tmp_path)
+
+
+@pytest.mark.parametrize("retry_width", [1, 4])
+@pytest.mark.parametrize("source", ["member", "attachment", "failed attachment", "old cache"])
+def test_job_without_a_retained_log_is_replaced_once(tmp_path, monkeypatch, retry_width, source):
+    plan = plan_v4()
+    a = args(klt_cmd="klt", max_in_flight=4)
+    reqs = R.write_requests(plan, tmp_path, "batch", a)
+    key = "hot.low_two"
+    requests = {k: reqs[k] for k in ("low_two", key)}
+    launches = []
+    attachments = []
+    needs_attach = source in ("attachment", "failed attachment")
+
+    def run(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            return job_status(cmd, "done")
+        out = Path(cmd[cmd.index("-o") + 1])
+        batch = "--batch-set" in cmd
+        attach = "--attach" in cmd
+        keys = [Path(p).stem.removeprefix("request_") for p in
+                (cmd[3:cmd.index("--backend")] if batch else [cmd[2]])]
+        if attach:
+            attachments.append(cmd[-1])
+        else:
+            launches.append(keys)
+        entries = []
+        for k in keys:
+            directory = out / reqs[k].stem if batch else out
+            directory.mkdir(parents=True, exist_ok=True)
+            report = fake_report(plan, k, tmp_path)
+            absent = k == key and len(launches) == 1
+            job = k if len(launches) == 1 else "replacement"
+            report["environment"]["remote"]["job_id"] = job
+            corner = report["corners"][0]
+            log = directory / "corner.log"
+            corner["artifacts"]["log"] = str(log)
+            if absent:
+                assert not log.exists()
+                if not needs_attach or attach:
+                    corner["diagnostics"].append({"code": "engine_log_not_retained", "job_id": job})
+            else:
+                log.write_text(fakes.fake_log(plan, k))
+            member = directory / "report.json"
+            if batch:
+                member.write_text(json.dumps(report))
+            entries.append({"request": str(reqs[k]), "report": str(member), "dir": str(directory),
+                            "job_id": job, "job_ids": [job], "status": "pass", "exit_code": 0})
+        if batch:
+            (out / "set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": entries}))
+        json.dump({"status": "pass", "requests": entries} if batch else report, stdout)
+        return types.SimpleNamespace(returncode=4 if attach and source == "failed attachment" else 0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver.subprocess, "run", run)
+    first_error = "cannot read corner log" if needs_attach else "engine_log_not_retained"
+    with pytest.raises(R.CollectionError, match=first_error):
+        R.submit_all(plan, requests, tmp_path, "batch", a)
+    sibling = tmp_path / "report_low_two.json"
+    saved = sibling.read_bytes()
+    a.max_in_flight = retry_width
+    original = tmp_path / "set" / reqs[key].stem
+    cached = tmp_path / f"report_{key}.json"
+    if source == "old cache":
+        cached.write_bytes((original / "report.json").read_bytes())
+    if needs_attach:
+        with pytest.raises(R.CollectionError, match="exit 4" if source == "failed attachment" else "engine_log_not_retained"):
+            R.submit_all(plan, requests, tmp_path, "batch", a)
+        # Restoring a pre-rejection local copy must not resurrect that job.
+        (original / "corner.log").write_text(fakes.fake_log(plan, key, a3=-8000.0))
+        cached.write_bytes((original / "report.json").read_bytes())
+        (tmp_path / f"report_{key}.pending.json").write_bytes(cached.read_bytes())
+        a.max_in_flight = 1 if retry_width == 4 else 4
+    done = R.submit_all(plan, requests, tmp_path, "batch", a)
+    data, log = R.read_unit(done[key])
+    assert data["environment"]["remote"]["job_id"] == "replacement"
+    assert log == fakes.fake_log(plan, key)
+    assert R.submit_all(plan, requests, tmp_path, "batch", a) == done
+    assert launches == [list(requests), [key]]
+    assert attachments == ([key] if needs_attach else [])
+    assert sibling.read_bytes() == saved
+
+
 @pytest.mark.parametrize("retry_in_flight", [1, 4])
-@pytest.mark.parametrize("damage", ["report only", "missing log", "truncated log", "missing run"])
+@pytest.mark.parametrize("damage", ["report only", "missing log", "truncated log", "missing run", "old installer"])
 def test_completed_set_recovers_local_damage_from_the_original_job(tmp_path, monkeypatch, retry_in_flight, damage):
     plan = plan_v4()
     a = args(max_in_flight=4)
@@ -381,7 +485,7 @@ def test_completed_set_recovers_local_damage_from_the_original_job(tmp_path, mon
     cached = R.submit_all(plan, requests, tmp_path, "batch", a)[key]
     directory = tmp_path / "set" / req.stem
     log = directory / "run.log"
-    if damage != "missing run":  # also exercise retry with the promoted report still present
+    if damage not in ("missing run", "old installer"):  # also exercise retry with the promoted report still present
         cached.rename(cached.with_suffix(".bad"))
     if damage == "missing log":
         log.unlink()
@@ -389,6 +493,12 @@ def test_completed_set_recovers_local_damage_from_the_original_job(tmp_path, mon
         log.write_text(original_log.partition("LNLIN_DONE")[0])
     elif damage == "missing run":
         log.write_text("LNLIN_DONE\n")
+    elif damage == "old installer":
+        log.write_text(fakes.fake_log(plan, key, a3=-8000.0))  # plausible measurements from another job
+        for path in (cached, directory / "report.json"):
+            old = json.loads(path.read_text())
+            old["environment"]["remote"]["client_klt_version"] = old["provenance"]["klt_version"] = "0.10.0"
+            path.write_text(json.dumps(old))
 
     attachments = []
 
@@ -402,7 +512,9 @@ def test_completed_set_recovers_local_damage_from_the_original_job(tmp_path, mon
         # The store can also return an incomplete artifact. It must pass the
         # same gate before promotion, and a later download can still recover it.
         log.write_text("incomplete download" if damage == "truncated log" and len(attachments) == 1 else original_log)
-        stdout.write((directory / "report.json").read_text())
+        report = fake_report(plan, key, tmp_path)
+        report["corners"][0]["artifacts"]["log"] = "run.log"
+        json.dump(report, stdout)
         return types.SimpleNamespace(returncode=0, stderr="")
 
     monkeypatch.setattr(R.klt_driver.subprocess, "run", recover)
@@ -417,7 +529,8 @@ def test_completed_set_recovers_local_damage_from_the_original_job(tmp_path, mon
     assert text == original_log and data["environment"]["remote"]["job_id"] == key
     assert R.submit_all(plan, requests, tmp_path, "batch", a) == {key: cached}
     assert len(submissions) == 1
-    assert len(attachments) == {"report only": 0, "missing log": 1, "truncated log": 2, "missing run": 1}[damage]
+    assert len(attachments) == {"report only": 0, "missing log": 1, "truncated log": 2,
+                                "missing run": 1, "old installer": 1}[damage]
 
 
 @pytest.mark.parametrize("change", ["generator", "campaign marker"])
@@ -767,11 +880,12 @@ def test_serial_exit_zero_with_an_error_report_is_rejected(tmp_path, monkeypatch
     with pytest.raises(R.CollectionError, match="report status 'error'"):
         R.submit_all(plan, {key: reqs[key]}, tmp_path, "batch", a)
     assert not (tmp_path / f"report_{key}.json").exists()
-    assert (tmp_path / f"report_{key}.rejected.json").is_file()
+    assert (tmp_path / "rejected-jobs" / key / f"{key}.json").is_file()
 
 
 @pytest.mark.parametrize("attach", [False, True], ids=["fresh", "attached"])
-def test_replacement_job_cannot_supply_measurements_from_the_failed_jobs_log(tmp_path, monkeypatch, attach):
+@pytest.mark.parametrize("old_client", [False, True])
+def test_replacement_job_cannot_supply_measurements_from_the_failed_jobs_log(tmp_path, monkeypatch, attach, old_client):
     plan = plan_v4()
     key = "hot.low_two"
     a = args()
@@ -801,7 +915,11 @@ def test_replacement_job_cannot_supply_measurements_from_the_failed_jobs_log(tmp
         else:
             # KLT localizes both artifact paths, even when this job returned only its deck.
             assert log.read_text() == failed_log
-            corner["diagnostics"] = [{"code": "engine_log_not_retained", "severity": "info", "job_id": job}]
+            if old_client:
+                # 0.10.0 returns the identical path with empty diagnostics.
+                report["environment"]["remote"]["client_klt_version"] = report["provenance"]["klt_version"] = "0.10.0"
+            else:
+                corner["diagnostics"] = [{"code": "engine_log_not_retained", "severity": "info", "job_id": job}]
             rc = 0
         json.dump(report, stdout)
         return types.SimpleNamespace(returncode=rc, stderr="")
@@ -812,7 +930,7 @@ def test_replacement_job_cannot_supply_measurements_from_the_failed_jobs_log(tmp
     if attach:
         # Resume a replacement whose job ID was already persisted before collection.
         (tmp_path / f"out_{key}/batch-receipt.json").write_text(json.dumps({"job_id": "replacement"}))
-    with pytest.raises(R.CollectionError, match="engine_log_not_retained"):
+    with pytest.raises(R.CollectionError, match="per-job engine log retention" if old_client else "engine_log_not_retained"):
         R.submit_all(plan, requests, tmp_path, "batch", a)
     assert jobs == ["first", "replacement"]
     assert not (tmp_path / f"report_{key}.json").exists()
@@ -932,7 +1050,6 @@ def test_failed_batch_member_with_readable_log_is_retried_alone(
     monkeypatch.setattr(R, "dirty_code", lambda: [])
     pdk = types.SimpleNamespace(path=tmp_path, model_lib=tmp_path / "cornerHBT.lib")
     monkeypatch.setattr(R.klt_driver, "find_pdk_or_exit", lambda *a, **kw: pdk)
-    monkeypatch.setattr(R.klt_driver, "klt_client_version", lambda cmd: "klt-test")
     monkeypatch.setattr(R, "host_ngspice_version", lambda: ["test"])
     attempts = []
 

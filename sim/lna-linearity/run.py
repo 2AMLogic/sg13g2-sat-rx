@@ -291,6 +291,11 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
     """Every request on an explicit backend; complete reports are reused (resume). One ``klt sim``
     per request by default; on ``batch``, ``--max-in-flight N`` (N > 1) submits them as one set with
     N members at once. Any failure raises: there is no local fallback."""
+    if "points" in plan:
+        client = klt_driver.klt_client_version(args.klt_cmd).removeprefix("klt ")
+        problem = klt_driver.log_retention_client_problem(client)
+        if problem:
+            raise CollectionError(problem)
     _, reference_jobs = nominal_reference(plan)
 
     def validate(key: str, path: Path) -> None:
@@ -298,9 +303,13 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
             data = json.loads(path.read_text())
         except (OSError, ValueError) as exc:
             raise CollectionError(f"{key}: cannot read {path}: {exc}") from exc
-        problems = report_problems(plan, key, data, work / f"body_{key}.spice", backend, reference_jobs)
+        problems = _execution_problems(plan, key, data, work / f"body_{key}.spice", backend, reference_jobs)
         if problems:
             raise CollectionError(f"{path}: {'; '.join(problems)}")
+        try:
+            klt_driver.require_retained_log(data, check_client="points" in plan)
+        except CollectionError as exc:
+            raise type(exc)(f"{path}: {exc}") from exc
         text = klt_driver.read_corner_log(data["corners"][0], path)
         _, problems = A.summaries_for_key(plan, key, text)
         if problems:
@@ -321,11 +330,7 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
         klt_driver.submit_request(req, pending, key, backend, args.klt_cmd, work,
                                   wait_for_capacity=args.wait_for_capacity, reuse_existing=False,
                                   lock_fd=lock_fd)
-        try:
-            validate(key, pending)
-        except CollectionError:
-            pending.replace(work / f"report_{key}.rejected.json")
-            raise
+        klt_driver.validate_for_promotion(work, key, pending, validate)
         done[key] = pending.replace(work / f"report_{key}.json")
     return done
 
@@ -700,8 +705,8 @@ def omitted_points(args) -> dict[str, str]:
     return {name: reason.strip() for name, _, reason in pairs}
 
 
-def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str,
-                    reference_jobs: set[str], pin_dir: Path | None = None) -> list[str]:
+def _execution_problems(plan: dict, key: str, report: dict, body: Path, backend: str,
+                        reference_jobs: set[str], pin_dir: Path | None = None) -> list[str]:
     """Require a passing execution of this deck at this point, independent of the reference run.
 
     *pin_dir* holds the model pin to judge the job against: the active one (default) at
@@ -721,9 +726,6 @@ def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str
     corner = corners[0]
     if corner.get("status") != "pass":
         problems.append(f"{key}: corner status {corner.get('status')!r}, expected 'pass'")
-    log_problem = klt_driver.retained_log_problem(corner)
-    if log_problem:
-        problems.append(f"{key}: {log_problem}")
     remote = env.get("remote") if isinstance(env, dict) else None
     job = remote.get("job_id") if isinstance(remote, dict) else None
     if isinstance(job, str) and job in reference_jobs:
@@ -738,6 +740,17 @@ def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str
         want = A.point_of_key(plan, key)
         if corner.get("process") != want["process"] or corner.get("temperature_c") != want["temperature_c"]:
             problems.append(f"{key}: report corner differs from declared {want['process']}, {want['temperature_c']:g} C")
+    return problems
+
+
+def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str,
+                    reference_jobs: set[str], pin_dir: Path | None = None) -> list[str]:
+    problems = _execution_problems(plan, key, report, body, backend, reference_jobs, pin_dir)
+    if not problems:
+        try:
+            klt_driver.require_retained_log(report, check_client="points" in plan)
+        except CollectionError as exc:
+            problems.append(f"{key}: {exc}")
     return problems
 
 
