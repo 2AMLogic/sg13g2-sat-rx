@@ -27,10 +27,13 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import gzip
+import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
+import uuid
 from functools import partial
 from pathlib import Path
 
@@ -42,7 +45,7 @@ sys.path.insert(0, str(BENCH_DIR))
 
 import analysis as A  # noqa: E402
 import linearity as L  # noqa: E402
-from harness import frozen_dut, klt_driver  # noqa: E402
+from harness import frozen_dut, klt_driver, pdkartifact  # noqa: E402
 from harness.provenance import git_out as _git_out, sha256_file  # noqa: E402
 from harness.report import RecordExists, allocate_record_id, git_provenance  # noqa: E402
 
@@ -60,6 +63,15 @@ SCOPE = ("nominal-corner (hbt_typ, 27 C, 2.5 V) nonlinear characterization of de
          "L/C matching (placeholder circuit): two-tone IIP3 (spec row 7) and single-tone input P1dB (spec row 8) at "
          "three in-band placements; ratified targets unchanged; not compliance, not an all-corner statement, band "
          "(row 1) still a DRAFT")
+
+
+def scope(plan: dict) -> str:
+    if "points" not in plan:
+        return SCOPE
+    return (f"nonlinear characterization of design/lna_stage1 with IDEAL lossless L/C matching (placeholder circuit) "
+            f"at {len(plan['points'])} declared process/supply/temperature points: two-tone IIP3 (spec row 7) and "
+            "single-tone input P1dB (spec row 8) at three in-band placements; ratified targets unchanged; not "
+            "compliance, not the full corner cross product, passives ideal, band (row 1) still a DRAFT")
 
 
 CollectionError = klt_driver.CollectionError
@@ -114,7 +126,7 @@ def dut_pin_problems(plan: dict) -> list[str]:
 
 
 def plan_problems(plan: dict) -> list[str]:
-    out = dut_pin_problems(plan)
+    out = dut_pin_problems(plan) + A.point_problems(plan)
     for pl in plan["placements"]:
         out += L.band_problems(plan, pl)
         for v in L.VARIANTS:
@@ -142,7 +154,8 @@ def cmd_check_plan(args) -> int:
     if probs:
         return 1
     print(f"plan ok: {len(plan['placements'])} placements x {len(L.VARIANTS)} variants coherent and in band; "
-          f"{len(L.sweep_pins(plan, 'two'))} two-tone and {len(L.sweep_pins(plan, 'one'))} single-tone sweep powers")
+          f"{len(L.sweep_pins(plan, 'two'))} two-tone and {len(L.sweep_pins(plan, 'one'))} single-tone sweep powers; "
+          f"{len(A.plan_points(plan))} PVT point(s), {len(A.request_keys(plan))} requests")
     return 0
 
 
@@ -161,42 +174,123 @@ def cmd_controls(args) -> int:
 # ---------------------------------------------------------------------------
 
 
-def body_for_key(plan: dict, key: str, dut_text: str) -> str:
+def body_for_key(plan: dict, key: str, dut_text: str, campaign_id: str | None = None) -> str:
     runs = A.runs_for_key(plan, key)
     who, kind = A.split_key(key)
     if who == A.CONTROL:
         c = plan["controls"]
         circuit = L.control_circuit(c["a1"], c["a3"])
     else:
-        circuit = L.dut_circuit(dut_text, plan["nominal"]["vdd_v"])
+        circuit = L.dut_circuit(dut_text, A.point_of_key(plan, key)["vdd_v"])
     circuit += "\n" + L.options_line(plan, kind)
-    return L.body_for_runs(f"lna-linearity {key}", circuit, runs)
+    title = f"lna-linearity {key}"
+    if campaign_id:
+        title += f" campaign {campaign_id}"
+    return L.body_for_runs(title, circuit, runs)
 
 
-def klt_request(plan: dict, body_name: str, backend: str, args) -> dict:
-    n = plan["nominal"]
+def klt_request(plan: dict, body_name: str, backend: str, args, key: str = "control_two") -> dict:
+    n = A.point_of_key(plan, key)
     return klt_driver.klt_request(body_name, [n["process"]], [float(n["temperature_c"])], backend, args.timeout_s,
                                   sentinel_name="lin_sentinel_v", sentinel_node="v(p2)",
                                   stage_models=not args.no_stage_models, runner_version_check=args.runner_version_check)
 
 
+def prepare_campaign(plan: dict, work: Path, backend: str, args) -> str | None:
+    """Keep one execution identity on resume. Each multi-point deck carries it in a SPICE comment."""
+    marker = work / "campaign.json"
+    if "points" not in plan:
+        if marker.exists():
+            raise CollectionError(f"{work} belongs to a multi-point campaign. Start in a new workdir.")
+        return None  # retain the exact decks of the historical single-point plans
+    # Cached members keep their original request settings when their inputs are frozen.
+    request = klt_request(plan, "body_control_two.spice", backend, args)
+    if not marker.exists():
+        if has_submissions(work):
+            raise CollectionError(f"{work} has submissions or reports with no campaign identity. "
+                                  "Start in a new workdir.")
+        try:
+            with marker.open("x") as fh:
+                json.dump({"id": uuid.uuid4().hex, "plan": plan, "control_request": request}, fh, indent=2)
+                fh.write("\n")
+        except FileExistsError:
+            pass  # another invocation created the identity first
+    try:
+        saved = json.loads(marker.read_text())
+    except ValueError as exc:
+        raise CollectionError(f"Unreadable campaign identity in {marker}: {exc}") from exc
+    if isinstance(saved, dict) and saved.get("plan") == plan and saved.get("control_request") == request:
+        campaign_id = saved.get("id")
+        if isinstance(campaign_id, str) and re.fullmatch(r"[0-9a-f]{32}", campaign_id):
+            return campaign_id
+    raise CollectionError(f"{marker} is invalid or belongs to different campaign inputs. Start in a new workdir.")
+
+
+def has_submissions(work: Path) -> bool:
+    """Has anything been launched (or collected) from this workdir?"""
+    return ((work / "set").exists() or (work / klt_driver.SUBMITTED_INPUTS).exists()
+            or any(work.glob("out_*")) or any(work.glob("report_*.json")))
+
+
 def write_requests(plan: dict, work: Path, backend: str, args) -> dict[str, Path]:
+    """Write every deck and request. Inputs of a workdir with submissions are never rewritten
+    differently: a live job's report is attributed to whatever these files hold."""
+    campaign_id = prepare_campaign(plan, work, backend, args)
     dut_text = DUT_PATH.read_text()
-    reqs = {}
+    reqs, files = {}, {}
     for key in A.request_keys(plan):
         body = work / f"body_{key}.spice"
-        body.write_text(body_for_key(plan, key, dut_text))
+        files[body] = body_for_key(plan, key, dut_text, campaign_id)
         req = work / f"request_{key}.json"
-        req.write_text(json.dumps(klt_request(plan, body.name, backend, args), indent=2) + "\n")
+        files[req] = json.dumps(klt_request(plan, body.name, backend, args, key), indent=2) + "\n"
         reqs[key] = req
+    if has_submissions(work):
+        changed = sorted(p.name for p, text in files.items() if p.is_file() and p.read_text() != text)
+        if changed:
+            raise CollectionError(f"{work} has submissions, and {', '.join(changed)} would change. "
+                                  "Start in a new workdir.")
+    for path, text in files.items():
+        path.write_text(text)
     return reqs
 
 
-def submit(key: str, req: Path, work: Path, backend: str, args) -> Path:
-    """One klt request on an explicit backend; reuses a complete report (resume).
-    Any failure raises: there is no local fallback."""
-    return klt_driver.submit_request(req, work / f"report_{key}.json", key, backend, args.klt_cmd, work,
-                                     wait_for_capacity=args.wait_for_capacity)
+def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args) -> dict[str, Path]:
+    """Every request on an explicit backend; complete reports are reused (resume). One ``klt sim``
+    per request by default; on ``batch``, ``--max-in-flight N`` (N > 1) submits them as one set with
+    N members at once. Any failure raises: there is no local fallback."""
+    _, reference_jobs = nominal_reference(plan)
+
+    def validate(key: str, path: Path) -> None:
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError) as exc:
+            raise CollectionError(f"{key}: cannot read {path}: {exc}") from exc
+        problems = report_problems(plan, key, data, work / f"body_{key}.spice", backend, reference_jobs)
+        if problems:
+            raise CollectionError(f"{path}: {'; '.join(problems)}")
+        log = klt_driver.corner_log_path(data["corners"][0], path)
+        if log is None or not log.is_file():
+            raise CollectionError(f"{key}: missing corner log for {path}")
+
+    if backend == "batch" and args.max_in_flight > 1:
+        return klt_driver.submit_set(list(reqs.items()), work, klt_cmd=args.klt_cmd, max_in_flight=args.max_in_flight,
+                                     capacity_retries=args.capacity_retries,
+                                     wait_for_capacity=args.wait_for_capacity, validate_report=validate)
+    done = klt_driver.cached_reports(list(reqs.items()), work, recover_batch=backend == "batch",
+                                     klt_cmd=args.klt_cmd, validate_report=validate)
+    for key, req in reqs.items():
+        if key in done:
+            continue
+        pending = work / f"report_{key}.pending.json"
+        klt_driver.submit_request(req, pending, key, backend, args.klt_cmd, work,
+                                  wait_for_capacity=args.wait_for_capacity, reuse_existing=False)
+        try:
+            validate(key, pending)
+        except CollectionError:
+            pending.replace(work / f"report_{key}.rejected.json")
+            raise
+        done[key] = pending.replace(work / f"report_{key}.json")
+    return done
 
 
 read_unit = klt_driver.read_unit
@@ -272,7 +366,7 @@ def render_md(rid: str, status: str, rec: dict) -> str:
         f"- **Experiment**: lna-linearity (issue #57)",
         f"- **Started (UTC)**: {rec['started_utc']}",
         "",
-        f"**Claim**: {SCOPE}. The DUT is design/lna_stage1 (one cascode stage) with IDEAL lossless L/C matching, a "
+        f"**Claim**: {scope(plan)}. The DUT is design/lna_stage1 (one cascode stage) with IDEAL lossless L/C matching, a "
         "placeholder circuit: no loss, Q or layout parasitic is represented. Nothing here relaxes a ratified target; a failing, "
         "unavailable, bounded or unconverged outcome is published as such.",
         "",
@@ -285,8 +379,7 @@ def render_md(rid: str, status: str, rec: dict) -> str:
         "## Declaration",
         f"- Plan: `{rec['plan']['file']}` sha256 `{rec['plan']['sha256']}`, declared at commit `{rec['plan']['commit']}` "
         f"(dirty: {str(rec['plan']['dirty']).lower()}). The plan was committed before this collection.",
-        f"- Corner: {plan['nominal']['process']}, {plan['nominal']['temperature_c']:g} C, {plan['nominal']['vdd_v']:g} V "
-        "(nominal only; linearity corner dependence is not established here).",
+        corner_line(plan),
         f"- Sweep (per-tone available power): two-tone {plan['sweep']['two']['start_dbm']:g} to {plan['sweep']['two']['stop_dbm']:g} dBm "
         f"in {plan['sweep']['two']['step_db']:g} dB steps ({len(L.sweep_pins(plan, 'two'))} points); single-tone "
         f"{plan['sweep']['one']['start_dbm']:g} to {plan['sweep']['one']['stop_dbm']:g} dBm in {plan['sweep']['one']['step_db']:g} dB steps "
@@ -403,9 +496,17 @@ def render_md(rid: str, status: str, rec: dict) -> str:
         lines.append(f"- row {row} ({'IIP3' if r['kind'] == 'iip3' else 'input P1dB'}, target >= {r['target_dbm']:g} dBm, unchanged): "
                      f"worst placement verdict **{r['worst_verdict']}**; "
                      + ", ".join(f"{n}: {v['status']}/{v['verdict']}" for n, v in r["per_placement"].items()))
+    if "points" in plan:
+        lines.append("- The two row lines above are the NOMINAL point. Worst declared point per quantity follows. "
+                     "All passives (matching L/C and resistors) are ideal and have no corner: these figures are "
+                     "placeholder-circuit evidence and are not recorded as measured compliance for rows 7 or 8.")
+        lines += worst_lines(rec["worst"])
+        lines += repeat_lines(rec.get("nominal_repeat"))
+        lines += point_lines(rec)
+    else:
+        lines.append("- The DUT has ideal matching and is evaluated at one corner: these figures are placeholder-circuit, "
+                     "nominal-corner evidence and are not recorded as measured compliance for rows 7 or 8.")
     lines += [
-        "- The DUT has ideal matching and is evaluated at one corner: these figures are placeholder-circuit, nominal-corner evidence "
-        "and are not recorded as measured compliance for rows 7 or 8.",
         "",
         "## Provenance and raw artifacts",
         f"- Git: commit `{rec['environment']['git']['commit']}` (dirty: {str(rec['environment']['git']['dirty']).lower()}), "
@@ -422,6 +523,75 @@ def render_md(rid: str, status: str, rec: dict) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def corner_text(c: dict) -> str:
+    return f"{c['process']}, {c['temperature_c']:g} C, {c['vdd_v']:g} V"
+
+
+def corner_line(plan: dict) -> str:
+    if "points" not in plan:
+        return f"- Corner: {corner_text(plan['nominal'])} (nominal only; linearity corner dependence is not established here)."
+    return ("- Points: " + "; ".join(f"`{p['name']}` = {corner_text(p)}" for p in plan["points"]) + ". "
+            + plan.get("points_note", ""))
+
+
+def worst_lines(worst: dict) -> list[str]:
+    out = ["", "### Worst declared point per quantity"]
+    for kind, label in (("iip3", "IIP3"), ("p1db", "input P1dB")):
+        w = worst[kind]
+        v, b = w["lowest_value"], w["lowest_bound"]
+        parts = [f"lowest converged value {v['value_dbm']:.2f} dBm at `{v['point']}` / `{v['placement']}` ({v['verdict']})"
+                 if v else "no converged value at any point"]
+        if b:
+            parts.append(f"lowest one-sided bound > {b['greater_than_dbm']:g} dBm at `{b['point']}` / `{b['placement']}` "
+                         "(a bound, not a value)")
+        parts.append(f"{w['n_values']} values, {w['n_bounds']} bounds, {len(w['without_number'])} without a number")
+        if w["not_collected"]:
+            parts.append("not collected: " + ", ".join(w["not_collected"]))
+        out.append(f"- {label}: " + "; ".join(parts) + f"; worst verdict **{w['worst_verdict']}**")
+    return out
+
+
+def repeat_lines(rep: dict | None) -> list[str]:
+    if not rep:
+        return []
+    out = ["", f"### Nominal repeat against {rep['record']}",
+           f"- Agreement within the convergence tolerances: {str(rep['agrees']).lower()}"]
+    for name, row in rep["placements"].items():
+        out.append(f"- `{name}`: " + "; ".join(
+            f"{kind} {r['reference_status']}->{r['status']}, delta {_f(r['delta_db'], '{:+.4f}')} dB (tol {r['tol_db']})"
+            for kind, r in row.items()))
+    return out
+
+
+def point_cell(entry: dict, kind: str) -> str:
+    fin, res = entry["final"][kind], entry["results"][kind]
+    if fin["status"] == "ok":
+        v = res["iip3_dbm" if kind == "iip3" else "p1db_in_dbm"]
+        return f"{v:.2f} dBm, ok, {fin['assessment']['verdict']}"
+    if fin["status"] == "bounded":
+        return f"> {res['p1db_in_dbm_gt']:g} dBm, bounded, {fin['assessment']['verdict']}"
+    if fin["status"] == "unconverged":
+        return "unconverged (" + "; ".join(c["estimator"].get("reason") or "pointwise deltas over tolerance"
+                                           for c in entry["convergence"][kind] if not c["ok"]) + ")"
+    return f"unavailable ({res.get('reason')})"
+
+
+def point_lines(rec: dict) -> list[str]:
+    out = []
+    for name, pt in rec["points"].items():
+        out += ["", f"### Point `{name}`: {corner_text(pt['corner'])}"]
+        if "not_collected" in pt:
+            out.append(f"- NOT COLLECTED: {pt['not_collected']}")
+            continue
+        out += ["| placement | IIP3 | input P1dB | first out-of-limit power (two-tone / single-tone) |", "|---|---|---|---|"]
+        for pl, e in pt["placements"].items():
+            fl = e["first_limit_violation"]
+            lim = " / ".join(f"{v['pin_dbm']:g} dBm ({'; '.join(v['violations'])})" if v else "none"
+                             for v in (fl["two_tone"], fl["single_tone"]))
+            out.append(f"| {pl} | {point_cell(e, 'iip3')} | {point_cell(e, 'p1db')} | {lim} |")
+    return out
 
 
 def current_line(plan: dict) -> str:
@@ -451,15 +621,29 @@ def collect(args) -> int:
     started = _dt.datetime.now(_dt.timezone.utc)
     work = Path(args.workdir or SCRATCH / f"klt-{started.strftime('%Y%m%d-%H%M%S')}").resolve()
     work.mkdir(parents=True, exist_ok=True)
+    if "points" in plan and (args.backend != "batch" or args.no_stage_models):
+        print("multi-point collection requires batch jobs with staged models", file=sys.stderr)
+        return 1
     reqs = write_requests(plan, work, args.backend, args)
+    omitted = omitted_points(args)
+    bad = [n for n, why in omitted.items() if not why or n not in [p["name"] for p in A.plan_points(plan)[1:]]]
+    if bad:
+        print(f"--omit-point needs NAME=REASON for a declared off-nominal point: {bad}", file=sys.stderr)
+        return 1
+    reqs = {k: reqs[k] for k in A.request_keys(plan, omitted)}
     if args.dry_run:
         print(f"--dry-run: {len(reqs)} requests written under {work}; nothing submitted")
         return 0
+    if "points" in plan:
+        digest = sha256_file(SIM_DIR / "pdk-artifact.json")
+        problem = pdkartifact.committed_pin_problem(REPO_ROOT, git_out("rev-parse", "HEAD"), digest)
+        if problem:
+            print(f"collect: {problem}", file=sys.stderr)
+            return 1
     pdk = klt_driver.find_pdk_or_exit(SIM_DIR, require_artifact=True)
     texts, reports = {}, {}
     try:
-        for key, req in reqs.items():
-            rep = submit(key, req, work, args.backend, args)
+        for key, rep in submit_all(plan, reqs, work, args.backend, args).items():
             data, text = read_unit(rep)
             texts[key] = text
             reports[key] = data
@@ -467,6 +651,77 @@ def collect(args) -> int:
         print(f"collect: {exc}\ncollect: NO record written, no local fallback. Requests/bodies kept under {work}", file=sys.stderr)
         return 1
     return finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args)
+
+
+def omitted_points(args) -> dict[str, str]:
+    """``--omit-point NAME=REASON`` -> {name: reason}."""
+    pairs = (x.partition("=") for x in getattr(args, "omit_point", None) or [])
+    return {name: reason.strip() for name, _, reason in pairs}
+
+
+def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str,
+                    reference_jobs: set[str], pin_dir: Path | None = None) -> list[str]:
+    """Require a passing execution of this deck at this point, independent of the reference run.
+
+    *pin_dir* holds the model pin to judge the job against: the active one (default) at
+    collection, the record's frozen copy at verification, so a later pin update is harmless."""
+    if not isinstance(report, dict):
+        return [f"{key}: report must be an object"]
+    env = report.get("environment")
+    digest = env.get("netlist_sha256") if isinstance(env, dict) else None
+    problems = []
+    if digest != sha256_file(body):
+        problems.append(f"{key}: report netlist_sha256 does not match {body.name}")
+    if report.get("status") != "pass":
+        problems.append(f"{key}: report status {report.get('status')!r}, expected 'pass'")
+    corners = report.get("corners")
+    if not (isinstance(corners, list) and len(corners) == 1 and isinstance(corners[0], dict)):
+        return problems + [f"{key}: report must have exactly one corner"]
+    corner = corners[0]
+    if corner.get("status") != "pass":
+        problems.append(f"{key}: corner status {corner.get('status')!r}, expected 'pass'")
+    remote = env.get("remote") if isinstance(env, dict) else None
+    job = remote.get("job_id") if isinstance(remote, dict) else None
+    if isinstance(job, str) and job in reference_jobs:
+        problems.append(f"{key}: job {job} belongs to the nominal reference {plan['nominal_repeat_of']}")
+    if backend == "batch" and not (isinstance(job, str) and job.strip()):
+        problems.append(f"{key}: batch report lacks a job ID")
+    if "points" in plan:
+        if backend != "batch":
+            problems.append(f"{key}: multi-point evidence requires the batch backend")
+        models = pdkartifact.verify_job_models(env, pin_dir or SIM_DIR)
+        problems.extend(f"{key}: {problem}" for problem in models.problems)
+        want = A.point_of_key(plan, key)
+        if corner.get("process") != want["process"] or corner.get("temperature_c") != want["temperature_c"]:
+            problems.append(f"{key}: report corner differs from declared {want['process']}, {want['temperature_c']:g} C")
+    return problems
+
+
+def nominal_reference(plan: dict) -> tuple[dict | None, set[str]]:
+    """The earlier placements for comparison and the jobs ineligible for reuse."""
+    ref = plan.get("nominal_repeat_of")
+    if not ref:
+        return None, set()
+    record = json.loads((BENCH_DIR / "records" / f"{ref}.json").read_text())
+    jobs = {req["remote"]["job_id"] for req in record["klt_requests"] if req["backend"] == "batch"}
+    return record["placements"], jobs
+
+
+def request_summary(key: str, report: dict, backend: str) -> dict:
+    env = report.get("environment") or {}
+    return {"key": key, "backend": backend, "status": report.get("status"), "engine": env.get("engine"),
+            "engine_version": env.get("engine_version"), "models_lib_sha256": env.get("models_lib_sha256"),
+            "netlist_sha256": env.get("netlist_sha256"), "remote": env.get("remote"),
+            "klt_version": (report.get("provenance") or {}).get("klt_version")}
+
+
+def pop_sweeps(res: dict) -> dict:
+    """Move every sweep out of the analysis result into the sidecar mapping (nominal under the
+    placement name, other points under ``<point>.<placement>``)."""
+    sweeps = {n: p.pop("sweeps") for n, p in res["placements"].items()}
+    for name, pt in (res.get("points") or {}).items():
+        sweeps.update({f"{name}.{n}": p.pop("sweeps") for n, p in (pt.get("placements") or {}).items()})
+    return sweeps
 
 
 def host_ngspice_version() -> list[str]:
@@ -484,41 +739,53 @@ def host_ngspice_version() -> list[str]:
 
 
 def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
-    res = A.analyze(plan, texts)
+    omitted = omitted_points(args)
+    pin = (SIM_DIR / "pdk-artifact.json").read_bytes()  # frozen with the record
+    pin_digest = hashlib.sha256(pin).hexdigest()
+    git = git_provenance(REPO_ROOT)
+    git["dirty"] = bool(dirty_code())
+    res = A.analyze(plan, texts, omitted)
+    if "points" in plan:
+        problem = pdkartifact.committed_pin_problem(REPO_ROOT, git["commit"], pin_digest)
+        if problem:
+            res["problems"].append(problem)
+    reference, reference_jobs = nominal_reference(plan)
+    campaign_id = prepare_campaign(plan, work, args.backend, args)
+    dut_text = DUT_PATH.read_text()
+    for key, report in reports.items():
+        body = work / f"body_{key}.spice"
+        res["problems"] += report_problems(plan, key, report, body, args.backend, reference_jobs)
+        if campaign_id and body.read_text() != body_for_key(plan, key, dut_text, campaign_id):
+            res["problems"].append(f"{key}: {body.name} differs from the declared campaign deck")
     if res["problems"]:
         for p in res["problems"][:40]:
             print("FAIL:", p, file=sys.stderr)
         print("collect: log integrity gate failed; NO record written", file=sys.stderr)
         return 1
-    git = git_provenance(REPO_ROOT)
-    git["dirty"] = bool(dirty_code())
     rid = allocate_record_id(REPO_ROOT, RECORDS, git=git)
     status = "COLLECTED" if res["ngspice_control"]["pass"] else "CONTROLS_FAILED"
-    requests = []
-    for key in A.request_keys(plan):
-        d = reports[key]
-        env = d.get("environment") or {}
-        requests.append({"key": key, "backend": args.backend, "status": d.get("status"), "engine": env.get("engine"),
-                         "engine_version": env.get("engine_version"), "models_lib_sha256": env.get("models_lib_sha256"),
-                         "netlist_sha256": env.get("netlist_sha256"), "remote": env.get("remote"),
-                         "klt_version": (d.get("provenance") or {}).get("klt_version")})
-    sweeps = {n: p.pop("sweeps") for n, p in res["placements"].items()}
+    requests = [request_summary(key, reports[key], args.backend) for key in A.request_keys(plan, omitted)]
+    sweeps = pop_sweeps(res)
     rec = {
-        "record_id": rid, "status": status, "scope": SCOPE, "started_utc": started.isoformat(),
+        "record_id": rid, "status": status, "scope": scope(plan), "started_utc": started.isoformat(),
         "spec_rows_claimed_met": [], "supersedes": getattr(args, "supersedes_new_dut", ""),
         "plan": plan_provenance(), "plan_declaration": plan, "dut": dut_identity(),
         "python_controls": pyc, "controls": res["ngspice_control"], "placements": res["placements"], "rows": res["rows"],
         "klt_requests": requests, "sweeps_file": f"{rid}-sweeps.json.gz",
         "environment": {"git": git, "klt_client": klt_driver.klt_client_version(args.klt_cmd),
-                        "pdk_artifact_sha256": sha256_file(SIM_DIR / "pdk-artifact.json"),
+                        "pdk_artifact_sha256": pin_digest,
                         "pdk": klt_driver.pdk_provenance(pdk, MODEL_FILES),
                         "host_ngspice": host_ngspice_version()},
     }
+    if "points" in plan:
+        rec.update(campaign_id=campaign_id, points=res["points"], worst=res["worst"])
+        if reference is not None:
+            rec["nominal_repeat"] = A.nominal_repeat(plan, plan["nominal_repeat_of"], reference,
+                                                     A_roundtrip(res["placements"]))
     # verify before writing: the published verdicts must reproduce from the raw logs
-    check = A.analyze(plan, texts)
-    for n, p in check["placements"].items():
-        p.pop("sweeps")
-    if json.loads(json.dumps(A_roundtrip(check["placements"]))) != json.loads(json.dumps(A_roundtrip(res["placements"]))):
+    check = A.analyze(plan, texts, omitted)
+    pop_sweeps(check)
+    if json.loads(json.dumps(A_roundtrip(check))) != json.loads(json.dumps(A_roundtrip(res))):
         raise CollectionError("analysis is not deterministic")
     for d in (RECORDS, LOGS / rid, SNAPS / rid):
         d.mkdir(parents=True, exist_ok=True)
@@ -533,6 +800,8 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     snap = SNAPS / rid
     (snap / "plan.json").write_bytes(PLAN_PATH.read_bytes())
     (snap / "lna_stage1.spice").write_bytes(DUT_PATH.read_bytes())
+    if "points" in plan:
+        (snap / "pdk-artifact.json").write_bytes(pin)
     for key in reqs:
         for stem in ("body_{}.spice", "request_{}.json", "report_{}.json"):
             (snap / stem.format(key)).write_bytes((work / stem.format(key)).read_bytes())
@@ -554,18 +823,31 @@ def A_roundtrip(x):
 
 def verify_record(rid: str) -> list[str]:
     plan = json.loads((SNAPS / rid / "plan.json").read_text())
+    plan_errors = A.point_problems(plan)
+    if plan_errors:
+        return plan_errors
     rec = json.loads((RECORDS / f"{rid}.json").read_text())
+    omitted = {n: p["not_collected"] for n, p in (rec.get("points") or {}).items() if isinstance(p, dict) and "not_collected" in p}
+    keys = A.request_keys(plan, omitted)
     texts = {}
-    for key in A.request_keys(plan):
+    for key in keys:
         with gzip.open(LOGS / rid / f"{key}.log.gz", "rt", encoding="utf-8") as fh:
             texts[key] = fh.read()
-    res = A.analyze(plan, texts)
+    res = A.analyze(plan, texts, omitted)
     if res["problems"]:
         return res["problems"]
     with gzip.open(RECORDS / rec["sweeps_file"], "rt", encoding="utf-8") as fh:
         stored_sweeps = json.load(fh)
-    sweeps = {n: p.pop("sweeps") for n, p in res["placements"].items()}
+    sweeps = pop_sweeps(res)
     out = []
+    for field in ("points", "worst"):
+        if "points" in plan and json.loads(json.dumps(A_roundtrip(res[field]))) != rec.get(field):
+            out.append(f"{field} do not reproduce from the frozen logs")
+    reference, reference_jobs = nominal_reference(plan)
+    if reference is not None:
+        again = A.nominal_repeat(plan, plan["nominal_repeat_of"], reference, A_roundtrip(res["placements"]))
+        if json.loads(json.dumps(A_roundtrip(again))) != rec.get("nominal_repeat"):
+            out.append("nominal_repeat does not reproduce")
     if json.loads(json.dumps(A_roundtrip(res["placements"]))) != rec["placements"]:
         out.append("placements (fits, convergence, verdicts) do not reproduce from the frozen logs")
     if json.loads(json.dumps(A_roundtrip(sweeps))) != stored_sweeps:
@@ -578,10 +860,35 @@ def verify_record(rid: str) -> list[str]:
     if rec["status"] != status:
         out.append(f"status {rec['status']} != {status}")
     dut_text = (SNAPS / rid / "lna_stage1.spice").read_text()
-    for key in A.request_keys(plan):
-        frozen = (SNAPS / rid / f"body_{key}.spice").read_text()
-        if frozen != body_for_key(plan, key, dut_text):
+    campaign_id = rec.get("campaign_id")
+    if "points" in plan and not (isinstance(campaign_id, str) and re.fullmatch(r"[0-9a-f]{32}", campaign_id)):
+        out.append("missing or invalid campaign_id")
+    if "points" in plan:
+        problem = pdkartifact.frozen_pin_problem(REPO_ROOT, SNAPS / rid, rec.get("environment", {}))
+        if problem:
+            out.append(problem)
+    requests = {}
+    for key in keys:
+        report = SNAPS / rid / f"report_{key}.json"
+        body = SNAPS / rid / f"body_{key}.spice"
+        request = json.loads((SNAPS / rid / f"request_{key}.json").read_text())
+        data = json.loads(report.read_text())
+        errors = report_problems(plan, key, data, body, request.get("backend"), reference_jobs, SNAPS / rid)
+        out.extend(errors)
+        if not errors:
+            requests[key] = request_summary(key, data, request.get("backend"))
+        if request.get("netlist") != body.name:
+            out.append(f"frozen request_{key}.json does not name {body.name}")
+        if "points" in plan:
+            pt = A.point_of_key(plan, key)
+            if request.get("corners") != {"process": [pt["process"]], "temperature_c": [float(pt["temperature_c"])]}:
+                out.append(f"frozen request_{key}.json does not target its declared point")
+        if body.read_text() != body_for_key(plan, key, dut_text, campaign_id):
             out.append(f"frozen body_{key}.spice does not regenerate from the frozen plan and DUT")
+    published = rec.get("klt_requests")
+    if (not isinstance(published, list) or len(published) != len(keys)
+            or {str(r.get("key")): r for r in published if isinstance(r, dict)} != A_roundtrip(requests)):
+        out.append("klt_requests differ from the frozen requests and reports")
     return out
 
 
@@ -617,6 +924,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--wait-for-capacity", type=int, default=600,
                        help="seconds each batch klt sim submit waits for fleet capacity with backoff instead "
                             "of failing with batch_no_capacity (host rule: 600)")
+        p.add_argument("--max-in-flight", type=int, default=1,
+                       help="batch requests in flight at once; above 1 they go as one klt sim --batch-set")
+        p.add_argument("--capacity-retries", type=int, default=3)
+        p.add_argument("--omit-point", action="append", default=[], metavar="NAME=REASON",
+                       help="record a declared off-nominal point as not collected, with the reason")
         p.add_argument("--dry-run", action="store_true")
         p.add_argument("--allow-dirty", action="store_true", help=argparse.SUPPRESS)
         p.set_defaults(fn=fn)

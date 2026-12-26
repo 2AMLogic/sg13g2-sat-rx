@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2]))  # sim.harness.pdkartifact
 
 for _m in ("common", "artifact_manifests", "block_coverage", "native", "kaband", "passive_p1", "mixer_nf", "mixer_cm", "mixer_pra",
            "mixer_feas", "lna_match", "lna_core", "lna_linearity", "lna_headroom", "lna_passive", "hbt_mismatch_pair",

@@ -26,7 +26,7 @@ BENCH = REPO / "sim" / "lna-linearity"
 sys.path.insert(0, str(SCRIPTS))
 
 import check_evidence_formats as chk  # noqa: E402
-from _helpers import CheckerCase, edit_json, mirror_manifests, mirror_signoff  # noqa: E402
+from _helpers import CheckerCase, commit, edit_json, mirror_manifests, mirror_signoff, run  # noqa: E402
 
 NAME = "lna-linearity"
 SHA = "a" * 64
@@ -51,41 +51,61 @@ R = _load("lin_run", BENCH / "run.py")
 FAKES = _load("lin_fakes", BENCH / "tests" / "fakes.py", BENCH / "tests")
 
 
-def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1e-9) -> str:
+def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1e-9,
+                 plan_file: str = "plan.json", omit: tuple | list = ()) -> str:
     """Write one record into root/sim/lna-linearity with the real finalize()."""
     exp = root / "sim" / NAME
     for sub in ("records", "corners", "netlist-snapshots", "testbench"):
         (exp / sub).mkdir(parents=True, exist_ok=True)
     shutil.copyfile(BENCH / "README.md", exp / "README.md")
     shutil.copyfile(BENCH / "testbench" / "plan.json", exp / "testbench" / "plan.json")
-    plan = L.load_plan(BENCH / "testbench" / "plan.json")
+    shutil.copyfile(BENCH.parent / "pdk-artifact.json", root / "sim/pdk-artifact.json")
+    plan = L.load_plan(BENCH / "testbench" / plan_file)
     amp40 = L.cubic_tone_amps(10.0, -2000.0, L.vs_peak_from_pav_dbm(-40.0), False)["f0"]
     kw = dict(excursion_per_v=0.14 / amp40, floor_v=floor_v) if limit_violation else dict(floor_v=floor_v)
     texts = FAKES.fake_logs(plan, **kw)
+    # Give one collected placement a distinct IIP3 minimum.
+    if "hot.low_two" in texts:
+        texts["hot.low_two"] = FAKES.fake_log(plan, "hot.low_two", a1=10.0, a3=-4000.0, **kw)
     work = root / "work"
     work.mkdir(exist_ok=True)
-    args = types.SimpleNamespace(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=True,
-                                 runner_version_check="warn")
+    args = types.SimpleNamespace(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=False,
+                                 runner_version_check="warn", omit_point=list(omit))
     reqs = R.write_requests(plan, work, "batch", args)
+    reqs = {k: reqs[k] for k in A.request_keys(plan, R.omitted_points(args))}
+    texts = {k: texts[k] for k in reqs}
     reports = {}
     for key in reqs:
-        rep = {"status": "pass", "corners": [{}], "environment": {
-            "engine": "ngspice", "engine_version": "46", "models_lib_sha256": SHA, "netlist_sha256": SHA,
-            "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{key}"}},
+        point = A.point_of_key(plan, key)
+        corner = {"process": point["process"], "temperature_c": point["temperature_c"], "status": "pass"}
+        rep = {"status": "pass", "corners": [corner], "environment": {
+            "engine": "ngspice", "engine_version": "46", **FAKES.model_environment(),
+            "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
+            "remote": {"provider": "aws-batch-fleet", "job_id": f"klt-sim-{key}", "runner_compatibility": "match"}},
             "provenance": {"klt_version": "test"}}
         (work / f"report_{key}.json").write_text(json.dumps(rep))
         reports[key] = rep
-    saved = (R.RECORDS, R.LOGS, R.SNAPS, R.plan_provenance, R.dirty_code)
+    saved = (R.RECORDS, R.LOGS, R.SNAPS, R.plan_provenance, R.dirty_code, R.PLAN_PATH)
+    R.PLAN_PATH = BENCH / "testbench" / plan_file
     R.RECORDS, R.LOGS, R.SNAPS = exp / "records", exp / "corners", exp / "netlist-snapshots"
     R.plan_provenance = lambda: {"file": "sim/lna-linearity/testbench/plan.json", "sha256": R.sha256_file(R.PLAN_PATH),
                                  "commit": SHA1, "dirty": False}
     R.dirty_code = lambda: []
     pdk = types.SimpleNamespace(path=root, model_lib=root / "cornerHBT.lib")
+    old_root, old_dut = R.REPO_ROOT, R.DUT_PATH
+    if "points" in plan:
+        run(root, "git", "init", "-q")
+        R.DUT_PATH = root / R.DUT_PATH.relative_to(old_root)
+        R.DUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(old_dut, R.DUT_PATH)
+        commit(root, "pin campaign models")
+        R.REPO_ROOT = root
     try:
         import datetime as dt
         rc = R.finalize(plan, work, reqs, texts, reports, R.python_controls(plan), pdk, dt.datetime.now(dt.timezone.utc), args)
     finally:
-        R.RECORDS, R.LOGS, R.SNAPS, R.plan_provenance, R.dirty_code = saved
+        R.REPO_ROOT, R.DUT_PATH = old_root, old_dut
+        R.RECORDS, R.LOGS, R.SNAPS, R.plan_provenance, R.dirty_code, R.PLAN_PATH = saved
     assert rc == 0
     return next(p.stem for p in (exp / "records").glob("*.md"))
 
@@ -96,6 +116,11 @@ def edit_gz_json(path: Path, fn) -> None:
     fn(data)
     with gzip.open(path, "wt", encoding="utf-8") as fh:
         json.dump(data, fh)
+
+
+def build_points_record(root: Path) -> str:
+    """As :func:`build_record` for plan-v4, with the 'cold' point omitted for a stated reason."""
+    return build_record(root, plan_file="plan-v4.json", omit=["cold=corner not available"])
 
 
 class Base(CheckerCase):
@@ -112,13 +137,16 @@ class Base(CheckerCase):
                         ignore=shutil.ignore_patterns("_build", "_selftest", "__pycache__"))
         mirror_manifests(self.root, REPO)
         mirror_signoff(self.root, REPO)
-        self.rid = build_record(self.root, limit_violation=self.limit_violation, floor_v=self.floor_v)
+        self.rid = self.build()
         self.exp = self.root / "sim" / NAME
         self.js = self.exp / "records" / f"{self.rid}.json"
         self.md = self.exp / "records" / f"{self.rid}.md"
         self.sweeps = self.exp / "records" / f"{self.rid}-sweeps.json.gz"
         self.snap = self.exp / "netlist-snapshots" / self.rid
         self.logs = self.exp / "corners" / self.rid
+
+    def build(self) -> str:
+        return build_record(self.root, limit_violation=self.limit_violation, floor_v=self.floor_v)
 
 
 class LimitedRecord(Base):
@@ -486,6 +514,97 @@ class SpecTargets(unittest.TestCase):
         self.assertEqual(chk.lin_expected_verdict(-14.9, -15.0, 0.05), "meets")
         self.assertEqual(chk.lin_expected_verdict(-14.9, -15.0, 0.3), "marginal")
         self.assertEqual(chk.lin_expected_verdict(-16.0, -15.0, 0.3), "fails")
+
+
+class MultiPointRecord(Base):
+    """A plan with ``points`` (issue #399): every declared point has results or a stated reason."""
+
+    def build(self) -> str:
+        return build_points_record(self.root)
+
+    def test_fresh_record_passes_with_one_point_omitted_for_a_stated_reason(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_declared_point_missing_without_a_reason(self):
+        edit_json(self.js, lambda d: d["points"].pop("hot"))
+        self.assertFails("declared point 'hot' is missing without a stated reason")
+
+    def test_a_later_pin_update_does_not_invalidate_the_record(self):
+        pin = self.root / "sim/pdk-artifact.json"
+        edit_json(pin, lambda d: d["ngspice"].update(major=47, version="47"))
+        commit(self.root, "update pin")
+        self.assertEqual(self.problems(), [])
+
+    def test_frozen_pin_must_be_the_one_the_record_names(self):
+        frozen = self.exp / "netlist-snapshots" / self.rid / "pdk-artifact.json"
+        edit_json(frozen, lambda d: d["ngspice"].update(version="47"))
+        self.assertFails("differs from the frozen model pin")
+
+    def test_matching_record_and_snapshot_cannot_override_the_committed_pin(self):
+        frozen = self.snap / "pdk-artifact.json"
+        edit_json(frozen, lambda d: d["ngspice"].update(version="47"))
+        edit_json(self.js, lambda d: d["environment"].update(pdk_artifact_sha256=R.sha256_file(frozen)))
+        self.assertFails("differs from sim/pdk-artifact.json at recorded commit")
+
+    def test_declared_point_cannot_be_null(self):
+        edit_json(self.js, lambda d: d["points"].update(hot=None))
+        self.assertFails("point 'hot' must be an object")
+
+    def test_omission_needs_a_reason(self):
+        edit_json(self.js, lambda d: d["points"]["cold"].update(not_collected=" "))
+        self.assertFails("non-empty not_collected reason")
+
+    def test_request_and_body_must_carry_the_point(self):
+        edit_json(self.snap / "request_hot.low_two.json", lambda d: d["corners"].update(temperature_c=[27.0]))
+        self.assertFails("declared process and temperature")
+        body = self.snap / "body_vdd-low.low_two.spice"
+        body.write_text(body.read_text().replace(".param vdd_val=2.25", ".param vdd_val=2.5"))
+        self.assertFails("declared supply")
+
+    def test_staged_dependency_must_match_even_with_the_pinned_top_level_library(self):
+        def change_dependency(report):
+            inputs = report["environment"]["staged_model_inputs"]
+            next(asset for asset in inputs if asset["name"] == "sg13g2_hbt_mod.lib")["sha256"] = "0" * 64
+
+        edit_json(self.snap / "report_hot.low_two.json", change_dependency)
+        self.assertFails("sg13g2_hbt_mod.lib")
+
+    def test_report_corner_must_match(self):
+        edit_json(self.snap / "report_wcs.mid_one.json", lambda d: d["corners"][0].update(process="hbt_typ"))
+        self.assertFails("report corner differs")
+
+    def test_failed_execution_in_frozen_report(self):
+        report = self.snap / "report_low_two.json"
+        edit_json(report, lambda d: d.update(status="error"))
+        self.assertFails("report status must be pass")
+        edit_json(report, lambda d: d["corners"][0].update(status="error"))
+        self.assertFails("corner status must be pass")
+
+    def test_same_corner_report_for_a_different_supply(self):
+        shutil.copyfile(self.snap / "report_low_two.json", self.snap / "report_vdd-low.low_two.json")
+        self.assertFails("netlist_sha256")
+
+    def test_worst_measurement_must_name_a_collected_point(self):
+        edit_json(self.js, lambda d: d["worst"]["iip3"]["lowest_value"].update(point="cold"))
+        self.assertFails("worst.iip3.lowest_value")
+
+    def test_worst_measurement_must_match_at_the_named_placement(self):
+        worst = json.loads(self.js.read_text())["worst"]["iip3"]["lowest_value"]
+        self.assertEqual((worst["point"], worst["placement"]), ("hot", "low"))
+        edit_json(self.js, lambda d: d["worst"]["iip3"]["lowest_value"].update(placement="mid"))
+        self.assertFails("worst.iip3.lowest_value")
+
+    def test_worst_bound_must_name_a_measured_placement(self):
+        edit_json(self.js, lambda d: d["worst"]["p1db"]["lowest_bound"].update(placement="missing"))
+        self.assertFails("worst.p1db.lowest_bound")
+
+    def test_worst_must_follow_from_the_points(self):
+        edit_json(self.js, lambda d: d["worst"]["iip3"]["lowest_value"].update(value_dbm=99.0))
+        self.assertFails("worst.iip3.lowest_value")
+
+    def test_point_results_are_checked_like_nominal(self):
+        edit_json(self.js, lambda d: d["points"]["hot"]["placements"]["mid"]["final"]["iip3"]["assessment"].update(target_dbm=-30.0))
+        self.assertFails("a target may not be relaxed")
 
 
 if __name__ == "__main__":

@@ -22,8 +22,10 @@ stdlib only.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -57,6 +59,29 @@ class Report:
         lines = [f"note: {n}" for n in self.notes]
         lines += [f"FAIL: {p}" for p in self.problems]
         return "\n".join(lines)
+
+
+def committed_pin_problem(root: Path, commit: object, digest: str) -> str | None:
+    """Compare a campaign pin with the exact blob at its recorded revision."""
+    if not isinstance(commit, str) or not _COMMIT_RE.fullmatch(commit):
+        return "campaign model pin requires a full Git commit ID"
+    path = f"sim/{MANIFEST_FILENAME}"
+    blob = subprocess.run(["git", "cat-file", "blob", f"{commit}:{path}"], cwd=root, capture_output=True)
+    if blob.returncode:
+        return f"cannot read {path} at recorded commit {commit}"
+    if hashlib.sha256(blob.stdout).hexdigest() != digest:
+        return f"campaign model pin differs from {path} at recorded commit {commit}"
+    return None
+
+
+def frozen_pin_problem(root: Path, snapshot: Path, env: dict) -> str | None:
+    """Check both links from the snapshot to the record and its source revision."""
+    pin = snapshot / MANIFEST_FILENAME
+    digest = env.get("pdk_artifact_sha256")
+    if not pin.is_file() or digest != sha256_file(pin):
+        return "campaign pdk_artifact_sha256 differs from the frozen model pin"
+    git = env.get("git")
+    return committed_pin_problem(root, git.get("commit") if isinstance(git, dict) else None, digest)
 
 
 def load_manifest(sim_dir: Path) -> dict:
@@ -225,6 +250,8 @@ def verify_job_models(env: object, sim_dir: Path) -> Report:
       ``sha256`` of rewritten bytes cannot equal the pin). A rewritten entry
       without ``source_sha256`` is NOT evidence.
     - Every pinned file is accounted for, and nothing unpinned was staged.
+    - When the runner reports its own file digests, they must agree with
+      the staged bytes (after any include-path rewrites).
 
     ``environment.models_lib_sha256`` is NOT runner evidence: klt computes it
     on the submitting client from the client's own resolution of
@@ -284,6 +311,26 @@ def verify_job_models(env: object, sim_dir: Path) -> Report:
             rep.fail(f"staged model {name!r} (sha256 {digest}) is not a pinned file of {MANIFEST_FILENAME}")
             continue
         seen.add(rel)
+
+    if isinstance(remote, dict):
+        worker = remote.get("worker_environment")
+        captures = [remote.get("runner_model_inputs")]
+        if isinstance(worker, dict):
+            captures.append(worker.get("model_inputs"))
+        for inputs in captures:
+            if inputs is None:  # older reports carry only the staging manifest
+                continue
+            if not isinstance(inputs, list) or not all(isinstance(item, dict) for item in inputs):
+                rep.fail("malformed runner model inputs")
+                continue
+            if len(inputs) != len(assets):
+                rep.fail("runner model inventory differs from the staged inputs")
+            for asset in assets:
+                if isinstance(asset, dict):
+                    name = asset.get("name")
+                    actual = [item.get("sha256") for item in inputs if item.get("name") == name]
+                    if not asset.get("sha256") or actual != [asset["sha256"]]:
+                        rep.fail(f"runner model {name!r} does not match the staged bytes")
     for rel in sorted(set(pinned) - seen):
         rep.fail(f"pinned model file {rel} is not among the job's staged model inputs")
     return rep

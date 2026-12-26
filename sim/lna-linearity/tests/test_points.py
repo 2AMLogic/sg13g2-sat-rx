@@ -1,0 +1,564 @@
+"""Declared PVT points (issue #399): check-plan gate, per-point requests/decks, record round trip.
+
+Closed-form fake logs; no simulator, PDK or network."""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import json
+import types
+from pathlib import Path
+
+import pytest
+
+import analysis as A
+import fakes
+import linearity as L
+import run as R
+
+BENCH = Path(__file__).resolve().parents[1]
+PLAN = BENCH / "testbench" / "plan-v4.json"
+
+
+def plan_v4() -> dict:
+    return L.load_plan(PLAN)
+
+
+def args(**kw):
+    base = dict(klt_cmd="echo klt-test", backend="batch", timeout_s=60, no_stage_models=False,
+                runner_version_check="warn", wait_for_capacity=600, max_in_flight=1, capacity_retries=0, omit_point=[])
+    return types.SimpleNamespace(**dict(base, **kw))
+
+
+def test_committed_plan_is_accepted_and_keeps_version_3_method():
+    plan = plan_v4()
+    assert A.point_problems(plan) == []
+    v3 = L.load_plan(BENCH / "testbench" / "plan-v3.json")
+    for key in ("placements", "sweep", "time", "numerics", "extraction", "convergence", "controls", "targets", "dut", "nominal"):
+        assert plan[key] == v3[key], key
+    assert len(A.request_keys(plan)) == 2 + 9 * 6
+
+
+@pytest.mark.parametrize("edit, message", [
+    (lambda p: p["points"].append(dict(p["points"][2])), "duplicate name"),
+    (lambda p: p["points"].append(dict(p["points"][2], name="again")), "duplicate PVT point"),
+    (lambda p: p["points"][1].pop("vdd_v"), "exactly the keys"),
+    (lambda p: p["points"][1].update(extra=1), "exactly the keys"),
+    (lambda p: p["points"][1].update(process="hbt_fast"), "is not one of"),
+    (lambda p: p["points"][1].update(temperature_c="27"), "not a finite number"),
+    (lambda p: p["points"][1].update(vdd_v=float("nan")), "not a finite number"),
+    (lambda p: p["points"][1].update(vdd_v=-2.5), "not positive"),
+    (lambda p: p["points"][1].update(name="a.b"), "lower-case words"),
+    (lambda p: p["points"].pop(0), "points[0] must be named 'nominal'"),
+    (lambda p: p["points"][0].update(vdd_v=2.4), "points[0] must be named 'nominal'"),
+    (lambda p: p.pop("points"), "points must be a non-empty list"),
+    (lambda p: p.update(points=[]), "non-empty"),
+])
+def test_check_plan_rejects_malformed_or_duplicate_points(tmp_path, monkeypatch, capsys, edit, message):
+    plan = copy.deepcopy(plan_v4())
+    edit(plan)
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    monkeypatch.setattr(R, "PLAN_PATH", R.PLAN_PATH)  # main() rebinds it
+    assert R.main(["check-plan", "--plan", str(path)]) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_each_points_request_and_body_carry_its_declared_corner(tmp_path):
+    plan = plan_v4()
+    reqs = R.write_requests(plan, tmp_path, "batch", args())
+    assert sorted(reqs) == sorted(A.request_keys(plan))
+    for point in plan["points"]:
+        for base in A.placement_keys(plan):
+            key = A.point_key(point["name"], base)
+            req = json.loads(reqs[key].read_text())
+            assert req["corners"] == {"process": [point["process"]], "temperature_c": [point["temperature_c"]]}
+            body = (tmp_path / req["netlist"]).read_text()
+            assert req["netlist"] == f"body_{key}.spice"
+            assert [ln for ln in body.splitlines() if ln.startswith(".param vdd_val=")] == \
+                [f".param vdd_val={point['vdd_v']!r}"]
+            assert ".temp" not in body and ".lib" not in body  # both are klt's, from the request
+
+
+def fake_report(plan, key, work):
+    point = A.point_of_key(plan, key)
+    return {"status": "pass", "corners": [{"process": point["process"], "temperature_c": point["temperature_c"], "status": "pass"}],
+            "environment": {"engine": "ngspice", "engine_version": "46", **fakes.model_environment(),
+                            "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
+                            "remote": {"job_id": key, "runner_compatibility": "match"}}, "provenance": {}}
+
+
+def build(tmp_path, monkeypatch, omit=(), swap_supply=False):
+    plan = plan_v4()
+    monkeypatch.setattr(R, "PLAN_PATH", PLAN)
+    monkeypatch.setattr(R, "RECORDS", tmp_path / "records")
+    monkeypatch.setattr(R, "LOGS", tmp_path / "corners")
+    monkeypatch.setattr(R, "SNAPS", tmp_path / "snaps")
+    monkeypatch.setattr(R, "plan_provenance", lambda: {"file": "x", "sha256": R.sha256_file(PLAN), "commit": "b" * 40,
+                                                       "dirty": False})
+    monkeypatch.setattr(R, "dirty_code", lambda: [])
+    monkeypatch.setattr(R, "host_ngspice_version", lambda: ["fake"])
+    work = tmp_path / "work"
+    work.mkdir()
+    a = args(omit_point=list(omit))
+    reqs = R.write_requests(plan, work, "batch", a)
+    keys = A.request_keys(plan, R.omitted_points(a))
+    reqs = {k: reqs[k] for k in keys}
+    reports = {k: fake_report(plan, k, work) for k in keys}
+    if swap_supply:
+        reports["vdd-low.low_two"] = reports["low_two"]
+    for k in keys:
+        (work / f"report_{k}.json").write_text(json.dumps(reports[k]))
+    amp40 = L.cubic_tone_amps(10.0, -2000.0, L.vs_peak_from_pav_dbm(-40.0), False)["f0"]
+    kw = dict(excursion_per_v=0.14 / amp40, floor_v=1e-9)
+    texts = {}
+    for k in keys:
+        if k.startswith("control_"):
+            texts[k] = fakes.fake_log(plan, k, a1=10.0, a3=-2000.0, floor_v=1e-9)
+        else:  # the hot point gets a stronger cubic term, so it is the worst IIP3
+            texts[k] = fakes.fake_log(plan, k, a1=10.0, a3=-4000.0 if k.startswith("hot.") else -2000.0, **kw)
+    pdk = types.SimpleNamespace(path=tmp_path, model_lib=tmp_path / "cornerHBT.lib")
+    rc = R.finalize(plan, work, reqs, texts, reports, R.python_controls(plan), pdk, dt.datetime.now(dt.timezone.utc), a)
+    return rc, texts, reports
+
+
+def test_multi_point_record_round_trips_and_names_the_worst_point(tmp_path, monkeypatch):
+    rc, _, _ = build(tmp_path, monkeypatch, omit=["cold=fleet refused the corner"])
+    assert rc == 0
+    rid = next((tmp_path / "records").glob("*.md")).stem
+    assert R.verify_record(rid) == []
+    rec = json.loads((tmp_path / "records" / f"{rid}.json").read_text())
+    assert set(rec["points"]) == {p["name"] for p in plan_v4()["points"][1:]}
+    assert rec["points"]["cold"] == {"corner": {"process": "hbt_typ", "temperature_c": -40.0, "vdd_v": 2.5},
+                                     "not_collected": "fleet refused the corner"}
+    assert rec["worst"]["iip3"]["lowest_value"]["point"] == "hot"
+    assert rec["worst"]["p1db"]["not_collected"] == ["cold"]
+    md = (tmp_path / "records" / f"{rid}.md").read_text()
+    assert "NOT COLLECTED: fleet refused the corner" in md and "### Worst declared point per quantity" in md
+
+    snap = R.SNAPS / rid
+    (snap / "report_vdd-low.low_two.json").write_bytes((snap / "report_low_two.json").read_bytes())
+    assert any("vdd-low.low_two" in p and "netlist_sha256" in p for p in R.verify_record(rid))
+
+
+def test_record_verifies_against_the_pin_it_was_collected_under(tmp_path, monkeypatch):
+    rc, _, _ = build(tmp_path, monkeypatch)
+    assert rc == 0
+    rid = next(R.RECORDS.glob("*.md")).stem
+    pin = json.loads((R.SIM_DIR / "pdk-artifact.json").read_text())
+    pin["ngspice"].update(major=47, version="47")
+    pin["files"] = {name: "1" * 64 for name in pin["files"]}  # a later model update, too
+    (tmp_path / "pdk-artifact.json").write_text(json.dumps(pin))
+    monkeypatch.setattr(R, "SIM_DIR", tmp_path)
+    assert R.verify_record(rid) == []
+    (R.SNAPS / rid / "pdk-artifact.json").write_text(json.dumps(pin))
+    assert any("differs from the frozen model pin" in p for p in R.verify_record(rid))
+    record = R.RECORDS / f"{rid}.json"
+    data = json.loads(record.read_text())
+    data["environment"]["pdk_artifact_sha256"] = R.sha256_file(tmp_path / "pdk-artifact.json")
+    record.write_text(json.dumps(data))
+    assert any("differs from sim/pdk-artifact.json at recorded commit" in p for p in R.verify_record(rid))
+
+
+def test_uncommitted_model_pin_stops_collection_before_submission(tmp_path, monkeypatch, capsys):
+    pin = (R.SIM_DIR / "pdk-artifact.json").read_bytes()
+    (tmp_path / "pdk-artifact.json").write_bytes(pin + b"\n")
+    monkeypatch.setattr(R, "SIM_DIR", tmp_path)
+    monkeypatch.setattr(R, "PLAN_PATH", PLAN)
+    monkeypatch.setattr(R, "dirty_code", lambda: [])
+    monkeypatch.setattr(R.klt_driver, "find_pdk_or_exit", lambda *a, **kw: pytest.fail("reached submission"))
+    assert R.main(["collect", "--plan", str(PLAN), "--workdir", str(tmp_path / "work")]) == 1
+    assert "differs from sim/pdk-artifact.json at recorded commit" in capsys.readouterr().err
+
+
+def replace_hbt(inputs):
+    next(asset for asset in inputs if asset["name"] == "sg13g2_hbt_mod.lib")["sha256"] = "0" * 64
+
+
+def test_matching_stage_and_edited_pin_cannot_finalize_a_campaign(tmp_path, monkeypatch, capsys):
+    pin = json.loads((R.SIM_DIR / "pdk-artifact.json").read_text())
+    hbt = next(path for path in pin["files"] if path.endswith("sg13g2_hbt_mod.lib"))
+    pin["files"][hbt] = "0" * 64
+    (tmp_path / "pdk-artifact.json").write_text(json.dumps(pin))
+    models = fakes.model_environment()
+    replace_hbt(models["staged_model_inputs"])
+    monkeypatch.setattr(fakes, "model_environment", lambda: models)
+    monkeypatch.setattr(R, "SIM_DIR", tmp_path)
+    rc, _, _ = build(tmp_path, monkeypatch)
+    assert rc == 1 and not R.RECORDS.exists()
+    error = capsys.readouterr().err
+    assert "differs from sim/pdk-artifact.json at recorded commit" in error
+    assert "staged model" not in error
+
+
+def test_frozen_off_nominal_job_requires_the_pinned_hbt(tmp_path, monkeypatch):
+    rc, _, _ = build(tmp_path, monkeypatch)
+    assert rc == 0
+    rid = next(R.RECORDS.glob("*.md")).stem
+    report = R.SNAPS / rid / "report_hot.low_two.json"
+    data = json.loads(report.read_text())
+    replace_hbt(data["environment"]["staged_model_inputs"])
+    report.write_text(json.dumps(data))
+    assert any("hot.low_two" in p and "sg13g2_hbt_mod.lib" in p for p in R.verify_record(rid))
+
+
+def test_fresh_report_from_the_wrong_supply_writes_no_record(tmp_path, monkeypatch, capsys):
+    rc, _, _ = build(tmp_path, monkeypatch, swap_supply=True)
+    assert rc == 1
+    assert "vdd-low.low_two: report netlist_sha256" in capsys.readouterr().err
+    assert not R.RECORDS.exists()
+
+
+@pytest.mark.parametrize("omit", ["nominal=no", "nowhere=no", "cold="])
+def test_only_a_declared_off_nominal_point_with_a_reason_can_be_omitted(omit):
+    plan = plan_v4()
+    res = A.analyze(plan, fakes.fake_logs(plan), R.omitted_points(args(omit_point=[omit])))
+    assert res["problems"]
+
+
+def test_a_missing_log_is_not_silently_skipped():
+    plan = plan_v4()
+    texts = fakes.fake_logs(plan)
+    del texts["hot.mid_two"]
+    assert any("point hot" in p for p in A.analyze(plan, texts)["problems"])
+
+
+@pytest.mark.parametrize("key", ["hot.low_two", "vdd-low.low_two"])
+@pytest.mark.parametrize("max_in_flight", [1, 4])
+def test_resume_requires_a_report_for_the_declared_point(tmp_path, key, max_in_flight):
+    plan = plan_v4()
+    a = args(max_in_flight=max_in_flight)
+    reqs = R.write_requests(plan, tmp_path, "batch", a)
+    request = {key: reqs[key]}
+    report = tmp_path / f"report_{key}.json"
+    data = fake_report(plan, key, tmp_path)
+    (tmp_path / "corner.log").write_text("log")
+    data["corners"][0]["artifacts"] = {"log": "corner.log"}
+    report.write_text(json.dumps(data))
+    assert R.submit_all(plan, request, tmp_path, "batch", a) == {key: report}
+
+    replace_hbt(data["environment"]["staged_model_inputs"])
+    report.write_text(json.dumps(data))
+    with pytest.raises(R.CollectionError, match="sg13g2_hbt_mod.lib"):
+        R.submit_all(plan, request, tmp_path, "batch", a)
+
+    wrong = fake_report(plan, "low_two", tmp_path)
+    if key.startswith("hot."):
+        # Isolate the corner check from the independent deck hash check.
+        wrong["environment"]["netlist_sha256"] = R.sha256_file(tmp_path / f"body_{key}.spice")
+    report.write_text(json.dumps(wrong))
+    with pytest.raises(R.CollectionError, match=key):
+        R.submit_all(plan, request, tmp_path, "batch", a)
+
+
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+def test_interrupted_batch_recovers_only_validated_finished_members(tmp_path, monkeypatch, retry_in_flight):
+    plan = plan_v4()
+    a = args(klt_cmd="klt", max_in_flight=4)
+    all_reqs = R.write_requests(plan, tmp_path, "batch", a)
+    keys = ["low_two", "vdd-low.low_two", "high_two", "mid_two"]
+    reqs = {key: all_reqs[key] for key in keys}
+    submitted = []
+    attached = []
+
+    def run(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            job = cmd[cmd.index("--job-status") + 1]
+            return job_status(cmd, "running" if job == "vdd-low.low_two" else "done")
+        if "--attach" in cmd:
+            job = cmd[cmd.index("--attach") + 1]
+            attached.append(job)
+            assert Path(cmd[2]) == reqs[job]
+            directory = tmp_path / "set" / reqs[job].stem
+            assert Path(cmd[cmd.index("-o") + 1]) == directory
+            stdout.write((directory / "remote.json").read_text())
+            return types.SimpleNamespace(returncode=0, stderr="")
+        batch = "--batch-set" in cmd
+        paths = cmd[3:cmd.index("--backend")] if batch else [cmd[2]]
+        attempt = [Path(path).stem.removeprefix("request_") for path in paths]
+        submitted.append(attempt)
+        entries, manifest = [], []
+        for key in attempt:
+            directory = tmp_path / "set" / reqs[key].stem
+            directory.mkdir(parents=True, exist_ok=True)
+            report = fake_report(plan, key, tmp_path)
+            report["environment"]["remote"]["job_id"] = key
+            # One terminal report has the wrong corner, another lacks its log.
+            # The running job must be attached even when it has no local result.
+            if len(submitted) == 1 and key == "high_two":
+                report["corners"][0]["temperature_c"] = 125
+            if len(submitted) > 1 or key != "mid_two":
+                (directory / "ngspice.log").write_text(f"log for {key}")
+            report["corners"][0]["artifacts"] = {"log": "ngspice.log" if batch else str(directory / "ngspice.log")}
+            member = directory / "report.json"
+            if key == "vdd-low.low_two" and len(submitted) == 1:
+                # The remote job survives the interruption. Only --attach can retrieve it.
+                (directory / "remote.json").write_text(json.dumps(report))
+            else:
+                member.write_text(json.dumps(report))
+            entries.append({"request": str(reqs[key]), "report": str(member), "status": "pass", "exit_code": 0})
+            manifest.append({"request": str(reqs[key]), "dir": str(directory), "job_id": key, "job_ids": [key],
+                             "status": "running" if key == "vdd-low.low_two" else "pass"})
+        if len(submitted) == 1:
+            (tmp_path / "set/set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": manifest}))
+            raise KeyboardInterrupt  # KLT has yet to print the aggregate envelope
+        json.dump({"status": "pass", "requests": entries} if batch else report, stdout)
+        return types.SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with pytest.raises(KeyboardInterrupt):
+        R.submit_all(plan, reqs, tmp_path, "batch", a)
+    assert not list(tmp_path.glob("report_*.json"))
+    a.max_in_flight = retry_in_flight
+    done = R.submit_all(plan, reqs, tmp_path, "batch", a)
+    assert attached == ["vdd-low.low_two"]
+    assert [key for attempt in submitted[1:] for key in attempt] == keys[2:]
+    assert {key: R.read_unit(path)[1] for key, path in done.items()} == {key: f"log for {key}" for key in keys}
+
+
+def job_status(cmd, state):
+    job = cmd[cmd.index("--job-status") + 1]
+    status = {"job_id": job, "terminal": state != "running", "state": state}
+    return types.SimpleNamespace(returncode=0, stdout=json.dumps(status))
+
+
+@pytest.mark.parametrize("change", ["generator", "campaign marker"])
+def test_workdir_with_a_submission_is_never_rewritten(tmp_path, monkeypatch, change):
+    plan = plan_v4()
+    R.write_requests(plan, tmp_path, "batch", args())
+    (tmp_path / "set").mkdir()  # something has been launched from here
+    before = (tmp_path / "body_vdd-low.low_two.spice").read_bytes()
+    if change == "generator":
+        real = R.body_for_key
+        monkeypatch.setattr(R, "body_for_key", lambda *a: real(*a) + "* new generator\n")
+        message = "would change"
+    else:
+        (tmp_path / "campaign.json").unlink()
+        message = "no campaign identity"
+    with pytest.raises(R.CollectionError, match=message):
+        R.write_requests(plan, tmp_path, "batch", args())
+    assert (tmp_path / "body_vdd-low.low_two.spice").read_bytes() == before
+
+
+@pytest.mark.parametrize("cached_as", ["report_low_two.json", "set/request_low_two/report.json"])
+def test_reference_workdir_is_refused_before_its_decks_are_rewritten(tmp_path, cached_as):
+    plan = plan_v4()
+    snap = BENCH / "netlist-snapshots" / plan["nominal_repeat_of"]
+    report = tmp_path / cached_as
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_bytes((snap / "report_low_two.json").read_bytes())
+    (tmp_path / "body_low_two.spice").write_bytes((snap / "body_low_two.spice").read_bytes())
+    with pytest.raises(R.CollectionError, match="no campaign identity"):
+        R.write_requests(plan, tmp_path, "batch", args())
+    assert (tmp_path / "body_low_two.spice").read_bytes() == (snap / "body_low_two.spice").read_bytes()
+    assert not (tmp_path / "campaign.json").exists()
+
+
+@pytest.mark.parametrize("max_in_flight", [1, 4])
+def test_cache_requires_a_pass_from_the_same_campaign(tmp_path, max_in_flight):
+    plan = plan_v4()
+    a = args(max_in_flight=max_in_flight)
+    other = tmp_path / "other"
+    other.mkdir()
+    R.write_requests(plan, other, "batch", a)
+    reqs = R.write_requests(plan, tmp_path, "batch", a)
+    key = "low_two"
+    report = tmp_path / "report_low_two.json"
+
+    def rejects(data, message):
+        report.write_text(json.dumps(data))
+        with pytest.raises(R.CollectionError, match=message):
+            R.submit_all(plan, {key: reqs[key]}, tmp_path, "batch", a)
+
+    rejects(fake_report(plan, key, other), "netlist_sha256")
+    data = fake_report(plan, key, tmp_path)
+    rejects(dict(data, status="error"), "report status")
+    rejects(dict(data, corners=[dict(data["corners"][0], status="error")]), "corner status")
+    remote = data["environment"]["remote"]
+    remote["runner_model_inputs"] = copy.deepcopy(data["environment"]["staged_model_inputs"])
+    assert R.report_problems(plan, key, data, tmp_path / f"body_{key}.spice", "batch", set()) == []
+    replace_hbt(remote["runner_model_inputs"])
+    rejects(data, "runner model 'sg13g2_hbt_mod.lib'")
+    remote.clear()
+    rejects(data, "batch report lacks a job ID")
+    ref = json.loads((BENCH / "records" / f"{plan['nominal_repeat_of']}.json").read_text())
+    remote["job_id"] = ref["klt_requests"][0]["remote"]["job_id"]  # even a different reference request is ineligible
+    rejects(data, "belongs to the nominal reference")
+
+
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+def test_serial_capacity_refusal_recovers_staged_job(tmp_path, monkeypatch, retry_in_flight):
+    plan = plan_v4()
+    a = args()
+    key = "vdd-low.low_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    launches = []
+    calls = []
+
+    def run(cmd, *, stdout=None, stderr=None, **kwargs):
+        calls.append(cmd)
+        if "--job-status" in cmd:
+            assert cmd[cmd.index("--job-status") + 1] == "J1"
+            return job_status(cmd, "running")
+        if "--attach" in cmd:
+            assert cmd[cmd.index("--attach") + 1] == "J1"
+            assert Path(cmd[cmd.index("-o") + 1]) == tmp_path / f"out_{key}"
+            stderr.write("poll interrupted\n")
+            return types.SimpleNamespace(returncode=1, stderr=None)
+        launches.append(cmd)
+        assert "--wait-for-capacity" in cmd
+        stderr.write("klt: batch job J1 submitting to s3://bucket/jobs/J1\n")
+        error = {"command": "sim", "code": "batch_no_capacity", "message": "capacity wait exhausted"}
+        json.dump({"schema_version": 1, "error": error}, stderr, indent=2)
+        return types.SimpleNamespace(returncode=1, stderr=None)
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with pytest.raises(R.CollectionError, match="batch_no_capacity"):
+        R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    assert not (tmp_path / f"report_{key}.failed.json").read_bytes()
+    a.max_in_flight = retry_in_flight
+    for _ in range(2):
+        with pytest.raises(R.CollectionError, match="poll interrupted"):
+            R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    assert len(launches) == 1
+    assert sum("--attach" in cmd for cmd in calls) == 2
+    assert "batch_no_capacity" in (tmp_path / f"stderr_{key}.log").read_text()
+
+
+@pytest.mark.parametrize("retry_in_flight", [1, 4])
+@pytest.mark.parametrize("lost_log", [False, True])
+def test_interrupted_serial_promotion_reuses_validated_result(tmp_path, monkeypatch, retry_in_flight, lost_log):
+    plan = plan_v4()
+    a = args()
+    key = "low_two"
+    req = R.write_requests(plan, tmp_path, "batch", a)[key]
+    launches = []
+
+    def run(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            return job_status(cmd, "done")
+        if "--attach" in cmd:
+            assert lost_log and cmd[-1] == "J1"
+            assert Path(cmd[cmd.index("-o") + 1]) == tmp_path / f"out_{key}"
+        else:
+            launches.append(cmd)
+        data = fake_report(plan, key, tmp_path)
+        data["environment"]["remote"]["job_id"] = "J1"
+        data["corners"][0]["artifacts"] = {"log": str(tmp_path / "corner.log")}
+        (tmp_path / "corner.log").write_text("original measurement")
+        json.dump(data, stdout)
+        return types.SimpleNamespace(returncode=0, stderr=None)
+
+    original = Path.replace
+
+    def interrupt(path, target):
+        if path.name == f"report_{key}.pending.json":
+            raise KeyboardInterrupt
+        return original(path, target)
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    if lost_log:
+        (tmp_path / "corner.log").unlink()
+    a.max_in_flight = retry_in_flight
+    done = R.submit_all(plan, {key: req}, tmp_path, "batch", a)
+    assert len(launches) == 1
+    assert R.read_unit(done[key])[1] == "original measurement"
+    assert json.loads(done[key].read_text())["environment"]["remote"]["job_id"] == "J1"
+
+
+def test_serial_exit_zero_with_an_error_report_is_rejected(tmp_path, monkeypatch):
+    plan = plan_v4()
+    a = args()
+    reqs = R.write_requests(plan, tmp_path, "batch", a)
+    key = "low_two"
+
+    def run(cmd, *, stdout, **kwargs):
+        json.dump(dict(fake_report(plan, key, tmp_path), status="error"), stdout)
+        return types.SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with pytest.raises(R.CollectionError, match="report status 'error'"):
+        R.submit_all(plan, {key: reqs[key]}, tmp_path, "batch", a)
+    assert not (tmp_path / f"report_{key}.json").exists()
+    assert (tmp_path / f"report_{key}.rejected.json").is_file()
+
+
+@pytest.mark.parametrize("member_status,member_exit,report_status,corner_status", [
+    ("error", 4, "error", "error"),  # the failed execution still returned every log measurement
+    ("error", 0, "pass", "pass"),
+    ("pass", 4, "pass", "pass"),
+    ("pass", 0, "error", "pass"),
+    ("pass", 0, "pass", "error"),
+])
+def test_failed_batch_member_with_readable_log_is_retried_alone(
+        tmp_path, monkeypatch, member_status, member_exit, report_status, corner_status):
+    plan = plan_v4()
+    work = tmp_path / "work"
+    for name in ("RECORDS", "LOGS", "SNAPS"):
+        monkeypatch.setattr(R, name, tmp_path / name.lower())
+    monkeypatch.setattr(R, "PLAN_PATH", PLAN)
+    monkeypatch.setattr(R, "dirty_code", lambda: [])
+    pdk = types.SimpleNamespace(path=tmp_path, model_lib=tmp_path / "cornerHBT.lib")
+    monkeypatch.setattr(R.klt_driver, "find_pdk_or_exit", lambda *a, **kw: pdk)
+    monkeypatch.setattr(R.klt_driver, "klt_client_version", lambda cmd: "klt-test")
+    monkeypatch.setattr(R, "host_ngspice_version", lambda: ["test"])
+    attempts = []
+
+    def batch(cmd, *, stdout=None, **kwargs):
+        if "--job-status" in cmd:
+            return job_status(cmd, "done")
+        assert cmd[:3] == ["klt", "sim", "--batch-set"]
+        keys = [Path(path).stem.removeprefix("request_") for path in cmd[3:cmd.index("--backend")]]
+        attempts.append(keys)
+        entries = []
+        first = len(attempts) == 1
+        for key in keys:
+            member = work / "set" / f"request_{key}" / "report.json"
+            member.parent.mkdir(parents=True, exist_ok=True)
+            log = member.with_suffix(".log")
+            log.write_text(fakes.fake_log(plan, key, a1=10.0, a3=-2000.0, floor_v=1e-9))
+            data = fake_report(plan, key, work)
+            data["corners"][0]["artifacts"] = {"log": log.name}
+            data["environment"]["remote"]["job_id"] = key
+            failed = first and key == "low_two"
+            if failed:
+                data["status"] = report_status
+                data["corners"][0]["status"] = corner_status
+            member.write_text(json.dumps(data))
+            entries.append({"request": str(work / f"request_{key}.json"), "report": str(member),
+                            "status": member_status if failed else "pass", "exit_code": member_exit if failed else 0})
+        manifest = [{"request": e["request"], "dir": str(Path(e["report"]).parent),
+                     "job_id": key, "job_ids": [key], "status": e["status"]} for key, e in zip(keys, entries)]
+        (work / "set/set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": manifest}))
+        json.dump({"status": member_status if first else "pass", "requests": entries}, stdout)
+        return types.SimpleNamespace(returncode=member_exit if first else 0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=batch, PIPE=R.subprocess.PIPE))
+    cmd = ["collect", "--workdir", str(work), "--max-in-flight", "4"]
+    for point in plan["points"][1:]:
+        cmd += ["--omit-point", point["name"] + "=fixture exercises nominal repeat"]
+    assert R.main(cmd) == 1
+    assert not R.RECORDS.exists()
+    assert not (work / "report_low_two.json").exists()
+    assert {p.stem for p in work.glob("report_*.json")} == {"report_" + k for k in attempts[0] if k != "low_two"}
+
+    assert R.main(cmd) == 0
+    assert attempts[1:] == [["low_two"]]
+    rid = next(R.RECORDS.glob("*.md")).stem
+    assert R.verify_record(rid) == []
+
+    report = R.SNAPS / rid / "report_low_two.json"
+    data = json.loads(report.read_text())
+    ref = json.loads((BENCH / "records" / f"{plan['nominal_repeat_of']}.json").read_text())
+    data["environment"]["remote"]["job_id"] = ref["klt_requests"][0]["remote"]["job_id"]
+    data["corners"][0]["status"] = "error"
+    report.write_text(json.dumps(data))
+    problems = R.verify_record(rid)
+    assert any("belongs to the nominal reference" in p for p in problems)
+    assert any("corner status 'error'" in p for p in problems)
+    assert any("klt_requests differ" in p for p in problems)

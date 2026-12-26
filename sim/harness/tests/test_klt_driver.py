@@ -1,4 +1,7 @@
+from pathlib import Path
 from types import SimpleNamespace
+
+import json
 
 import pytest
 
@@ -254,6 +257,115 @@ def _set_requests(tmp_path, keys):
     return out
 
 
+@pytest.mark.parametrize("state,terminal,retry", [
+    ("running", False, False), ("done", True, False), ("failed", True, True), ("timeout", True, True),
+])
+def test_attach_failure_needs_confirmed_terminal_failure_before_resubmission(
+        tmp_path, monkeypatch, state, terminal, retry):
+    import json
+    requests = _set_requests(tmp_path, ["x"])
+    req = requests[0][1]
+    (tmp_path / "set").mkdir()
+    # Interruption between KLT persisting job_ids and updating the scalar job_id.
+    entry = {"request": str(req), "status": "running", "job_id": None, "job_ids": ["saved-1"]}
+    manifest = tmp_path / "set/set-manifest.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+    req.write_text('{"netlist": "body.spice"}')
+    (tmp_path / "body.spice").write_text("* submitted\n")
+    kd.record_submission(tmp_path, [req])
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if "--attach" in cmd:
+            return SimpleNamespace(returncode=1, stderr="poll failed")
+        assert "--job-status" in cmd
+        status = {"job_id": "saved-1", "terminal": terminal, "state": state}
+        return SimpleNamespace(returncode=0, stdout=json.dumps(status))
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    if retry:
+        assert kd.cached_reports(requests, tmp_path) == {}
+    else:
+        with pytest.raises(kd.CollectionError, match="poll failed"):
+            kd.submit_set(requests, tmp_path)
+    assert calls[0][3:5] == ["--job-status", "saved-1"]
+    if state in ("failed", "timeout"):
+        assert len(calls) == 1  # a failed job is never attached to
+    else:
+        assert calls[1][-2:] == ["--attach", "saved-1"]
+        assert calls[2][3:5] == ["--job-status", "saved-1"]
+    assert manifest.is_file()
+
+
+def _job_fleet(monkeypatch, state, job="saved-1"):
+    """Stub klt: one known job in *state*; records every call."""
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if "--job-status" in cmd:
+            status = {"job_id": job, "terminal": state != "running", "state": state}
+            return SimpleNamespace(returncode=0, stdout=json.dumps(status))
+        return SimpleNamespace(returncode=4, stderr="batch_poll_timeout")
+
+    monkeypatch.setattr(kd.subprocess, "run", run)
+    return calls
+
+
+def _timed_out_member(tmp_path):
+    """A completed envelope whose member only records that the client stopped polling."""
+    requests = _set_requests(tmp_path, ["x"])
+    req = requests[0][1]
+    req.write_text('{"netlist": "body.spice"}')
+    (tmp_path / "body.spice").write_text("* submitted\n")
+    kd.record_submission(tmp_path, [req])
+    member = tmp_path / "set" / req.stem
+    member.mkdir(parents=True)
+    (member / "batch-receipt.json").write_text('{"job_id": "saved-1"}')
+    (member / "report.json").write_text(json.dumps({
+        "status": "error", "environment": {"remote": {"job_id": "saved-1", "state": "running"}},
+        "corners": [{"status": "error", "diagnostics": [{"code": "batch_poll_timeout"}]}]}))
+    entry = {"request": str(req), "status": "error", "job_id": "saved-1", "job_ids": ["saved-1"]}
+    (tmp_path / "set/set-manifest.json").write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+    (tmp_path / "set-report.json").write_text(json.dumps({"status": "error", "requests": [entry]}))
+    return requests
+
+
+@pytest.mark.parametrize("state", ["running", "done"])
+def test_completed_envelope_with_an_uncollected_job_attaches_instead_of_launching(tmp_path, monkeypatch, state):
+    requests = _timed_out_member(tmp_path)
+    calls = _job_fleet(monkeypatch, state)
+    with pytest.raises(kd.CollectionError, match="batch_poll_timeout"):
+        kd.submit_set(requests, tmp_path)
+    assert [c for c in calls if "--attach" in c] and not [c for c in calls if "--batch-set" in c]
+
+
+def test_serial_retry_finds_the_job_in_its_submission_receipt(tmp_path, monkeypatch):
+    requests = _set_requests(tmp_path, ["x"])
+    kd.record_submission(tmp_path, [requests[0][1]])
+    (tmp_path / "out_x").mkdir()
+    (tmp_path / "out_x/batch-receipt.json").write_text('{"job_id": "saved-1"}')
+    calls = _job_fleet(monkeypatch, "running")
+    with pytest.raises(kd.CollectionError, match="batch_poll_timeout"):
+        kd.cached_reports(requests, tmp_path)
+    attach = [c for c in calls if "--attach" in c]
+    assert len(attach) == 1 and attach[0][attach[0].index("-o") + 1] == str((tmp_path / "out_x").resolve())
+
+
+@pytest.mark.parametrize("change", ["deck", "unrecorded"])
+def test_live_job_is_not_attached_to_inputs_it_was_not_submitted_with(tmp_path, monkeypatch, change):
+    requests = _timed_out_member(tmp_path)
+    if change == "deck":
+        (tmp_path / "body.spice").write_text("* rewritten\n")
+    else:
+        (tmp_path / kd.SUBMITTED_INPUTS).unlink()
+    calls = _job_fleet(monkeypatch, "running")
+    with pytest.raises(kd.CollectionError, match="not bound to the submitted"):
+        kd.submit_set(requests, tmp_path)
+    assert all("--job-status" in c for c in calls)
+
+
 def test_submit_set_copies_every_member_report_into_the_workdir(tmp_path, monkeypatch):
     import json
     keys = ["a__2.250v", "b__2.500v"]
@@ -270,6 +382,32 @@ def test_submit_set_copies_every_member_report_into_the_workdir(tmp_path, monkey
     assert cmd[cmd.index("--max-in-flight") + 1] == "2"
     assert cmd[cmd.index("--capacity-retries") + 1] == "3"
     assert cmd[cmd.index("--wait-for-capacity") + 1] == "600"
+
+
+@pytest.mark.parametrize("legacy_copy", [False, True])
+def test_batch_cache_keeps_each_members_relative_artifacts_on_resume(tmp_path, monkeypatch, legacy_copy):
+    import json
+    keys = ["low_two", "vdd-low.low_two"]
+    measurements = ["iip3 = -8.58", "iip3 = -14.79"]
+    requests = _set_requests(tmp_path, keys)
+    env = _set_env(tmp_path, keys)
+    for key, entry, measurement in zip(keys, env["requests"], measurements):
+        member = Path(entry["report"])
+        (member.parent / "ngspice.log").write_text(measurement)
+        corner = {"process": "hbt_typ", "temperature_c": 27, "artifacts": {"log": "ngspice.log"}}
+        member.write_text(json.dumps({"corners": [corner]}))
+        if legacy_copy:
+            (tmp_path / f"report_{key}.json").write_bytes(member.read_bytes())
+        entry["report"] = str(member.relative_to(tmp_path))
+    # The top-level name exists and even contains a valid measurement.
+    (tmp_path / "ngspice.log").write_text(measurements[0])
+    calls = _fake_run(monkeypatch, 0, json.dumps(env))
+    for attempt in range(2):
+        reports = kd.submit_set(requests, tmp_path)
+        assert [kd.read_unit(reports[key])[1] for key in keys] == measurements
+        if attempt == 0:
+            (tmp_path / "ngspice.log").unlink()
+    assert len(calls) == (0 if legacy_copy else 1)
 
 
 def test_submit_set_skips_requests_whose_report_is_already_complete(tmp_path, monkeypatch):
@@ -312,6 +450,15 @@ def test_submit_set_missing_envelope_entry_is_a_failure(tmp_path, monkeypatch):
     _fake_run(monkeypatch, 0, json.dumps(env))
     with pytest.raises(kd.CollectionError, match="no envelope entry for b"):
         kd.submit_set(_set_requests(tmp_path, keys), tmp_path, max_in_flight=2)
+
+
+def test_unsuccessful_set_with_only_passing_members_cannot_be_reused(tmp_path, monkeypatch):
+    import json
+    keys = ["a", "b"]
+    _fake_run(monkeypatch, 4, json.dumps(_set_env(tmp_path, keys)))
+    with pytest.raises(kd.CollectionError, match="contradicts passing members"):
+        kd.submit_set(_set_requests(tmp_path, keys), tmp_path, validate_report=lambda key, path: None)
+    assert not list(tmp_path.glob("report_*.json"))
 
 
 def test_submit_set_unusable_envelope_raises(tmp_path, monkeypatch):
