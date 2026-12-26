@@ -421,14 +421,17 @@ def lin_check_snapshot(problems: Problems, root: Path, snap: Path, key: str, pla
         env = data.get("environment")
         if body.is_file() and (not isinstance(env, dict) or env.get("netlist_sha256") != sha256_of(body)):
             problems.add(rel(root, report), f"report netlist_sha256 does not match {body.name}")
-        if "corners" not in data:
-            problems.add(rel(root, report), "klt report has no corners")
-        elif multi:
-            corners = data["corners"]
-            if not (isinstance(corners, list) and len(corners) == 1 and isinstance(corners[0], dict)
-                    and corners[0].get("process") == point.get("process")
-                    and corners[0].get("temperature_c") == point.get("temperature_c")):
-                problems.add(rel(root, report), "report corner differs from its point's declared process and temperature")
+        corners = data.get("corners")
+        if data.get("status") != "pass":
+            problems.add(rel(root, report), "klt report status must be pass")
+        if not (isinstance(corners, list) and len(corners) == 1 and isinstance(corners[0], dict)):
+            problems.add(rel(root, report), "klt report needs exactly one corner")
+            return
+        if corners[0].get("status") != "pass":
+            problems.add(rel(root, report), "klt corner status must be pass")
+        if multi and (corners[0].get("process") != point.get("process")
+                      or corners[0].get("temperature_c") != point.get("temperature_c")):
+            problems.add(rel(root, report), "report corner differs from its point's declared process and temperature")
 
 
 def check_lin_record(problems: Problems, root: Path, exp_dir: Path, rid: str) -> None:

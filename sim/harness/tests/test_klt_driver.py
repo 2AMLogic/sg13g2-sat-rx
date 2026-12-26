@@ -314,6 +314,15 @@ def test_submit_set_missing_envelope_entry_is_a_failure(tmp_path, monkeypatch):
         kd.submit_set(_set_requests(tmp_path, keys), tmp_path, max_in_flight=2)
 
 
+def test_unsuccessful_set_with_only_passing_members_cannot_be_reused(tmp_path, monkeypatch):
+    import json
+    keys = ["a", "b"]
+    _fake_run(monkeypatch, 4, json.dumps(_set_env(tmp_path, keys)))
+    with pytest.raises(kd.CollectionError, match="contradicts passing members"):
+        kd.submit_set(_set_requests(tmp_path, keys), tmp_path, validate_report=lambda key, path: None)
+    assert not list(tmp_path.glob("report_*.json"))
+
+
 def test_submit_set_unusable_envelope_raises(tmp_path, monkeypatch):
     _fake_run(monkeypatch, 1, "not json", "usage error")
     with pytest.raises(kd.CollectionError, match="no usable envelope"):

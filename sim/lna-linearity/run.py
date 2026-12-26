@@ -28,9 +28,11 @@ import argparse
 import datetime as _dt
 import gzip
 import json
+import re
 import shutil
 import subprocess
 import sys
+import uuid
 from functools import partial
 from pathlib import Path
 
@@ -171,7 +173,7 @@ def cmd_controls(args) -> int:
 # ---------------------------------------------------------------------------
 
 
-def body_for_key(plan: dict, key: str, dut_text: str) -> str:
+def body_for_key(plan: dict, key: str, dut_text: str, campaign_id: str | None = None) -> str:
     runs = A.runs_for_key(plan, key)
     who, kind = A.split_key(key)
     if who == A.CONTROL:
@@ -180,7 +182,10 @@ def body_for_key(plan: dict, key: str, dut_text: str) -> str:
     else:
         circuit = L.dut_circuit(dut_text, A.point_of_key(plan, key)["vdd_v"])
     circuit += "\n" + L.options_line(plan, kind)
-    return L.body_for_runs(f"lna-linearity {key}", circuit, runs)
+    title = f"lna-linearity {key}"
+    if campaign_id:
+        title += f" campaign {campaign_id}"
+    return L.body_for_runs(title, circuit, runs)
 
 
 def klt_request(plan: dict, body_name: str, backend: str, args, key: str = "control_two") -> dict:
@@ -190,12 +195,42 @@ def klt_request(plan: dict, body_name: str, backend: str, args, key: str = "cont
                                   stage_models=not args.no_stage_models, runner_version_check=args.runner_version_check)
 
 
+def prepare_campaign(plan: dict, work: Path, backend: str, args) -> str | None:
+    """Keep one execution identity on resume. Each multi-point deck carries it in a SPICE comment."""
+    marker = work / "campaign.json"
+    if "points" not in plan:
+        if marker.exists():
+            raise CollectionError(f"{work} belongs to a multi-point campaign. Start in a new workdir.")
+        return None  # retain the exact decks of the historical single-point plans
+    # Cached members keep their original request settings when their inputs are frozen.
+    request = klt_request(plan, "body_control_two.spice", backend, args)
+    if not marker.exists():
+        if any(work.glob("report_*.json")):
+            raise CollectionError(f"{work} has reports with no campaign identity. Start in a new workdir.")
+        try:
+            with marker.open("x") as fh:
+                json.dump({"id": uuid.uuid4().hex, "plan": plan, "control_request": request}, fh, indent=2)
+                fh.write("\n")
+        except FileExistsError:
+            pass  # another invocation created the identity first
+    try:
+        saved = json.loads(marker.read_text())
+    except ValueError as exc:
+        raise CollectionError(f"Unreadable campaign identity in {marker}: {exc}") from exc
+    if isinstance(saved, dict) and saved.get("plan") == plan and saved.get("control_request") == request:
+        campaign_id = saved.get("id")
+        if isinstance(campaign_id, str) and re.fullmatch(r"[0-9a-f]{32}", campaign_id):
+            return campaign_id
+    raise CollectionError(f"{marker} is invalid or belongs to different campaign inputs. Start in a new workdir.")
+
+
 def write_requests(plan: dict, work: Path, backend: str, args) -> dict[str, Path]:
+    campaign_id = prepare_campaign(plan, work, backend, args)
     dut_text = DUT_PATH.read_text()
     reqs = {}
     for key in A.request_keys(plan):
         body = work / f"body_{key}.spice"
-        body.write_text(body_for_key(plan, key, dut_text))
+        body.write_text(body_for_key(plan, key, dut_text, campaign_id))
         req = work / f"request_{key}.json"
         req.write_text(json.dumps(klt_request(plan, body.name, backend, args, key), indent=2) + "\n")
         reqs[key] = req
@@ -206,19 +241,36 @@ def submit_all(plan: dict, reqs: dict[str, Path], work: Path, backend: str, args
     """Every request on an explicit backend; complete reports are reused (resume). One ``klt sim``
     per request by default; on ``batch``, ``--max-in-flight N`` (N > 1) submits them as one set with
     N members at once. Any failure raises: there is no local fallback."""
-    for key in reqs:
-        report = work / f"report_{key}.json"
-        if klt_driver.report_has_corners(report):
-            problems = report_problems(plan, key, json.loads(report.read_text()), work / f"body_{key}.spice")
-            if problems:
-                raise CollectionError(f"Cannot reuse {report}: {'; '.join(problems)}. Move it aside to resubmit.")
+    _, reference_jobs = nominal_reference(plan)
+
+    def validate(key: str, path: Path) -> None:
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError) as exc:
+            raise CollectionError(f"{key}: cannot read {path}: {exc}") from exc
+        problems = report_problems(plan, key, data, work / f"body_{key}.spice", backend, reference_jobs)
+        if problems:
+            raise CollectionError(f"{path}: {'; '.join(problems)}")
+
     if backend == "batch" and args.max_in_flight > 1:
         return klt_driver.submit_set(list(reqs.items()), work, klt_cmd=args.klt_cmd, max_in_flight=args.max_in_flight,
                                      capacity_retries=args.capacity_retries,
-                                     wait_for_capacity=args.wait_for_capacity)
-    return {k: klt_driver.submit_request(r, work / f"report_{k}.json", k, backend, args.klt_cmd, work,
-                                         wait_for_capacity=args.wait_for_capacity)
-            for k, r in reqs.items()}
+                                     wait_for_capacity=args.wait_for_capacity, validate_report=validate)
+    done = {}
+    for key in reqs:  # validate every cached report before launching the first pending request
+        path = work / f"report_{key}.json"
+        if klt_driver.report_has_corners(path):
+            validate(key, path)
+            done[key] = path
+    for key, req in reqs.items():
+        if key in done:
+            continue
+        pending = work / f"report_{key}.pending.json"
+        klt_driver.submit_request(req, pending, key, backend, args.klt_cmd, work,
+                                  wait_for_capacity=args.wait_for_capacity, reuse_existing=False)
+        validate(key, pending)
+        done[key] = pending.replace(work / f"report_{key}.json")
+    return done
 
 
 read_unit = klt_driver.read_unit
@@ -578,29 +630,53 @@ def omitted_points(args) -> dict[str, str]:
     return {name: reason.strip() for name, _, reason in pairs}
 
 
-def report_problems(plan: dict, key: str, report: dict, body: Path) -> list[str]:
-    """Bind the simulation result to its deck and (for a PVT campaign) its requested corner."""
+def report_problems(plan: dict, key: str, report: dict, body: Path, backend: str,
+                    reference_jobs: set[str]) -> list[str]:
+    """Require a passing execution of this deck at this point, independent of the reference run."""
+    if not isinstance(report, dict):
+        return [f"{key}: report must be an object"]
     env = report.get("environment")
     digest = env.get("netlist_sha256") if isinstance(env, dict) else None
     problems = []
     if digest != sha256_file(body):
         problems.append(f"{key}: report netlist_sha256 does not match {body.name}")
+    if report.get("status") != "pass":
+        problems.append(f"{key}: report status {report.get('status')!r}, expected 'pass'")
+    corners = report.get("corners")
+    if not (isinstance(corners, list) and len(corners) == 1 and isinstance(corners[0], dict)):
+        return problems + [f"{key}: report must have exactly one corner"]
+    corner = corners[0]
+    if corner.get("status") != "pass":
+        problems.append(f"{key}: corner status {corner.get('status')!r}, expected 'pass'")
+    remote = env.get("remote") if isinstance(env, dict) else None
+    job = remote.get("job_id") if isinstance(remote, dict) else None
+    if isinstance(job, str) and job in reference_jobs:
+        problems.append(f"{key}: job {job} belongs to the nominal reference {plan['nominal_repeat_of']}")
+    if backend == "batch" and not (isinstance(job, str) and job.strip()):
+        problems.append(f"{key}: batch report lacks a job ID")
     if "points" in plan:
         want = A.point_of_key(plan, key)
-        corners = report.get("corners")
-        if not (isinstance(corners, list) and len(corners) == 1 and isinstance(corners[0], dict)
-                and corners[0].get("process") == want["process"]
-                and corners[0].get("temperature_c") == want["temperature_c"]):
+        if corner.get("process") != want["process"] or corner.get("temperature_c") != want["temperature_c"]:
             problems.append(f"{key}: report corner differs from declared {want['process']}, {want['temperature_c']:g} C")
     return problems
 
 
-def repeat_of(plan: dict, placements: dict) -> dict | None:
+def nominal_reference(plan: dict) -> tuple[dict | None, set[str]]:
+    """The earlier placements for comparison and the jobs ineligible for reuse."""
     ref = plan.get("nominal_repeat_of")
     if not ref:
-        return None
-    ref_rec = json.loads((BENCH_DIR / "records" / f"{ref}.json").read_text())
-    return A.nominal_repeat(plan, ref, ref_rec["placements"], placements)
+        return None, set()
+    record = json.loads((BENCH_DIR / "records" / f"{ref}.json").read_text())
+    jobs = {req["remote"]["job_id"] for req in record["klt_requests"] if req["backend"] == "batch"}
+    return record["placements"], jobs
+
+
+def request_summary(key: str, report: dict, backend: str) -> dict:
+    env = report.get("environment") or {}
+    return {"key": key, "backend": backend, "status": report.get("status"), "engine": env.get("engine"),
+            "engine_version": env.get("engine_version"), "models_lib_sha256": env.get("models_lib_sha256"),
+            "netlist_sha256": env.get("netlist_sha256"), "remote": env.get("remote"),
+            "klt_version": (report.get("provenance") or {}).get("klt_version")}
 
 
 def pop_sweeps(res: dict) -> dict:
@@ -629,8 +705,14 @@ def host_ngspice_version() -> list[str]:
 def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     omitted = omitted_points(args)
     res = A.analyze(plan, texts, omitted)
+    reference, reference_jobs = nominal_reference(plan)
+    campaign_id = prepare_campaign(plan, work, args.backend, args)
+    dut_text = DUT_PATH.read_text()
     for key, report in reports.items():
-        res["problems"] += report_problems(plan, key, report, work / f"body_{key}.spice")
+        body = work / f"body_{key}.spice"
+        res["problems"] += report_problems(plan, key, report, body, args.backend, reference_jobs)
+        if campaign_id and body.read_text() != body_for_key(plan, key, dut_text, campaign_id):
+            res["problems"].append(f"{key}: {body.name} differs from the declared campaign deck")
     if res["problems"]:
         for p in res["problems"][:40]:
             print("FAIL:", p, file=sys.stderr)
@@ -640,14 +722,7 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
     git["dirty"] = bool(dirty_code())
     rid = allocate_record_id(REPO_ROOT, RECORDS, git=git)
     status = "COLLECTED" if res["ngspice_control"]["pass"] else "CONTROLS_FAILED"
-    requests = []
-    for key in A.request_keys(plan, omitted):
-        d = reports[key]
-        env = d.get("environment") or {}
-        requests.append({"key": key, "backend": args.backend, "status": d.get("status"), "engine": env.get("engine"),
-                         "engine_version": env.get("engine_version"), "models_lib_sha256": env.get("models_lib_sha256"),
-                         "netlist_sha256": env.get("netlist_sha256"), "remote": env.get("remote"),
-                         "klt_version": (d.get("provenance") or {}).get("klt_version")})
+    requests = [request_summary(key, reports[key], args.backend) for key in A.request_keys(plan, omitted)]
     sweeps = pop_sweeps(res)
     rec = {
         "record_id": rid, "status": status, "scope": scope(plan), "started_utc": started.isoformat(),
@@ -661,9 +736,10 @@ def finalize(plan, work, reqs, texts, reports, pyc, pdk, started, args) -> int:
                         "host_ngspice": host_ngspice_version()},
     }
     if "points" in plan:
-        rec.update(points=res["points"], worst=res["worst"])
-        if plan.get("nominal_repeat_of"):
-            rec["nominal_repeat"] = repeat_of(plan, json.loads(json.dumps(A_roundtrip(res["placements"]))))
+        rec.update(campaign_id=campaign_id, points=res["points"], worst=res["worst"])
+        if reference is not None:
+            rec["nominal_repeat"] = A.nominal_repeat(plan, plan["nominal_repeat_of"], reference,
+                                                     A_roundtrip(res["placements"]))
     # verify before writing: the published verdicts must reproduce from the raw logs
     check = A.analyze(plan, texts, omitted)
     pop_sweeps(check)
@@ -723,8 +799,9 @@ def verify_record(rid: str) -> list[str]:
     for field in ("points", "worst"):
         if "points" in plan and json.loads(json.dumps(A_roundtrip(res[field]))) != rec.get(field):
             out.append(f"{field} do not reproduce from the frozen logs")
-    if plan.get("nominal_repeat_of"):
-        again = repeat_of(plan, json.loads(json.dumps(A_roundtrip(res["placements"]))))
+    reference, reference_jobs = nominal_reference(plan)
+    if reference is not None:
+        again = A.nominal_repeat(plan, plan["nominal_repeat_of"], reference, A_roundtrip(res["placements"]))
         if json.loads(json.dumps(A_roundtrip(again))) != rec.get("nominal_repeat"):
             out.append("nominal_repeat does not reproduce")
     if json.loads(json.dumps(A_roundtrip(res["placements"]))) != rec["placements"]:
@@ -739,19 +816,31 @@ def verify_record(rid: str) -> list[str]:
     if rec["status"] != status:
         out.append(f"status {rec['status']} != {status}")
     dut_text = (SNAPS / rid / "lna_stage1.spice").read_text()
+    campaign_id = rec.get("campaign_id")
+    if "points" in plan and not (isinstance(campaign_id, str) and re.fullmatch(r"[0-9a-f]{32}", campaign_id)):
+        out.append("missing or invalid campaign_id")
+    requests = {}
     for key in keys:
         report = SNAPS / rid / f"report_{key}.json"
         body = SNAPS / rid / f"body_{key}.spice"
-        out += report_problems(plan, key, json.loads(report.read_text()), body)
         request = json.loads((SNAPS / rid / f"request_{key}.json").read_text())
+        data = json.loads(report.read_text())
+        errors = report_problems(plan, key, data, body, request.get("backend"), reference_jobs)
+        out.extend(errors)
+        if not errors:
+            requests[key] = request_summary(key, data, request.get("backend"))
         if request.get("netlist") != body.name:
             out.append(f"frozen request_{key}.json does not name {body.name}")
         if "points" in plan:
             pt = A.point_of_key(plan, key)
             if request.get("corners") != {"process": [pt["process"]], "temperature_c": [float(pt["temperature_c"])]}:
                 out.append(f"frozen request_{key}.json does not target its declared point")
-        if body.read_text() != body_for_key(plan, key, dut_text):
+        if body.read_text() != body_for_key(plan, key, dut_text, campaign_id):
             out.append(f"frozen body_{key}.spice does not regenerate from the frozen plan and DUT")
+    published = rec.get("klt_requests")
+    if (not isinstance(published, list) or len(published) != len(keys)
+            or {str(r.get("key")): r for r in published if isinstance(r, dict)} != A_roundtrip(requests)):
+        out.append("klt_requests differ from the frozen requests and reports")
     return out
 
 

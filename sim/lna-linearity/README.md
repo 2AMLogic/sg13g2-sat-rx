@@ -48,11 +48,17 @@ python3 sim/lna-linearity/run.py collect --plan sim/lna-linearity/testbench/plan
     --max-in-flight 4 --wait-for-capacity 600 --workdir sim/lna-linearity/_build/campaign
 ```
 
-`--max-in-flight N` above 1 submits the pending requests as one `klt sim
---batch-set`; a rerun with the same `--workdir` checks each complete report's
-netlist hash against the generated body and its corner against the declared
-point before reuse. If a cached report fails either check, collection stops
-before submission. Move the named report aside and resume to rerun that request.
+`--max-in-flight N` above 1 submits pending requests as one `klt sim --batch-set`.
+Start a new campaign in a fresh workdir, including when migrating from a
+workdir with reports that predate campaign IDs. To resume, keep the same
+workdir and its `campaign.json`. It identifies the plan and request options and gives
+every deck in that campaign a common ID in a SPICE comment. The collector
+checks the resulting deck hash and the requested corner, and requires the
+report and its corner to pass. A batch member must also pass with exit code zero. Passing
+siblings stay cached when a member fails, so a retry submits only the pending
+requests. If a cached report fails validation, move it aside before retrying.
+The nominal repeat and its controls require executions distinct from the
+reference record.
 `--omit-point NAME=REASON` records a declared off-nominal point as not
 collected, with the reason; the nominal point cannot be omitted.
 

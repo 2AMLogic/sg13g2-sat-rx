@@ -48,7 +48,7 @@ def built(request, tmp_path, monkeypatch):
     reqs = R.write_requests(plan, work, "batch", args)
     reports = {}
     for key in reqs:
-        rep = {"status": "pass", "corners": [{}], "environment": {"engine": "ngspice", "engine_version": "46",
+        rep = {"status": "pass", "corners": [{"status": "pass"}], "environment": {"engine": "ngspice", "engine_version": "46",
                "models_lib_sha256": "a" * 64, "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"), "remote": {"job_id": key}}, "provenance": {}}
         (work / f"report_{key}.json").write_text(json.dumps(rep))
         reports[key] = rep

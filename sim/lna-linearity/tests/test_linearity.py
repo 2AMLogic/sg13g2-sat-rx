@@ -570,7 +570,15 @@ def _stub_collect_submits(monkeypatch, tmp_path):
     class Done:
         returncode, stderr = 0, ""
 
-    monkeypatch.setattr(R.subprocess, "run", lambda cmd, *a, **k: cmds.append(list(cmd)) or Done())
+    def run(cmd, *, stdout, **kwargs):
+        cmds.append(list(cmd))
+        req = Path(cmd[2])
+        body = req.parent / json.loads(req.read_text())["netlist"]
+        json.dump({"status": "pass", "corners": [{"status": "pass"}],
+                   "environment": {"netlist_sha256": R.sha256_file(body), "remote": {"job_id": req.stem}}}, stdout)
+        return Done()
+
+    monkeypatch.setattr(R.subprocess, "run", run)
     monkeypatch.setattr(R, "read_unit", lambda rep: ({"corners": [{}]}, ""))
     monkeypatch.setattr(R, "finalize", lambda *a, **k: 0)
     return cmds

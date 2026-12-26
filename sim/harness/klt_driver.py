@@ -265,14 +265,16 @@ def report_has_corners(report: Path) -> bool:
     if not report.is_file():
         return False
     try:
-        return "corners" in json.loads(report.read_text())
+        data = json.loads(report.read_text())
+        return isinstance(data, dict) and "corners" in data
     except ValueError:
         return False
 
 
 def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd: str = "klt",
                max_in_flight: int = 4, capacity_retries: int = 0,
-               wait_for_capacity: int | None = None) -> dict[str, Path]:
+               wait_for_capacity: int | None = None,
+               validate_report: Callable[[str, Path], None] | None = None) -> dict[str, Path]:
     """One ``klt sim --batch-set`` for several ``backend: batch`` requests at once.
 
     The per-study collect drivers submit one request per ``klt sim``, serially;
@@ -292,6 +294,9 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
 
     Raises :class:`CollectionError` when any member has no usable report (the
     successful members' reports are copied first, so a resume keeps them).
+    A study requiring successful executions can supply a validator that raises
+    CollectionError. It checks cached reports before submission and fresh
+    reports before caching. Fresh members must also have passed in the envelope.
     """
     if max_in_flight < 1:
         raise CollectionError(f"submit_set: max_in_flight must be >= 1, got {max_in_flight}")
@@ -300,6 +305,8 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
     for key, req in keys_and_requests:
         report = work / f"report_{key}.json"
         if report_has_corners(report):
+            if validate_report:
+                validate_report(key, report)
             print(f"  reuse {report.name}", flush=True)
             done[key] = report
         else:
@@ -330,27 +337,49 @@ def submit_set(keys_and_requests: list[tuple[str, Path]], work: Path, *, klt_cmd
     by_request = {str(req.resolve()): key for key, req in pending}
     by_request.update({req.name: key for key, req in pending})
     problems: list[str] = []
+    seen = set()
+    accepted = {}
     for entry in data["requests"]:
+        if not isinstance(entry, dict):
+            problems.append("batch member is not an object")
+            continue
         raw = entry.get("request") or ""
         key = by_request.get(raw) or by_request.get(Path(raw).name)
         if key is None:
             problems.append(f"envelope names request {raw!r}, which is not in the submitted set")
             continue
+        if key in seen:
+            accepted.pop(key, None)
+            problems.append(f"{key}: duplicate batch member")
+            continue
+        seen.add(key)
         member = Path(entry["report"]).resolve() if entry.get("report") else None
         if member is not None and not member.is_absolute():
             member = (envelope.parent / member).resolve()
-        if member is None or not report_has_corners(member):
+        failed = validate_report is not None and (entry.get("status") != "pass" or entry.get("exit_code") != 0)
+        if failed or member is None or not report_has_corners(member):
             err = entry.get("error") or {}
             problems.append(f"{key}: status {entry.get('status')} exit {entry.get('exit_code')} "
                             f"code {err.get('code')}: {err.get('message')}")
             continue
-        report = work / f"report_{key}.json"
-        shutil.copyfile(member, report)
-        done[key] = report
-        print(f"  {key}: {entry.get('status')} (job {entry.get('job_id')}) -> {report.name}", flush=True)
-    missing = sorted({key for key, _ in pending} - set(done))
+        if validate_report:
+            try:
+                validate_report(key, member)
+            except CollectionError as exc:
+                problems.append(str(exc))
+                continue
+        accepted[key] = (member, entry)
+    missing = sorted({key for key, _ in pending} - seen)
     if missing:
         problems.append("no envelope entry for " + ", ".join(missing))
+    if validate_report and not problems and (proc.returncode != 0 or data.get("status") != "pass"):
+        raise CollectionError(f"batch set status {data.get('status')} exit {proc.returncode} contradicts passing members")
+    # Promote only unambiguous members. A failed sibling stays pending on resume.
+    for key, (member, entry) in accepted.items():
+        pending_report = work / f"report_{key}.pending.json"
+        shutil.copyfile(member, pending_report)
+        done[key] = pending_report.replace(work / f"report_{key}.json")
+        print(f"  {key}: {entry.get('status')} (job {entry.get('job_id')}) -> {done[key].name}", flush=True)
     if problems:
         raise CollectionError(
             f"klt sim --batch-set failed for {len(problems)} of {len(pending)} requests (exit "

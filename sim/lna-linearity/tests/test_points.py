@@ -83,7 +83,7 @@ def test_each_points_request_and_body_carry_its_declared_corner(tmp_path):
 
 def fake_report(plan, key, work):
     point = A.point_of_key(plan, key)
-    return {"status": "pass", "corners": [{"process": point["process"], "temperature_c": point["temperature_c"]}],
+    return {"status": "pass", "corners": [{"process": point["process"], "temperature_c": point["temperature_c"], "status": "pass"}],
             "environment": {"engine": "ngspice", "engine_version": "46", "models_lib_sha256": "a" * 64,
                             "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"), "remote": {"job_id": key}}, "provenance": {}}
 
@@ -180,3 +180,128 @@ def test_resume_requires_a_report_for_the_declared_point(tmp_path, key, max_in_f
     report.write_text(json.dumps(wrong))
     with pytest.raises(R.CollectionError, match=key):
         R.submit_all(plan, request, tmp_path, "batch", a)
+
+
+def test_reference_workdir_is_refused_before_its_decks_are_rewritten(tmp_path):
+    plan = plan_v4()
+    snap = BENCH / "netlist-snapshots" / plan["nominal_repeat_of"]
+    for name in ("report_low_two.json", "body_low_two.spice"):
+        (tmp_path / name).write_bytes((snap / name).read_bytes())
+    with pytest.raises(R.CollectionError, match="reports with no campaign identity"):
+        R.write_requests(plan, tmp_path, "batch", args())
+    assert (tmp_path / "body_low_two.spice").read_bytes() == (snap / "body_low_two.spice").read_bytes()
+    assert not (tmp_path / "campaign.json").exists()
+
+
+@pytest.mark.parametrize("max_in_flight", [1, 4])
+def test_cache_requires_a_pass_from_the_same_campaign(tmp_path, max_in_flight):
+    plan = plan_v4()
+    a = args(max_in_flight=max_in_flight)
+    other = tmp_path / "other"
+    other.mkdir()
+    R.write_requests(plan, other, "batch", a)
+    reqs = R.write_requests(plan, tmp_path, "batch", a)
+    key = "low_two"
+    report = tmp_path / "report_low_two.json"
+
+    def rejects(data, message):
+        report.write_text(json.dumps(data))
+        with pytest.raises(R.CollectionError, match=message):
+            R.submit_all(plan, {key: reqs[key]}, tmp_path, "batch", a)
+
+    rejects(fake_report(plan, key, other), "netlist_sha256")
+    data = fake_report(plan, key, tmp_path)
+    rejects(dict(data, status="error"), "report status")
+    rejects(dict(data, corners=[dict(data["corners"][0], status="error")]), "corner status")
+    remote = data["environment"]["remote"]
+    remote.clear()
+    rejects(data, "batch report lacks a job ID")
+    ref = json.loads((BENCH / "records" / f"{plan['nominal_repeat_of']}.json").read_text())
+    remote["job_id"] = ref["klt_requests"][0]["remote"]["job_id"]  # even a different reference request is ineligible
+    rejects(data, "belongs to the nominal reference")
+
+
+def test_serial_exit_zero_with_an_error_report_stays_pending(tmp_path, monkeypatch):
+    plan = plan_v4()
+    a = args()
+    reqs = R.write_requests(plan, tmp_path, "batch", a)
+    key = "low_two"
+
+    def run(cmd, *, stdout, **kwargs):
+        json.dump(dict(fake_report(plan, key, tmp_path), status="error"), stdout)
+        return types.SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=run, PIPE=R.subprocess.PIPE))
+    with pytest.raises(R.CollectionError, match="report status 'error'"):
+        R.submit_all(plan, {key: reqs[key]}, tmp_path, "batch", a)
+    assert not (tmp_path / f"report_{key}.json").exists()
+
+
+@pytest.mark.parametrize("member_status,member_exit,report_status,corner_status", [
+    ("error", 4, "error", "error"),  # the failed execution still returned every log measurement
+    ("error", 0, "pass", "pass"),
+    ("pass", 4, "pass", "pass"),
+    ("pass", 0, "error", "pass"),
+    ("pass", 0, "pass", "error"),
+])
+def test_failed_batch_member_with_readable_log_is_retried_alone(
+        tmp_path, monkeypatch, member_status, member_exit, report_status, corner_status):
+    plan = plan_v4()
+    work = tmp_path / "work"
+    for name in ("RECORDS", "LOGS", "SNAPS"):
+        monkeypatch.setattr(R, name, tmp_path / name.lower())
+    monkeypatch.setattr(R, "PLAN_PATH", PLAN)
+    monkeypatch.setattr(R, "dirty_code", lambda: [])
+    pdk = types.SimpleNamespace(path=tmp_path, model_lib=tmp_path / "cornerHBT.lib")
+    monkeypatch.setattr(R.klt_driver, "find_pdk_or_exit", lambda *a, **kw: pdk)
+    monkeypatch.setattr(R.klt_driver, "klt_client_version", lambda cmd: "klt-test")
+    monkeypatch.setattr(R, "host_ngspice_version", lambda: ["test"])
+    attempts = []
+
+    def batch(cmd, *, stdout, **kwargs):
+        assert cmd[:3] == ["klt", "sim", "--batch-set"]
+        keys = [Path(path).stem.removeprefix("request_") for path in cmd[3:cmd.index("--backend")]]
+        attempts.append(keys)
+        entries = []
+        first = len(attempts) == 1
+        for key in keys:
+            member = work / "set" / key / "report.json"
+            member.parent.mkdir(parents=True, exist_ok=True)
+            log = member.with_suffix(".log")
+            log.write_text(fakes.fake_log(plan, key, a1=10.0, a3=-2000.0, floor_v=1e-9))
+            data = fake_report(plan, key, work)
+            data["corners"][0]["artifacts"] = {"log": str(log)}
+            failed = first and key == "low_two"
+            if failed:
+                data["status"] = report_status
+                data["corners"][0]["status"] = corner_status
+            member.write_text(json.dumps(data))
+            entries.append({"request": str(work / f"request_{key}.json"), "report": str(member),
+                            "status": member_status if failed else "pass", "exit_code": member_exit if failed else 0})
+        json.dump({"status": member_status if first else "pass", "requests": entries}, stdout)
+        return types.SimpleNamespace(returncode=member_exit if first else 0, stderr="")
+
+    monkeypatch.setattr(R.klt_driver, "subprocess", types.SimpleNamespace(run=batch, PIPE=R.subprocess.PIPE))
+    cmd = ["collect", "--workdir", str(work), "--max-in-flight", "4"]
+    for point in plan["points"][1:]:
+        cmd += ["--omit-point", point["name"] + "=fixture exercises nominal repeat"]
+    assert R.main(cmd) == 1
+    assert not R.RECORDS.exists()
+    assert not (work / "report_low_two.json").exists()
+    assert {p.stem for p in work.glob("report_*.json")} == {"report_" + k for k in attempts[0] if k != "low_two"}
+
+    assert R.main(cmd) == 0
+    assert attempts[1:] == [["low_two"]]
+    rid = next(R.RECORDS.glob("*.md")).stem
+    assert R.verify_record(rid) == []
+
+    report = R.SNAPS / rid / "report_low_two.json"
+    data = json.loads(report.read_text())
+    ref = json.loads((BENCH / "records" / f"{plan['nominal_repeat_of']}.json").read_text())
+    data["environment"]["remote"]["job_id"] = ref["klt_requests"][0]["remote"]["job_id"]
+    data["corners"][0]["status"] = "error"
+    report.write_text(json.dumps(data))
+    problems = R.verify_record(rid)
+    assert any("belongs to the nominal reference" in p for p in problems)
+    assert any("corner status 'error'" in p for p in problems)
+    assert any("klt_requests differ" in p for p in problems)

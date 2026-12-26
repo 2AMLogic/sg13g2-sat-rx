@@ -76,7 +76,7 @@ def build_record(root: Path, *, limit_violation: bool = True, floor_v: float = 1
     reports = {}
     for key in reqs:
         point = A.point_of_key(plan, key)
-        corner = {"process": point["process"], "temperature_c": point["temperature_c"]}
+        corner = {"process": point["process"], "temperature_c": point["temperature_c"], "status": "pass"}
         rep = {"status": "pass", "corners": [corner], "environment": {
             "engine": "ngspice", "engine_version": "46", "models_lib_sha256": SHA,
             "netlist_sha256": R.sha256_file(work / f"body_{key}.spice"),
@@ -537,6 +537,13 @@ class MultiPointRecord(Base):
     def test_report_corner_must_match(self):
         edit_json(self.snap / "report_wcs.mid_one.json", lambda d: d["corners"][0].update(process="hbt_typ"))
         self.assertFails("report corner differs")
+
+    def test_failed_execution_in_frozen_report(self):
+        report = self.snap / "report_low_two.json"
+        edit_json(report, lambda d: d.update(status="error"))
+        self.assertFails("report status must be pass")
+        edit_json(report, lambda d: d["corners"][0].update(status="error"))
+        self.assertFails("corner status must be pass")
 
     def test_same_corner_report_for_a_different_supply(self):
         shutil.copyfile(self.snap / "report_low_two.json", self.snap / "report_vdd-low.low_two.json")
