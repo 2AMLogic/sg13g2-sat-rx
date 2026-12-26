@@ -272,10 +272,13 @@ that record stays valid for its circuit.
 
 | placement | IIP3 (two-tone, row 7, target >= -15 dBm) | input P1dB (row 8, target >= -25 dBm) |
 |---|---|---|
-| 17.9/18.0 GHz | -8.58 dBm, `ok`, converged, fitted -52..-41 dBm per tone | `bounded` > -36 dBm within limits; limit-ignoring reference `bounded` > -16 dBm (NOT A RESULT) |
+| 17.9/18.0 GHz | -8.58 dBm, `ok`, converged, fitted -53..-41 dBm per tone | `bounded` > -36 dBm within limits; limit-ignoring reference `bounded` > -16 dBm (NOT A RESULT) |
 | 19.4/19.5 GHz | -8.18 dBm, `ok`, converged, fitted -53..-40 dBm per tone | `bounded` > -34 dBm; reference `bounded` > -16 dBm |
 | 20.9/21.0 GHz | -6.45 dBm, `ok`, converged, fitted -51..-38 dBm per tone | `bounded` > -32 dBm; reference `bounded` > -16 dBm |
 
+* Each IIP3 figure is the minimum of the two IM3-sideband estimates at that
+  placement, and the fit range shown is that sideband's: 18.1 GHz (upper) at
+  low, 19.3 and 20.8 GHz (lower) at mid and high.
 * IIP3 meets the unchanged target at this corner on this placeholder, with a
   32 dB extrapolation above the highest fitted power, which the record reports
   per sideband. It is not recorded as measured compliance.
@@ -325,8 +328,9 @@ the 54 DUT requests and both controls (2AMLogic/2am#10334). The attempt of
 17:03-19:24 UTC that produced the record ran `klt sim --batch-set` with
 `--max-in-flight 4 --wait-for-capacity 600`, interrupted and resumed twice: the
 fleet held 64 to 96 vCPU in use and 128 to 416 vCPU in launch reservations
-against a 224 vCPU budget for most of the session, so 15 of 56 requests
-launched (a request took 1 to 6 capacity attempts of about 10 min each to
+against a 224 vCPU budget for most of the session, so only 14 of the 56
+requests are substantiated as completed: two controls and six per collected
+point (a request took 1 to 6 capacity attempts of about 10 min each to
 launch, and ran for seconds to minutes once launched). Both controls, nominal
 and 5 of 6 `bcs` requests passed in the sets; the sixth (`bcs.mid_one`) was
 admitted by the fleet after the client's last wait budget ran out and was
