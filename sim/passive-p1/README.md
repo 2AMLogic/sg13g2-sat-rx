@@ -97,6 +97,23 @@ iterations, 2 threads), peak RSS 107 MB**; worst relative frequency error 0.13 %
 that the toolchain runs and reproduces a closed-form answer; it is **not** an EM result for p1 and measures nothing
 about the campaign's three solves, whose cost is unknown until they are run.
 
+### Lock update record (update host, 2026-12-27, issue #407)
+
+Appended to the record above, which it does not supersede. `runner/requirements-lock.txt` moved `pillow` 12.3.0 → 13.0.0
+and `setuptools` 84.0.0 → 84.1.0: the 43 pillow advisories and the one setuptools advisory that cover the old pins are
+first fixed in exactly those releases (two further pillow advisories, GHSA-fmhg-jj2c-g77v / GHSA-rr9w-vmjp-9cg9, have
+no fixed release and stay open). Regenerated with `uv pip compile --generate-hashes --upgrade-package pillow==13.0.0
+--upgrade-package setuptools==84.1.0` against the previous lock: the other 15 pins are byte-identical in version and
+hashes, `gdspy` stays in the sdist lock, and the new hash sets equal PyPI's file digests (83 and 2 files). The lock
+sha256 went `aba7150dda59` → `b79310e6f7a3` and the bootstrap `PIN_HASH` `49ff6361a64c` → `31a5be1db720`; neither value
+is committed anywhere, so **no recorded result depends on the old hash** (they only key the per-prefix resume markers
+and `provenance.json`). Verified on the update host (Ubuntu 24.04, Python 3.12.3, uv 0.13.9): in a fresh venv both
+`venv`-phase install commands of `bootstrap.sh` pass with `--require-hashes`, `pip check` is clean, gdspy 1.6.13 builds
+from its sdist against setuptools 84.1.0, matplotlib writes PNG and JPEG through Pillow 13, and
+`hash_inputs.py --check` (25 files, 0 mismatches) and `controls.py all` (every group PASS) pass. **Not run on that
+host** (tinyxml/HDF5/CGAL/VTK headers absent, so `probe.sh --build` fails): `bootstrap.sh build`, `probe.sh`, `smoke.sh`
+and `negative_controls.sh` — the solver-level evidence remains the 2026-10-10 record above.
+
 ### Launching and retrieving the full campaign with this environment
 
 The campaign itself is separate follow-on work and is **not** run or claimed by this preparation. Once its resource
