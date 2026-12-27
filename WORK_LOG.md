@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #408**: sim(passive-p1): update Pillow 13.0.0 and setuptools 84.1.0 in the runner lock
+- **Issue #407** (closed): Update Pillow and setuptools in the passive-p1 runner lock
+
 ### 2026-12-26
 
 - **PR #405**: Collect the plan-v4 linearity campaign at nominal and hbt_bcs
