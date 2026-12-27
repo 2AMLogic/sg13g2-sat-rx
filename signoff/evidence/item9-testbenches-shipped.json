@@ -115,7 +115,7 @@
         "role": "testbench",
         "path": "sim/passive-p1/README.md",
         "passed": true,
-        "content_hash": "sha256:83f083e2e2a08fbf4e613dbc2b3775f16b245fd82fe03a2afa9dabc74a4ae3bc"
+        "content_hash": "sha256:f6a7d2e878ef98279b5f6d1f2e5ec8b905579179a300b7091b2de89d528889cb"
       },
       {
         "check": "present",
