@@ -344,6 +344,22 @@ one-sided lower bound (`bounded`, converged, not determined), never a value:
   workdir. None of the 16 returned a report: they ended `not_launched` or were
   interrupted while still unlaunched at about 22:27. Queued jobs that had not
   launched were cancelled.
+* 2026-12-29 (issue #410), new campaign `f69d8edd055642fb98a20cdc47814195` for the three outstanding
+  points plus the nominal repeat and both controls (26 requests, all on the
+  batch fleet, `--max-in-flight 6 --wait-for-capacity 600`). **No record was
+  written and coverage is unchanged.** The set ran from about 02:27 UTC until
+  the session's two-hour limit stopped it at about 04:27.
+  * Passed (3): nominal `mid_one` (`klt-sim-e858c4ae479f`), `high_two`
+    (`klt-sim-7d86e363cfc3`) and `high_one` (`klt-sim-76ba61e20516`).
+  * `not_launched` after the set's capacity retries (5): `control_two`,
+    `control_one`, nominal `low_two`, `low_one` and `mid_two`.
+  * `set_interrupted` (18): all six requests of each outstanding point. Only
+    `vdd-high.low_two` had reached a job id (`klt-sim-eea85e99f9fd`).
+  * Afterwards the 16 job ids without a result read `pending`, and none had a
+    live instance.
+  * The fleet's read-only admission preview refused on the shared vCPU budget
+    (limit 1024) both times it was run: 2112 used at 03:28 UTC (416 running,
+    1696 in flight) and 1440 at about 03:59 (256 running, 1184 in flight).
 * **Outstanding:** `vdd-high` (`low_two` and `high_two` passed but an
   incomplete point is not analysed; `low_one`, `mid_two`, `mid_one`,
   `high_one` outstanding), `wcs-hot-vdd-low` (all six) and `bcs-cold-vdd-high`
