@@ -5,17 +5,15 @@ row 7, ratified target >= -15 dBm) and **single-tone input P1dB** (spec row 8,
 ratified target >= -25 dBm). It is kept apart from `sim/lna-sparam-nf`, which
 measures small-signal S parameters and noise.
 
-**PLACEHOLDER CIRCUIT, TWO OF NINE DECLARED POINTS MEASURED.** The DUT has
-IDEAL lossless L/C matching (no PDK inductor model exists). The plan-v4 campaign
-(issue #399, `records/20261226-192410-d551ab4.md`) collected the nominal point
-(`hbt_typ`, 27 C, 2.5 V) and `bcs` (`hbt_bcs`, 27 C, 2.5 V); the other seven
-declared points are recorded as not collected because the batch fleet did not
-admit their launches. Linearity's dependence on process is therefore measured
-at one process corner pair only, and its dependence on temperature and supply
-is still not established. Results are placeholder-circuit evidence. They are not
-compliance for rows 7 or 8, the band (row 1) is still a draft, and nothing here
-relaxes a ratified target: a failing, bounded, unavailable or unconverged
-outcome is published as it is.
+**PLACEHOLDER CIRCUIT, SIX OF NINE DECLARED POINTS MEASURED.** The DUT has
+IDEAL lossless L/C matching (no PDK inductor model exists). The latest plan-v4
+record (issue #410, `records/20261228-222759-365f6cc.md`) collected nominal,
+`bcs`, `wcs`, `cold`, `hot` and `vdd-low`. `vdd-high`, `wcs-hot-vdd-low` and
+`bcs-cold-vdd-high` are recorded as not collected because the batch fleet did
+not launch all of their requests. Results are placeholder-circuit evidence.
+They are not compliance for rows 7 or 8, the band (row 1) is still a draft, and
+nothing here relaxes a ratified target: a failing, bounded, unavailable or
+unconverged outcome is published as it is.
 
 **DUT PIN FROM plan_version 3** (updated 2026-11-16, issue #273). `testbench/plan-v3.json`
 declares `dut.sha256`, and `run.py` resolves the deck through
@@ -257,92 +255,97 @@ collection stays on the fleet. It runs in the sim-smoke CI job.
 | `tests/` | method qualification (`test_linearity.py`), CI-control assertions (`test_ci_assert.py`), record round trip (`test_records.py`), declared points (`test_points.py`), current diagnostics (`test_current_instrumentation.py`), closed-form fake logs (`fakes.py`) |
 | `records/`, `corners/`, `netlist-snapshots/` | append-only evidence; the checker is the `lna-linearity` adapter in `.github/scripts/check_evidence_formats.py` |
 
-## Status: nominal and `bcs` points measured on the current core; seven declared points not collected
+## Status: six of nine declared points measured; three not collected
 
-Current-core records: `records/20261226-192410-d551ab4.md` (plan-v4, issue #399:
-the nominal point repeated and `hbt_bcs` collected, seven points not collected)
-and `records/20261116-020942-22340f5.md` (plan-v3, committed
-at `c2be908` before the collection; all eight klt requests on the batch fleet,
-both analytic ngspice controls and all 17 negative controls passing, every
-convergence check passing). The nominal point of the plan-v4 record repeats
-20261116 exactly (see below), so the nominal figures below are those of both
-records. 20261116 supersedes `records/20261010-174208-0f67eaf.md`
-(pre-#79 core) as a new core revision: the circuit changed, not the method, and
-that record stays valid for its circuit.
+Latest record: `records/20261228-222759-365f6cc.md` (plan-v4, issue #410). It
+holds every number in the two tables below. Same plan, DUT and model pins as
+`records/20261226-192410-d551ab4.md` (issue #399, nominal and `bcs`). Both
+analytic ngspice controls passed in the same campaign (IIP3 error -0.011 dB,
+P1dB +0.002 dB, gain -0.014 dB) and all 17 negative controls were rejected.
+The nominal point repeats `20261116-020942-22340f5` (delta +0.0000 dB at every
+placement, both quantities), and the newly collected `bcs` repeats
+20261226's `bcs` (delta 0). Every collected point and placement passed both
+convergence refinements. Earlier records stay valid and unedited:
+20261116 (nominal, plan-v3) supersedes `20261010-174208-0f67eaf` (pre-#79
+core) as a new core revision.
 
-| placement | IIP3 (two-tone, row 7, target >= -15 dBm) | input P1dB (row 8, target >= -25 dBm) |
-|---|---|---|
-| 17.9/18.0 GHz | -8.58 dBm, `ok`, converged, fitted -53..-41 dBm per tone | `bounded` > -36 dBm within limits; limit-ignoring reference `bounded` > -16 dBm (NOT A RESULT) |
-| 19.4/19.5 GHz | -8.18 dBm, `ok`, converged, fitted -53..-40 dBm per tone | `bounded` > -34 dBm; reference `bounded` > -16 dBm |
-| 20.9/21.0 GHz | -6.45 dBm, `ok`, converged, fitted -51..-38 dBm per tone | `bounded` > -32 dBm; reference `bounded` > -16 dBm |
+### Nine-point summary
 
-* Each IIP3 figure is the minimum of the two IM3-sideband estimates at that
-  placement, and the fit range shown is that sideband's: 18.1 GHz (upper) at
-  low, 19.3 and 20.8 GHz (lower) at mid and high.
-* IIP3 meets the unchanged target at this corner on this placeholder, with a
-  32 dB extrapolation above the highest fitted power, which the record reports
-  per sideband. It is not recorded as measured compliance.
-* **P1dB is not determined.** Q2's instantaneous V_CE exceeds the 1.4 V row-17
-  limit from -34 / -32 / -30 dBm single tone (low / mid / high; -40 / -39 /
-  -37 dBm per tone for two tones), below the -25 dBm target level, so no 1 dB
-  crossing lies inside the operating limits. The DUT therefore cannot be shown
-  to meet row 8 without also breaking row 17 at that input level; that is a
-  design finding for the first-stage biasing and output network (see
-  `sim/lna-headroom`), not something the bench may relax.
-* Rows 7 and 8 in `spec/row-coverage.json` stay `placeholder_circuit`, citing
-  the plan-v4 record. Real (lossy) passives and the second stage are not
-  covered.
+**IIP3** (two-tone, row 7, target >= -15 dBm):
 
-**Nine-point campaign (issue #399, `testbench/plan-v4.json`): collected in
-`records/20261226-192410-d551ab4.md` at two of its nine points.** The plan was
-committed before any collection (#403). All 14 klt requests of the record ran
-on the batch fleet; both analytic ngspice controls passed in the same campaign
-(IIP3 error -0.011 dB, P1dB +0.002 dB, gain -0.014 dB) and all 17 negative
-controls were rejected.
-
-| point | placement | IIP3 (two-tone, row 7, target >= -15 dBm) | input P1dB (row 8, target >= -25 dBm) | first out-of-limit power, two-tone / single-tone |
+| point | process, T, supply | 17.9/18.0 GHz | 19.4/19.5 GHz | 20.9/21.0 GHz |
 |---|---|---|---|---|
-| `bcs` (hbt_bcs, 27 C, 2.5 V) | 17.9/18.0 GHz | -7.17 dBm, `ok`, converged, meets | `bounded` > -36 dBm, not determined | -40 / -34 dBm (Q2 V_CE peak > 1.4 V) |
-| `bcs` | 19.4/19.5 GHz | -7.58 dBm, `ok`, converged, meets | `bounded` > -34 dBm | -39 / -32 dBm |
-| `bcs` | 20.9/21.0 GHz | -6.69 dBm, `ok`, converged, meets | `bounded` > -34 dBm | -38 / -32 dBm |
+| `nominal` | hbt_typ, 27 C, 2.5 V | -8.58 | -8.18 | -6.45 |
+| `bcs` | hbt_bcs, 27 C, 2.5 V | -7.17 | -7.58 | -6.69 |
+| `wcs` | hbt_wcs, 27 C, 2.5 V | -9.22 | -8.12 | -5.61 |
+| `cold` | hbt_typ, -40 C, 2.5 V | -10.35 | -9.87 | `unavailable` (upper IM3 sideband has no valid 1:3 region) |
+| `hot` | hbt_typ, 125 C, 2.5 V | -6.34 | -5.91 | -4.48 |
+| `vdd-low` | hbt_typ, 27 C, 2.25 V | -8.55 | -8.31 | -6.89 |
+| `vdd-high` | hbt_typ, 27 C, 2.75 V | not collected | not collected | not collected |
+| `wcs-hot-vdd-low` | hbt_wcs, 125 C, 2.25 V | not collected | not collected | not collected |
+| `bcs-cold-vdd-high` | hbt_bcs, -40 C, 2.75 V | not collected | not collected | not collected |
 
-* **Nominal repeat.** The nominal point agrees with `20261116-020942-22340f5`
-  within the plan's convergence tolerances at every placement for both
-  quantities (delta +0.0000 dB; IIP3 tolerance 0.25 dB, P1dB 0.1 dB).
-* **Worst collected point.** IIP3: -8.58 dBm at `nominal` / 17.9/18.0 GHz
-  (meets); `bcs` is 1.4 dB and 0.6 dB higher at low and mid and 0.2 dB lower
-  at high. Input P1dB: no
-  converged value at either point; the lowest one-sided bound is > -36 dBm at
-  `nominal` / 17.9/18.0 GHz (not determined). P1dB is bounded at `bcs` for the
-  same reason as at nominal: Q2's instantaneous V_CE exceeds the 1.4 V row-17
-  limit from -34 / -32 / -32 dBm single tone, below the -25 dBm target level.
-* **Not collected: `wcs`, `cold`, `hot`, `vdd-low`, `vdd-high`,
-  `wcs-hot-vdd-low`, `bcs-cold-vdd-high`.** Each is recorded as `NOT
-  COLLECTED` with its reason; none has a result, so nothing here says how IIP3
-  or P1dB move with temperature or supply, or toward the weak corner. The only
-  corner statement these records support is nominal versus `hbt_bcs`.
+Values are in dBm, `ok` and converged, and each meets the unchanged target on
+this placeholder.
 
-Collection history: the campaign is 56 one-unit requests, about 5 to 6 h of
-fleet instance time. The attempt of 2026-12-26 03:18-05:27 UTC completed 8 of
-the 54 DUT requests and both controls (2AMLogic/2am#10334). The attempt of
-17:03-19:24 UTC that produced the record ran `klt sim --batch-set` with
-`--max-in-flight 4 --wait-for-capacity 600`, interrupted and resumed twice: the
-fleet held 64 to 96 vCPU in use and 128 to 416 vCPU in launch reservations
-against a 224 vCPU budget for most of the session, so only 14 of the 56
-requests are substantiated as completed: two controls and six per collected
-point (a request took 1 to 6 capacity attempts of about 10 min each to
-launch, and ran for seconds to minutes once launched). Both controls, nominal
-and 5 of 6 `bcs` requests passed in the sets; the sixth (`bcs.mid_one`) was
-admitted by the fleet after the client's last wait budget ran out and was
-retrieved by attaching to its job id into a fresh directory (attaching through
-the set member's own directory is refused with `resume_fingerprint_mismatch`).
-The remaining 7 points were omitted with `--omit-point`. Nothing was run
-locally in place of the fleet. The 7 uncollected points need about 4 h more
-of fleet instance time; collect them as a new campaign under the same plan
-once the fleet admits launches (a nominal-only repeat of this record is
-required with it, since the point cannot be omitted).
+**Input P1dB** (single-tone, row 8, target >= -25 dBm). Every entry is a
+one-sided lower bound (`bounded`, converged, not determined), never a value:
 
-Method-development probes (a handful of local single-unit runs at the mid
-placement) fixed the solver options, the sweep ranges and the IM3 floor margin
-before the plan was committed; the limits, the targets and the tolerances were
-not tuned on DUT results.
+| point | 17.9/18.0 GHz | 19.4/19.5 GHz | 20.9/21.0 GHz |
+|---|---|---|---|
+| `nominal` | > -36 | > -34 | > -32 |
+| `bcs` | > -36 | > -34 | > -34 |
+| `wcs` | > -34 | > -34 | > -30 |
+| `cold` | > -40 | > -40 | > -38 |
+| `hot` | > -30 | > -28 | > -26 |
+| `vdd-low` | > -32 | > -30 | > -28 |
+| `vdd-high` | not collected | not collected | not collected |
+| `wcs-hot-vdd-low` | not collected | not collected | not collected |
+| `bcs-cold-vdd-high` | not collected | not collected | not collected |
+
+### What the population supports
+
+* **Lowest eligible IIP3 value:** -10.35 dBm at `cold`, 17.9/18.0 GHz (17
+  values; one placement without a number; three points not collected). The
+  campaign worst verdict for row 7 is therefore `not_determined`.
+* **P1dB:** no eligible value anywhere. Lowest eligible bound: > -40 dBm at
+  `cold` (17.9/18.0 and 19.4/19.5 GHz), from 18 bounds.
+* **IIP3 spread (max minus min, converged values) by placement:** low 4.00 dB
+  (6 points, `cold` to `hot`); mid 3.96 dB (6 points, `cold` to `hot`); high
+  2.41 dB (5 points, `vdd-low` to `hot`; **not comparable** with the other two
+  because `cold` has no number there).
+* **Range of observed P1dB bounds** (6 points each): low -40 to -30 dBm, mid
+  -40 to -28 dBm, high -38 to -26 dBm. This is the spread of where the bounds
+  sit, not of compression: **the actual P1dB spread is undetermined**.
+* **Why P1dB is bounded:** at every collected point Q2's instantaneous V_CE
+  exceeds the 1.4 V row-17 limit before a 1 dB drop. Single-tone, the first
+  rejected power runs from -38 dBm (`cold`, low) to -24 dBm (`hot`, high). The
+  DUT cannot be shown to meet row 8 without also breaking row 17 at that
+  level; that is a design finding for the first-stage biasing and output
+  network (see `sim/lna-headroom`), not something the bench may relax.
+* IIP3 is an extrapolation from the small-signal region, above the highest
+  fitted power; the record reports the distance per sideband.
+* Scope: nine of the 27 process/temperature/supply combinations are declared
+  and six are collected. Passives are ideal and the band is a draft. There is
+  no statement about 2.75 V or about either paired extreme.
+
+### Collection history
+
+* 2026-12-26 (issue #399): the fleet admitted too few launches; record
+  20261226 holds nominal and `bcs`, plus two controls.
+* 2026-12-28 (issue #410), 56 requests under one campaign, all on the batch
+  fleet, nothing run locally. A set with `--max-in-flight 6` from 19:56 UTC had
+  39 passing requests by 21:44, then was interrupted to resume within the
+  collecting session's time limit. `vdd-high.high_two` was retrieved by
+  attaching to its job id from a fresh directory (the set member's own
+  directory gave `resume_fingerprint_mismatch`). The last 16 requests were
+  submitted as one set from 21:52; while it was still waiting, 8 of them were
+  submitted again at 22:20 as a second `klt sim --batch-set` under the same
+  workdir. None of the 16 returned a report: they ended `not_launched` or were
+  interrupted while still unlaunched at about 22:27. Queued jobs that had not
+  launched were cancelled.
+* **Outstanding:** `vdd-high` (`low_two` and `high_two` passed but an
+  incomplete point is not analysed; `low_one`, `mid_two`, `mid_one`,
+  `high_one` outstanding), `wcs-hot-vdd-low` (all six) and `bcs-cold-vdd-high`
+  (all six). Collect them as a new campaign under the same plan, repeating
+  nominal and both controls, and use `--omit-point` for points not wanted.
