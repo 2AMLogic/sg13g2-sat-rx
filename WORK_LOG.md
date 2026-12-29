@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #413**: Record the 2026-12-29 LNA linearity collection attempt (no new coverage)
+- **PR #412**: Collect LNA linearity corners: six of nine plan-v4 points
+
 ### 2026-12-27
 
 - **PR #408**: sim(passive-p1): update Pillow 13.0.0 and setuptools 84.1.0 in the runner lock
@@ -214,15 +219,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #242**: sim: lna-headroom stage-2 refinement record for C08/C05 vs C00
 - **Issue #132** (closed): sim: refine headroom shortlist (C08/C05) - convergence, two-tone IIP3, gain/NF/stability vs baseline
 - **Issue #135** (closed): mixer-conversion-iip3: FFT-bin metrics depend on the ngspice FFT build (local zero-padded vs batch unpadded)
-
-### 2026-10-28
-
-- **PR #239**: feat: attest signoff items 1, 9, 10 via klt signoff --attest inventories
-- **Issue #237** (closed): T1 grading: replace hand-rolled single-file envelopes for items 1/9/10 with klt signoff --attest inventories and re-vendor the v0.8.0 checklist
-
-### 2026-10-27
-
-- **PR #235**: chore: pin klayout-tools 0.8.0 for signoff grading and toolchain record
-- **Issue #234** (closed): Bump klayout-tools pin 0.5.0, 0.7.0, b770c86e0e96 → 0.8.0
-- **Issue #68** (closed): spec: decision-record proposal after #61 (no acceptable LO drive at any declared mixer-core sizing)
 
