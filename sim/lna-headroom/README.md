@@ -134,4 +134,8 @@ Declared in the live `testbench/plan.json` before collection:
 * **Stage 2** (`records/20261031-222819-864b44f.md`, pre-#79 core): C08, C05 and C00 refined;
   convergence controls pass everywhere, P1dB stays a one-sided bound (`refined_converged_p1db_still_bounded`),
   nominal IIP3 unchanged by bias/load within about 0.3 dB, NF +0.06 dB and no instability for C08.
-* **Stage 3** (issue #394, current core): see `design/lna_headroom_study.md` and the record cited there.
+* **Stage 3** (`records/20261229-085352-6534141.md`, issue #394, current core): C00 reproduces its reference, outcome
+  class `row8_lower_bound_pass_p1db_undetermined`, C08 refined (`converged`). Lower `Rd` moves the
+  stress boundary further but fails the 6 dB gain gate, and P1dB stays a one-sided bound everywhere.
+  One of the 13 requests (`sparam_C00`, a single corner) ran locally; see
+  `design/lna_headroom_study.md`.

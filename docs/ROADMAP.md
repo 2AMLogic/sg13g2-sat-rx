@@ -73,12 +73,19 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   in the draft band. Six of seven in-rail points have records, with
   `wcs-hot-vdd-low` outstanding. The two 2.75 V excursions above the row-17
   rail limit (`vdd-high` and `bcs-cold-vdd-high`) also lack complete fleet
-  results. All six measured points are in-rail. The headroom and
-  match-tradeoff records describe the pre-#79 core by recorded disposition
-  (`design/lna_stage1.md`).
-- **LNA headroom** (`sim/lna-headroom`): variant C08 buys +10 dB
-  input-referred stress-free headroom for 4.4 dB gain and about 0.06 dB NF;
-  single-tone P1dB is a one-sided bound, so row 8 is undetermined.
+  results. All six measured points are in-rail. The match-tradeoff
+  records and the stage-1/2 headroom records describe the pre-#79 core by
+  recorded disposition (`design/lna_stage1.md`); headroom stage 3 (#394) is on
+  the current core.
+- **LNA headroom** (`sim/lna-headroom`): on the pre-#79 core, variant C08 bought
+  +10 dB input-referred stress-free headroom for 4.4 dB gain and about 0.06 dB
+  NF. Stage 3 (#394) repeats that on the current core and extends the table
+  below `Rd` = 200 ohm: a lower `Rd` moves the stress boundary up to +14 dB
+  further, but every such candidate costs more than the 6 dB gain gate, and no
+  tested setting reaches its 1 dB compression inside the V_CE <= 1.4 V limit
+  (at most 0.22 dB of compression at the stress boundary). Single-tone P1dB
+  stays a one-sided bound, so row 8 is undetermined
+  (`row8_lower_bound_pass_p1db_undetermined`).
 - **Mixer**: placeholder circuit only. Topology study: all candidates
   `no acceptable drive in declared sweep`. NF method: `MODEL_ABSENT`
   (no intrinsic device noise in `.tran`). Pumped-admittance and
@@ -144,13 +151,6 @@ check (#38) have independent prerequisites listed under **Blocked and waiting**.
   wait on #110.
 - **Post-layout re-simulation (T1 item 7)** and the **AREA / AREA-EFF rows
   (19, 20)** via `klt economy`. Unblocked by the layout.
-- **Headroom table below Rd = 200 ohm** (`design/lna_headroom_study.md`, stage 3).
-  Frozen as plan version 3 on the post-#79 core with the stage-3 runner (#394): C00
-  and C08 repeated, Rd 150 / 100 / 68 ohm at three R2b settings, one candidate refined
-  by a selection rule fixed before the data. The screening was submitted to the Spot
-  fleet twice on 2026-12-24 and launched no instance either time (`not_launched`,
-  fleet capacity); the record and the row-8 statement follow when the fleet admits
-  the jobs.
 
 ## Later
 
@@ -202,3 +202,9 @@ check (#38) have independent prerequisites listed under **Blocked and waiting**.
 5. `signoff/tier-report.json` still grades at klt 0.8.0 while
    `layout/toolchain.json` pins 0.10.0. Should the grader pin move now, or
    only when a layout item can first be claimed?
+6. Row 8 (input P1dB) is undetermined after headroom stage 3 (#394,
+   `design/lna_headroom_study.md`): the Q2 divider and `Rd` alone cannot make
+   the 1 dB compression point stress-valid, because every tested setting hits
+   the V_CE limit at 0.22 dB of compression or less. Should a different lever
+   be studied under a new frozen plan, or does row 8 stay undetermined at this
+   stage?

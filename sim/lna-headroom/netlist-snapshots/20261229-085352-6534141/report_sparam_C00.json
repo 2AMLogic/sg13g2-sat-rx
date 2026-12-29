@@ -1,0 +1,169 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null,
+      "binary_kind": "launcher",
+      "launcher_target": "/home/ubuntu/.local/opt/ngspice-47p1/bin/ngspice",
+      "launcher_target_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+    },
+    "ngspice_init": {
+      "source": "none",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462",
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "9af38996cd5efe72ec083247a31cb2a34b96d07fd416c74c8d5a37a8ec92fba7",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "9af38996cd5efe72ec083247a31cb2a34b96d07fd416c74c8d5a37a8ec92fba7"
+      }
+    ],
+    "max_workers": 1,
+    "request_identity": "sha256:579300a4fb8d4d66dfc99ce2923f141cf8f06b45b619c8d86b0b0cb99c3300f0",
+    "netlist_identity": "sha256:ffbb0a3101f7e90a04171337409b92b969ec2ca2dd2e7150b387a02e5541b5cb",
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 1,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"hbt_typ/novdd/27C\",\"lna_rail_v\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"hbt_typ/novdd/27C\",\"lna_rail_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.15.dev961+ged0128f4ade4",
+    "klt_git_commit": "ed0128f4ade46cdb0bc58396f3988fa30aa3c57b",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@ed0128f4ade46cdb0bc58396f3988fa30aa3c57b",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "search root: ~/share/pdk",
+      "version": "fetched:0.3.0",
+      "install": {
+        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+        "version": "0.3.0",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:20:24Z"
+      },
+      "store_layout": "flat"
+    },
+    "deck": {
+      "name": "cornerHBT.lib",
+      "content_hash": "sha256:bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:9af38996cd5efe72ec083247a31cb2a34b96d07fd416c74c8d5a37a8ec92fba7",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "lna_rail_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "hbt_typ/novdd/27C",
+        "value": 2.5,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "hbt_typ/novdd/27C",
+        "value": 2.5
+      },
+      "max": {
+        "corner_id": "hbt_typ/novdd/27C",
+        "value": 2.5
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "hbt_typ/novdd/27C",
+      "process": "hbt_typ",
+      "supply_v": {},
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.128,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "lna_rail_v",
+          "value": 2.5,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "fail_on_diagnostic": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-sat-rx/.loom/worktrees/issue-394/sim/lna-headroom/_build/klt-20261225-213607/local_base/hbt_typ_novdd_27C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/home/ubuntu/GitHub/sg13g2-sat-rx/.loom/worktrees/issue-394/sim/lna-headroom/_build/klt-20261225-213607/local_base/hbt_typ_novdd_27C/corner.cir",
+        "values": "/home/ubuntu/GitHub/sg13g2-sat-rx/.loom/worktrees/issue-394/sim/lna-headroom/_build/klt-20261225-213607/local_base/hbt_typ_novdd_27C/values.json"
+      },
+      "log_sha256": "872e4760585f427317106c94266ba0843f3dd767a383c044d3db83af929a077d",
+      "monte_carlo": null
+    }
+  ]
+}

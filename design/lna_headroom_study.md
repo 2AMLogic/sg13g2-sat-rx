@@ -112,15 +112,89 @@ limit or target is relaxed; the production schematic is unchanged.
   undetermined (the one-sided bound clears the target, no crossing bracketed), with the remaining gap
   in dB.
 
-**Status: collection submitted, no result yet.** The 10 screening requests (analytic cubic control +
-9 candidates) were submitted to the Spot batch fleet as one `klt sim --batch-set --wait-for-capacity
-600 --capacity-retries 3 --max-in-flight 3` on 2026-12-24 at 11:03 UTC and again at 12:11 UTC. The
-fleet launched no instance for them either time: the leading members of the first submission ended
-`not_launched` after four attempts of 600 s each, and `klt sim --list-jobs` showed 0 of 50 instances
-with 17-29 launch reservations holding 544-928 vCPU against a shared budget of 224 (oldest 30 h).
-That is a fleet capacity refusal, not a deck or request error, and no local fallback was run. The
-record, the refinement of the selected candidate and the result text of this section follow when
-the fleet admits the jobs; until then stage 3 supports no number, and the row-8 statement above is a
-rule, not a result. The runner is ready: `python3 sim/lna-headroom/run.py collect --max-in-flight 3`
-writes the record (reusing any report already under `sim/lna-headroom/_build/`), and `run.py verify`
-re-derives it.
+**Status: collected** (record `sim/lna-headroom/records/20261229-085352-6534141.md`, `COLLECTED`; all 13 klt
+requests including the analytic cubic control `pass`). Twelve ran on the Spot batch fleet on
+2026-12-25 and 2026-12-26 (runner klt 0.10.0, `runner_compatibility: match`). The thirteenth,
+`sparam_C00`, ran locally on 2026-12-29 (`backend local` in the record): a single small-signal corner,
+which the fleet did not launch within a 50-minute capacity wait. As a check on mixing hosts, the C08
+small-signal deck was also run locally and agrees with the fleet's `sparam_ref` on all 56 measured
+values with zero difference (both ngspice 47; a scratch comparison, not part of the record).
+Earlier submissions on 2026-12-24 and 2026-12-25 launched no instance.
+
+**Runner defect fixed before the record was written.** The stage-3 runner built `sparam_C00` from the
+selected candidate's deck instead of the baseline's, so the refinement would have compared C08 with
+itself. No record was ever written with that deck. The frozen plan is unchanged and already names
+`sparam_C00` as the C00 reference; a regression test now pins it.
+
+`python3 sim/lna-headroom/run.py verify` re-derives the record from its frozen logs. Nominal corner
+only, ideal passives, draft band. Results:
+
+* **References and controls.** The analytic cubic control passes (P1dB error +0.002 dB against a
+  0.1 dB tolerance; gain error -0.014 dB against 0.05 dB). C00 reproduces its reference first
+  violation at all three placements (-34 / -32 / -30 dBm, q2 V_CE peak; max Q2 V_CE peak delta
+  0.00 mV, max delivered-power delta 0.000 dB). The negative control passes and is exercised: 106
+  sweep points lie outside the operating limits in the table, each excluded by the P1dB fit with the
+  extractor's own reason and none inside a fit bracket; the broken points are contiguous from the
+  first violation everywhere, and no simulation failed.
+* **DC allocation** depends on `R2b` only, as declared (`Rd` is shunted by the ideal `Lfeed` at DC):
+  V_CE(Q1) / V_CE(Q2) = 1.242 / 1.253 V at 7.0 kohm, 1.286 / 1.209 V at 7.15 kohm and
+  1.330 / 1.165 V at 7.3 kohm. Every candidate passes `G_dc` and `G_base`.
+* **Table** (stress-free input power at the low / mid / high placement, then the gain cost against
+  C00 at the same placement). C00 -36 / -34 / -32 dBm, 0 dB. Rd = 200 ohm: C08 (7.3 kohm)
+  -26 / -24 / -22, 4.3 / 4.3 / 3.8 dB. Rd = 150 ohm: C12 (7.3) -24 / -22 / -20, 6.2 / 6.1 / 5.5 dB;
+  C15 (7.15) -26 / -24 / -22, 6.2 / 6.2 / 5.6 dB; C17 (7.0) -28 / -26 / -24, 6.2 / 6.2 / 5.6 dB.
+  Rd = 100 ohm: C13 (7.3) -22 / -22 / -20, 9.0 / 8.9 / 8.2 dB; C16 (7.15) -22 / -20 / -18,
+  9.0 / 8.9 / 8.2 dB; C18 (7.0) -24 / -22 / -20, 9.0 / 9.0 / 8.3 dB. Rd = 68 ohm: C14 (7.3)
+  -22 / -22 / -20, 11.8 / 11.7 / 10.9 dB. C08 keeps its stage-1 headroom gain on this core (+10 dB
+  input-referred) for 3.8 to 4.3 dB of gain (stage 1, pre-#79 core: 4.4 dB).
+* **Lower `Rd` moves the ceiling to Q1 at the top of the divider range.** The first violation is
+  q2 V_CE peak for every candidate at 7.0 and 7.15 kohm and for C08, but at 7.3 kohm it is q1 V_CE
+  peak from Rd = 150 ohm at the mid and high placements (C12) and at all three from Rd = 100 ohm
+  and below (C13, C14): Q1 sits at 1.330 V DC there, so once Q2 is given room Q1 is the next
+  ceiling, as in stage 1.
+* **Gain gate, applied unchanged.** C12-C18 all fail `G_gain` (worst-placement gain loss 6.15 to
+  11.84 dB against C00, limit 6.0 dB), so none is ranked or shortlisted; C08 is the only shortlisted
+  candidate (worst-placement headroom +10.0 dB, net output headroom +5.7 dB) and the frozen
+  selection rule refines **C08**. Net output headroom of the lower-`Rd` candidates ranges from
+  +0.3 dB (C14) to +5.8 dB (C12): none adds more than 0.2 dB over C08's +5.7 dB, and along the
+  7.3 kohm row it falls as `Rd` falls further (C12 +5.8, C13 +3.1, C14 +0.3 dB).
+* **Outcome class** (frozen rule): `row8_lower_bound_pass_p1db_undetermined`. No candidate has a
+  bracketed P1dB; every one is a one-sided bound. The bound clears -25 dBm as a lower bound for
+  C12, C13, C14, C16 and C18 (P1dB > -24 / -22 / -20, > -22 / -22 / -20, > -22 / -22 / -20,
+  > -22 / -20 / -18 and > -24 / -22 / -20 dBm), all of them outside the gain gate. The candidates
+  inside the gate stay short of it as bounds: C08 > -26 / -24 / -22 dBm (1 dB short at the worst
+  placement), C00 > -36 / -34 / -32 dBm.
+* **Row-8 statement (`undetermined_remaining_gap`):** row 8 is still undetermined. A one-sided P1dB
+  bound clears the unchanged -25 dBm target as a lower bound, but no 1 dB crossing is bracketed by
+  stress-valid points. Best candidate of the table by worst-placement stress-free power: C13
+  (`R2b` 7.3 kohm, `Rd` 100 ohm; outside the gain gate): stress-free -22 / -22 / -20 dBm (worst
+  -22 dBm, 3 dB above -25 dBm), gain cost 8.96 / 8.89 / 8.19 dB against C00, input-referred
+  headroom gain +14.0 dB, net output headroom +3.1 dB. The gap to bracketing the 1 dB crossing
+  cannot be located inside the swept range: for every candidate and placement the limit-free fit
+  (operating limits not enforced; NOT a result) still returns > -16 dBm, i.e. the sweep never
+  reaches 1 dB of gain drop even without the limits, and the gain drop at the stress-free point is
+  at most 0.22 dB anywhere in the table. The voltage limit, not compression, ends every
+  stress-valid sweep.
+* **Refinement of C08** (the candidate the frozen rule names; half-step and double-window
+  single-tone controls at all three placements, small-signal against C00; no two-tone in this
+  version): verdict `converged`. The refinement's base sweep reproduces the C08
+  screening (max Q2 V_CE peak and delivered-power delta 0.00 mV / 0.000 dB), and the half-step and
+  double-window controls give the same bounded outcome at all three placements (+0.000 dB), so P1dB
+  stays > -26 / -24 / -22 dBm. Small-signal against C00 (17.7 / 19.45 / 21.2 GHz): S21 13.86 / 14.05 /
+  12.68 dB against 18.11 / 18.35 / 16.44 dB (-4.31 dB at the centre); NF 2.83 / 2.93 / 3.21 dB against
+  2.65 / 2.76 / 3.02 dB (+0.17 to +0.19 dB; stage 2 on the pre-#79 core: +0.06 dB); S11 -6.6 / -8.7 /
+  -5.7 dB against -6.7 / -9.0 / -5.6 dB; S22 -6.2 / -8.3 / -8.7 dB against -9.1 / -30.9 / -10.3 dB, so
+  C08 loses the baseline's centre-frequency output match. No instability in the 1-100 GHz sweep
+  (smallest k 21.9, smallest mu 1.000, no unstable points). This is a descriptive comparison and no row
+  is assessed.
+* **Reading.** Supports: on the current core, `R2b` and `Rd` alone move the first voltage-limit
+  violation by up to 14 dB input-referred (C13, C14, C16) at a worst-placement gain cost of 9 dB or more, and C08
+  remains the best combination inside the gain gate. Does not support: any claim that rows 8 or 17 are met, that
+  a lower-`Rd` candidate is a better LNA (each costs more than the 6 dB the gate allows, and only
+  C08 has its noise figure and stability compared against C00 in this version), or anything about
+  other corners, real passives, two-tone behaviour or the second stage. Follow-up the evidence
+  supports (not done here): extending this table further is not the open question for row 8. Every
+  tested setting reaches the voltage limit at 0.22 dB of compression or less, far from the 1 dB
+  the extractor needs, so a stress-valid P1dB needs a lever that moves compression relative to the
+  V_CE peaks rather than more of the two levers studied here; that would be a new frozen plan and
+  a decision to spend on it. Adoption of C08 or any other variant remains a later reviewed change.
