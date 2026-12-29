@@ -723,7 +723,9 @@ def finalize(hp, lp, work, reqs, texts, reports, pdk, started, args) -> int:
     for key in reqs:
         d = reports[key]
         env = d.get("environment") or {}
-        requests.append({"key": key, "backend": args.backend, "status": d.get("status"), "engine": env.get("engine"),
+        # A reused report keeps the backend that actually ran it, which may not be this invocation's.
+        backend = (env.get("backend") or {}).get("resolved") or args.backend
+        requests.append({"key": key, "backend": backend, "status": d.get("status"), "engine": env.get("engine"),
                          "engine_version": env.get("engine_version"), "models_lib_sha256": env.get("models_lib_sha256"),
                          "netlist_sha256": env.get("netlist_sha256"), "remote": env.get("remote"),
                          "klt_version": (d.get("provenance") or {}).get("klt_version")})

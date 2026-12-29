@@ -348,3 +348,13 @@ def test_stage3_analysis_is_deterministic_and_roundtrips():
     a = H.analyze(HP, LP, texts, hist[0], hist[1], refs=refs)
     b = H.analyze(HP, LP, texts, hist[0], hist[1], refs=refs)
     assert json.dumps(H.roundtrip(a), sort_keys=True) == json.dumps(H.roundtrip(b), sort_keys=True)
+
+
+def test_small_signal_requests_carry_their_own_candidate_deck():
+    """``sparam_<C00>`` is the baseline reference, never the selected candidate's deck."""
+    refs = SS.load_refs(HP)
+    body = lambda key: H.body_for_key(HP, LP, key, DUT, refs=refs, selected="C13")  # noqa: E731
+    assert H.candidate_of_key(HP, H.SPARAM + BID, "C13") == BID
+    assert H.candidate_of_key(HP, H.SPARAM_REF, "C13") == "C13"
+    assert body(H.SPARAM + BID) == SS.body_text(refs[1], refs[0], BID, float(LP["nominal"]["vdd_v"]))
+    assert body(H.SPARAM + BID) != body(H.SPARAM_REF)

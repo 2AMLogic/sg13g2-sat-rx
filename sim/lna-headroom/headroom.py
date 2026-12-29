@@ -293,7 +293,7 @@ def candidate_of_key(hp: dict, key: str, selected: str | None = None) -> str:
     """The candidate whose deck a request key carries (stage 3's ``ref_one`` / ``sparam_ref``:
     the selected candidate, passed by the caller)."""
     if key.startswith(SPARAM):
-        return selected if plan_stage(hp) == 3 else key[len(SPARAM):]
+        return selected if key == SPARAM_REF else key[len(SPARAM):]
     if plan_stage(hp) == 2 and "_" in key:
         return key.rsplit("_", 1)[0]
     return selected if key == REF_ONE else key
