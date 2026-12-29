@@ -68,11 +68,15 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   (`sim/lna-linearity/records/20261228-222759-365f6cc.md`, #410: nominal,
   `hbt_bcs`, `hbt_wcs`, -40 C, 125 C and 2.25 V). Converged IIP3 runs from
   -10.35 to -4.48 dBm, with one `unavailable` placement (-40 C, high); input
-  P1dB is only bounded everywhere (lowest bound > -40 dBm). The 2.75 V point
-  and both paired extremes are not collected because the batch fleet did not
-  launch their requests. The match-tradeoff records and the
-  stage-1/2 headroom records describe the pre-#79 core by recorded disposition
-  (`design/lna_stage1.md`); headroom stage 3 (#394) is on the current core.
+  P1dB is only bounded everywhere (lowest bound > -40 dBm at -40 C, 17.95
+  and 19.45 GHz). Plan v4 declares nine of 27 combinations with ideal passives
+  in the draft band. Six of seven in-rail points have records, with
+  `wcs-hot-vdd-low` outstanding. The two 2.75 V excursions above the row-17
+  rail limit (`vdd-high` and `bcs-cold-vdd-high`) also lack complete fleet
+  results. All six measured points are in-rail. The match-tradeoff
+  records and the stage-1/2 headroom records describe the pre-#79 core by
+  recorded disposition (`design/lna_stage1.md`); headroom stage 3 (#394) is on
+  the current core.
 - **LNA headroom** (`sim/lna-headroom`): on the pre-#79 core, variant C08 bought
   +10 dB input-referred stress-free headroom for 4.4 dB gain and about 0.06 dB
   NF. Stage 3 (#394) repeats that on the current core and extends the table
