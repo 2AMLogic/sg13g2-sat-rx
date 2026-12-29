@@ -2,6 +2,17 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-28
+
+- **PR #239**: feat: attest signoff items 1, 9, 10 via klt signoff --attest inventories
+- **Issue #237** (closed): T1 grading: replace hand-rolled single-file envelopes for items 1/9/10 with klt signoff --attest inventories and re-vendor the v0.8.0 checklist
+
+### 2026-10-27
+
+- **PR #235**: chore: pin klayout-tools 0.8.0 for signoff grading and toolchain record
+- **Issue #234** (closed): Bump klayout-tools pin 0.5.0, 0.7.0, b770c86e0e96 → 0.8.0
+- **Issue #68** (closed): spec: decision-record proposal after #61 (no acceptable LO drive at any declared mixer-core sizing)
+
 ### 2026-10-23
 
 - **PR #231**: docs(manifests): record klt artifact delete/prune gap with upstream link
