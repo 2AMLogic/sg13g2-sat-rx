@@ -257,10 +257,11 @@ collection stays on the fleet. It runs in the sim-smoke CI job.
 
 ## Status: six of nine declared points measured; three not collected
 
-Latest record: `records/20261228-222759-365f6cc.md` (plan-v4, issue #410). It
-holds every number in the two tables below. Same plan, DUT and model pins as
-`records/20261226-192410-d551ab4.md` (issue #399, nominal and `bcs`). Both
-analytic ngspice controls passed in the same campaign (IIP3 error -0.011 dB,
+The [December 28 record](records/20261228-222759-365f6cc.md) (plan-v4,
+issue #410) holds every number in the two tables below. It uses the same plan,
+DUT and model pins as the [December 26 record](records/20261226-192410-d551ab4.md)
+(issue #399, nominal and `bcs`). Both analytic ngspice controls passed in
+the December 28 campaign (IIP3 error -0.011 dB,
 P1dB +0.002 dB, gain -0.014 dB) and all 17 negative controls were rejected.
 The nominal point repeats `20261116-020942-22340f5` (delta +0.0000 dB at every
 placement, both quantities), and the newly collected `bcs` repeats
@@ -270,6 +271,13 @@ convergence refinements. Earlier records stay valid and unedited:
 core) as a new core revision.
 
 ### Nine-point summary
+
+Plan v4 declares nine of the 27 process, temperature and supply combinations
+in the draft band, with ideal passives. Seven points are within row 17's
+2.5 V total rail limit. Six have complete records, and `wcs-hot-vdd-low`
+is outstanding. The two 2.75 V points are rail excursions. Neither has a
+complete record, so the in-rail comparison (6/7) and the all-declared
+comparison (6/9) use the same six measured points.
 
 **IIP3** (two-tone, row 7, target >= -15 dBm):
 
@@ -281,17 +289,17 @@ core) as a new core revision.
 | `cold` | hbt_typ, -40 C, 2.5 V | -10.35 | -9.87 | `unavailable` (upper IM3 sideband has no valid 1:3 region) |
 | `hot` | hbt_typ, 125 C, 2.5 V | -6.34 | -5.91 | -4.48 |
 | `vdd-low` | hbt_typ, 27 C, 2.25 V | -8.55 | -8.31 | -6.89 |
-| `vdd-high` | hbt_typ, 27 C, 2.75 V | not collected | not collected | not collected |
+| `vdd-high` | hbt_typ, 27 C, 2.75 V (rail excursion) | not collected | not collected | not collected |
 | `wcs-hot-vdd-low` | hbt_wcs, 125 C, 2.25 V | not collected | not collected | not collected |
-| `bcs-cold-vdd-high` | hbt_bcs, -40 C, 2.75 V | not collected | not collected | not collected |
+| `bcs-cold-vdd-high` | hbt_bcs, -40 C, 2.75 V (rail excursion) | not collected | not collected | not collected |
 
 Values are in dBm, `ok` and converged, and each meets the unchanged target on
 this placeholder.
 
-**Input P1dB** (single-tone, row 8, target >= -25 dBm). Every entry is a
-one-sided lower bound (`bounded`, converged, not determined), never a value:
+**Input P1dB** (single-tone, row 8, target >= -25 dBm). Every collected
+placement yielded a converged lower bound (`bounded`).
 
-| point | 17.9/18.0 GHz | 19.4/19.5 GHz | 20.9/21.0 GHz |
+| point | 17.95 GHz | 19.45 GHz | 20.95 GHz |
 |---|---|---|---|
 | `nominal` | > -36 | > -34 | > -32 |
 | `bcs` | > -36 | > -34 | > -34 |
@@ -308,12 +316,14 @@ one-sided lower bound (`bounded`, converged, not determined), never a value:
 * **Lowest eligible IIP3 value:** -10.35 dBm at `cold`, 17.9/18.0 GHz (17
   values; one placement without a number; three points not collected). The
   campaign worst verdict for row 7 is therefore `not_determined`.
-* **P1dB:** no eligible value anywhere. Lowest eligible bound: > -40 dBm at
-  `cold` (17.9/18.0 and 19.4/19.5 GHz), from 18 bounds.
-* **IIP3 spread (max minus min, converged values) by placement:** low 4.00 dB
-  (6 points, `cold` to `hot`); mid 3.96 dB (6 points, `cold` to `hot`); high
-  2.41 dB (5 points, `vdd-low` to `hot`; **not comparable** with the other two
-  because `cold` has no number there).
+* **Input P1dB** has 18 eligible lower bounds and zero numeric crossings.
+  The lowest bound is > -40 dBm at `cold`, at both 17.95 and 19.45 GHz.
+* **IIP3 spread** (maximum minus minimum) is 4.00 dB at low and 3.96 dB at
+  mid, each over six points from `cold` to `hot`. High has five converged
+  values spanning 2.41 dB from `vdd-low` to `hot`. For a comparison across
+  placements, restricting all three to the same five points (`nominal`,
+  `bcs`, `wcs`, `hot`, `vdd-low`) gives **2.88, 2.40 and 2.41 dB** at
+  low, mid and high. Spreads use the unrounded record values.
 * **Range of observed P1dB bounds** (6 points each): low -40 to -30 dBm, mid
   -40 to -28 dBm, high -38 to -26 dBm. This is the spread of where the bounds
   sit, not of compression: **the actual P1dB spread is undetermined**.
@@ -325,9 +335,6 @@ one-sided lower bound (`bounded`, converged, not determined), never a value:
   network (see `sim/lna-headroom`), not something the bench may relax.
 * IIP3 is an extrapolation from the small-signal region, above the highest
   fitted power; the record reports the distance per sideband.
-* Scope: nine of the 27 process/temperature/supply combinations are declared
-  and six are collected. Passives are ideal and the band is a draft. There is
-  no statement about 2.75 V or about either paired extreme.
 
 ### Collection history
 
@@ -360,8 +367,27 @@ one-sided lower bound (`bounded`, converged, not determined), never a value:
   * The fleet's read-only admission preview refused on the shared vCPU budget
     (limit 1024) both times it was run: 2112 used at 03:28 UTC (416 running,
     1696 in flight) and 1440 at about 03:59 (256 running, 1184 in flight).
-* **Outstanding:** `vdd-high` (`low_two` and `high_two` passed but an
-  incomplete point is not analysed; `low_one`, `mid_two`, `mid_one`,
-  `high_one` outstanding), `wcs-hot-vdd-low` (all six) and `bcs-cold-vdd-high`
-  (all six). Collect them as a new campaign under the same plan, repeating
-  nominal and both controls, and use `--omit-point` for points not wanted.
+* 2026-12-29, 07:56 UTC, `loom-crew-4` Codex container. The one-instance
+  `sim` admission preview returned `inventory_unavailable` because the
+  `batch-runner-submit` profile was missing. The status lookup for
+  `klt-sim-eea85e99f9fd` failed for the same reason. Current capacity and
+  the earlier job's state were unknown. This check submitted zero jobs.
+
+**Resuming the three outstanding points.** Use a host runtime with the
+fleet submit profile. Check admission and the earlier job receipts before
+retrying. The December 29 campaign used `sim/lna-linearity/_build/campaign`
+in the issue worktree on `loom-crew-10`. If that workdir is available, resume
+it with the same options so the collector validates each reusable execution. The
+December 28 frozen package contains no requests for `vdd-high`, including
+the reported `low_two` and `high_two` passes. A fresh campaign needs all six
+requests at each of `vdd-high`, `wcs-hot-vdd-low` and `bcs-cold-vdd-high`,
+plus six nominal requests and two controls (26 total). Run the following
+from the repo root for a fresh campaign.
+
+```bash
+record=20261228-222759-365f6cc
+python3 sim/lna-linearity/run.py collect --plan sim/lna-linearity/testbench/plan-v4.json \
+    --workdir sim/lna-linearity/_build/remaining-three --max-in-flight 4 --wait-for-capacity 600 \
+    --omit-point "bcs=$record" --omit-point "wcs=$record" --omit-point "cold=$record" \
+    --omit-point "hot=$record" --omit-point "vdd-low=$record"
+```
