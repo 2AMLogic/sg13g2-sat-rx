@@ -3,7 +3,7 @@
 This roadmap is generated from the repository's current GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-28T21:02:49Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T14:51:07Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -21,8 +21,7 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#110**: sim: execute the prepared p1 EM campaign and reproduce frozen results *(held)*
-- **#394**: Extend the LNA headroom study below 200 Ω on the current core to bracket the 1 dB compression point *(held)*
-- **#410**: Collect the seven missing corner points of the LNA linearity campaign
+- **#410**: Collect the three remaining plan-v4 LNA linearity points *(held)*
 
 ## Ready
 
@@ -40,7 +39,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#410**: Collect the seven missing corner points of the LNA linearity campaign
+_None._
 
 ## PRs Awaiting Review
 
@@ -58,13 +57,11 @@ _None._
 
 Issues carrying `loom:curated`.
 
-- **#110**: sim: execute the prepared p1 EM campaign and reproduce frozen results *(curated)* *(held)*
-- **#394**: Extend the LNA headroom study below 200 Ω on the current core to bracket the 1 dB compression point *(curated)* *(held)*
-- **#410**: Collect the seven missing corner points of the LNA linearity campaign *(curated)*
+- **#410**: Collect the three remaining plan-v4 LNA linearity points *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#414**: Share the duplicate GDS generation steps in the probe and stage-1 layout *(hermit)*
 
 ## Epics
 
@@ -76,13 +73,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 3 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 3 |
-| Architect / Hermit proposals | 0 |
+| Curated | 1 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
