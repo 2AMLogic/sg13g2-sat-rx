@@ -38,7 +38,11 @@ KABAND_ID = "20261009-095220-7f35db5"
 
 
 def _link(src, dst):
-    os.symlink(os.path.abspath(src), dst)
+    # Frozen solver packages must be real files (the checker refuses symlinks).
+    if "solver-artifacts" in Path(src).parts:
+        shutil.copyfile(src, dst)
+    else:
+        os.symlink(os.path.abspath(src), dst)
 
 
 @pytest.fixture
