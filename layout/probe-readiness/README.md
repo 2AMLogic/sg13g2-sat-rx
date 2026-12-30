@@ -532,8 +532,8 @@ silently converts through integer DBU, so a `DVector(14.0, 0)` displacement
 lands at 14 dbu = 14 nm. Every instance in a generated cell piles up at the
 origin and — because device recognition still works on the co-located
 geometry — the result can look like a plausible layout while every device is
-stacked on top of every other. `generate_probe.py`'s `inst_at()` converts to
-integer DBU `Trans` explicitly; keep doing that.
+stacked on top of every other. Use the shared `inst_at()` helper to convert
+micron coordinates to an integer DBU `Trans`. See [gds_helpers.py](../gds_helpers.py).
 
 ## What this probe does not establish
 

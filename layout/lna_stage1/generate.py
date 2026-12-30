@@ -52,11 +52,7 @@ from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from toolchain_pin import (  # noqa: E402  (path set above)
-    ToolchainError,
-    require_pdk_cells,
-    resolve_pr_gds,
-)
+from toolchain_pin import ToolchainError, resolve_pr_gds  # noqa: E402  (path set above)
 
 from containment import boxes_outside  # noqa: E402  (same directory)
 
@@ -69,14 +65,21 @@ except ImportError:  # pragma: no cover - environment guard
         "environment holding the pinned klt"
     )
 
+from gds_helpers import (  # noqa: E402  (requires klayout)
+    DBU_PER_UM,
+    inst_at,
+    label,
+    place_ring_instances,
+    read_primitives,
+    write_subtree,
+)
+
 # --- SG13G2 drawing/purpose layers (GDS layer/datatype) -----------------
 L_METAL1 = (8, 0)  # Metal1.drawing
 L_METAL2 = (10, 0)  # Metal2.drawing
 L_VIA1 = (19, 0)  # Via1.drawing
 L_TEXT_M1 = (8, 25)  # Metal1.text  (the curated deck's Metal1 label layer)
 L_TEXT_M2 = (10, 25)  # Metal2.text
-
-DBU_PER_UM = 1000
 
 #: PDK primitive cells this study instances.
 PR_CELLS = ("npn13G2", "ptap")
@@ -135,31 +138,6 @@ def rect(cell, layer, x1, y1, x2, y2):
     """
     cell.shapes(cell.layout().layer(*layer)).insert(kdb.DBox(x1, y1, x2, y2))
     return (x1, y1, x2, y2)
-
-
-def label(cell, layer, text, x, y):
-    cell.shapes(cell.layout().layer(*layer)).insert(
-        kdb.DText(text, kdb.DTrans(kdb.DTrans.R0, kdb.DVector(x, y)))
-    )
-
-
-def inst_at(cell, cell_name, x_um, y_um):
-    """Instance ``cell_name`` at (``x_um``, ``y_um``).
-
-    ``CellInstArray`` takes a dbu-space ``Trans``; its overloads do not accept
-    a micron-space ``DTrans`` (one silently converts through integer dbu, so a
-    14 um displacement becomes 14 dbu). Convert to integer dbu here.
-    """
-    ly = cell.layout()
-    return kdb.CellInstArray(
-        ly.cell(cell_name).cell_index(),
-        kdb.Trans(
-            kdb.Trans.R0,
-            kdb.Vector(
-                int(round(x_um * DBU_PER_UM)), int(round(y_um * DBU_PER_UM))
-            ),
-        ),
-    )
 
 
 def place_group(cell, group):
@@ -315,20 +293,9 @@ def place_ring(cell, inner):
     bottom = inner[1] - 1.0
     n_x = int((inner[2] + 1.0 - left) / PTAP_PITCH_UM) + 1
     n_y = int((inner[3] + 1.0 - bottom) / PTAP_PITCH_UM) + 1
-    right = left + (n_x - 1) * PTAP_PITCH_UM
-    top = bottom + (n_y - 1) * PTAP_PITCH_UM
-
-    origins = []
-    for i in range(n_x):  # bottom row, west -> east
-        origins.append((left + i * PTAP_PITCH_UM, bottom))
-    for j in range(1, n_y):  # east column, northwards (corner already set)
-        origins.append((right, bottom + j * PTAP_PITCH_UM))
-    for i in range(1, n_x):  # top row, east -> west
-        origins.append((right - i * PTAP_PITCH_UM, top))
-    for j in range(1, n_y - 1):  # west column, southwards (corners set)
-        origins.append((left, top - j * PTAP_PITCH_UM))
-    for (x, y) in origins:
-        cell.insert(inst_at(cell, "ptap", x, y))
+    right, top, count = place_ring_instances(
+        cell, "ptap", left, bottom, n_x, n_y, PTAP_PITCH_UM
+    )
 
     # Metal1 band tying every ptap's Metal1 pin together: four overlapping
     # rectangles merging into one ring, each slightly overhanging the ptap row
@@ -344,7 +311,7 @@ def place_ring(cell, inner):
     label(cell, L_TEXT_M1, "gnd", x0 + 3.0, y0 + 0.5 * RING_BAND_UM)
 
     return {
-        "instances": len(origins),
+        "instances": count,
         "x": (left, right + PTAP_PITCH_UM),
         "y": (bottom, top + PTAP_PITCH_UM),
         "metal1_inner": (
@@ -488,14 +455,7 @@ def write_reference(path):
 
 
 def build(pr_gds, out_path, reference_path=None):
-    ly = kdb.Layout()
-    ly.dbu = 1.0 / DBU_PER_UM
-
-    # Read the PDK primitives into this layout so the pr cells can be
-    # instanced directly; unused cells are pruned before writing.
-    ly.read(pr_gds)
-    require_pdk_cells(ly, PR_CELLS)
-
+    ly = read_primitives(pr_gds, PR_CELLS)
     top = ly.create_cell("lna_stage1_devices")
 
     placed = {}
@@ -553,29 +513,15 @@ def build(pr_gds, out_path, reference_path=None):
             f"edge {list(inner)}: {detail}"
         )
 
-    # prune every cell not in this study's subtree so the written stream
-    # carries only it (cells pruned bottom-up by index)
-    keep = set(top.called_cells())
-    keep.add(top.cell_index())
-    doomed = [
-        c.cell_index() for c in ly.each_cell() if c.cell_index() not in keep
-    ]
-    for idx in sorted(doomed, reverse=True):
-        ly.delete_cell(idx)
-
-    # Deterministic stream: no embedded timestamps, so a regeneration is
-    # byte-identical and the committed run records' input hashes stay valid.
-    opts = kdb.SaveLayoutOptions()
-    opts.gds2_write_timestamps = False
-    top.write(out_path, opts)
+    write_subtree(top, out_path)
 
     bb = top.bbox()
     units = sum(group["units"] for group in GROUPS)
     print(f"pr_gds: {pr_gds}")
     print(f"wrote:  {out_path}")
     print(
-        f"top:    {top.name}  bbox_um: ({bb.left / 1000.0}, "
-        f"{bb.bottom / 1000.0}) .. ({bb.right / 1000.0}, {bb.top / 1000.0})"
+        f"top:    {top.name}  bbox_um: ({bb.left / DBU_PER_UM}, "
+        f"{bb.bottom / DBU_PER_UM}) .. ({bb.right / DBU_PER_UM}, {bb.top / DBU_PER_UM})"
     )
     # Nested same-quote f-strings are a 3.12+ (PEP 701) relaxation; this repo's
     # CI pins python 3.11, so build the group summary outside the f-string.

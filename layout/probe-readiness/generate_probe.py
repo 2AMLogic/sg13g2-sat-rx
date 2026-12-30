@@ -24,7 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from toolchain_pin import ToolchainError, require_pdk_cells, resolve_pr_gds
+from toolchain_pin import ToolchainError, resolve_pr_gds
 
 try:
     import klayout.db as kdb
@@ -34,6 +34,15 @@ except ImportError:
         "of klayout-tools); run this script with the interpreter from that "
         "install, e.g. $(which klt)-adjacent venv python"
     )
+
+from gds_helpers import (
+    DBU_PER_UM,
+    inst_at,
+    label,
+    place_ring_instances,
+    read_primitives,
+    write_subtree,
+)
 
 # --- SG13G2 drawing/purpose layers (GDS layer/datatype) -----------------
 L_ACTIV = (1, 0)  # Activ.drawing
@@ -46,8 +55,6 @@ L_TEXT_M2 = (10, 25)  # Metal2.text
 L_TEXT_M5 = (67, 25)  # Metal5.text
 L_TEXT_TM1 = (126, 25)  # TopMetal1.text
 
-DBU_PER_UM = 1000
-
 # PDK primitive cells this probe instances (from sg13g2_pr.gds)
 PR_CELLS = ("npn13G2", "cmim", "rsil", "ptap")
 
@@ -55,27 +62,6 @@ PR_CELLS = ("npn13G2", "cmim", "rsil", "ptap")
 def rect(cell, layer, x1, y1, x2, y2):
     cell.shapes(cell.layout().layer(*layer)).insert(
         kdb.DBox(x1, y1, x2, y2)
-    )
-
-
-def label(cell, layer, text, x, y):
-    cell.shapes(cell.layout().layer(*layer)).insert(
-        kdb.DText(text, kdb.DTrans(kdb.DTrans.R0, kdb.DVector(x, y)))
-    )
-
-
-def inst_at(cell, cell_name, x_um, y_um):
-    """Instance `cell_name` at (x_um, y_um).
-
-    CellInstArray takes a dbu-space `Trans` -- its overloads do not accept a
-    micron-space `DTrans` (one silently converts through integer dbu, so a
-    14 um displacement becomes 14 dbu). Convert to integer dbu here.
-    """
-    ly = cell.layout()
-    return kdb.CellInstArray(
-        ly.cell(cell_name).cell_index(),
-        kdb.Trans(kdb.Trans.R0, kdb.Vector(int(round(x_um * DBU_PER_UM)),
-                                           int(round(y_um * DBU_PER_UM)))),
     )
 
 
@@ -87,28 +73,15 @@ def place_ring(cell, ptap_cell_name):
     Instance pitch is exactly the Activ width so Activ/pSD squares abut and
     merge into a closed annulus on each layer.
     """
-    ly = cell.layout()
     pitch = 0.78
     # bottom-row ptap origins run x in [-6, -6+55*pitch]; N_X origins
     left = -6.0
     bottom = -12.0
     n_x = 56  # ptaps per horizontal row
     n_y = 41  # ptaps per vertical column
-    top = bottom + (n_y - 1) * pitch  # 19.2
-    right = left + (n_x - 1) * pitch  # 36.9
-
-    pts = []
-    for i in range(n_x):  # bottom row, west -> east
-        pts.append((left + i * pitch, bottom))
-    for j in range(1, n_y):  # right column, northwards (corner already set)
-        pts.append((right, bottom + j * pitch))
-    for i in range(1, n_x):  # top row, east -> west
-        pts.append((right - i * pitch, top))
-    for j in range(1, n_y - 1):  # left column, southwards (corners set)
-        pts.append((left, top - j * pitch))
-
-    for (x, y) in pts:
-        cell.insert(inst_at(cell, ptap_cell_name, x, y))
+    right, top, count = place_ring_instances(
+        cell, ptap_cell_name, left, bottom, n_x, n_y, pitch
+    )
 
     # Metal1 band tying every ptap's Metal1 pin together (4 overlapping
     # rectangles -> one merged ring). Slightly overhangs the ptap row so
@@ -120,18 +93,11 @@ def place_ring(cell, ptap_cell_name):
     rect(cell, L_METAL1, left - ov, bottom - ov, left + w_lo, top + pitch + ov)
     rect(cell, L_METAL1, right + pitch - w_lo, bottom - ov, right + pitch + ov, top + pitch + ov)
     label(cell, L_TEXT_M1, "GND", 2.0, bottom + 0.4)
-    return dict(left=left, bottom=bottom, top=top, right=right, n=len(pts))
+    return dict(left=left, bottom=bottom, top=top, right=right, n=count)
 
 
 def build(pr_gds, out_path):
-    ly = kdb.Layout()
-    ly.dbu = 1.0 / DBU_PER_UM
-
-    # Read the PDK primitives into this layout so the pr cells can be
-    # instanced directly; unused cells are pruned before writing.
-    ly.read(pr_gds)
-    require_pdk_cells(ly, PR_CELLS)
-
+    ly = read_primitives(pr_gds, PR_CELLS)
     top = ly.create_cell("probe_readiness")
 
     # --- devices ---------------------------------------------------------
@@ -171,25 +137,13 @@ def build(pr_gds, out_path):
     # --- guard ring -------------------------------------------------------
     ring = place_ring(top, "ptap")
 
-    # prune every cell not in the probe's subtree so the written stream
-    # carries only the probe (cells pruned bottom-up by index)
-    keep = set(top.called_cells())
-    keep.add(top.cell_index())
-    doomed = [c.cell_index() for c in ly.each_cell() if c.cell_index() not in keep]
-    for idx in sorted(doomed, reverse=True):
-        ly.delete_cell(idx)
-
-    # Deterministic stream: no embedment timestamps, so a regeneration is
-    # byte-identical and the committed run records' input hashes stay valid.
-    opts = kdb.SaveLayoutOptions()
-    opts.gds2_write_timestamps = False
-    top.write(out_path, opts)
+    write_subtree(top, out_path)
 
     bb = top.bbox()
     print(f"pr_gds: {pr_gds}")
     print(f"wrote:  {out_path}")
-    print(f"top:    {top.name}  bbox_um: ({bb.left / 1000.0}, {bb.bottom / 1000.0})"
-          f" .. ({bb.right / 1000.0}, {bb.top / 1000.0})")
+    print(f"top:    {top.name}  bbox_um: ({bb.left / DBU_PER_UM}, {bb.bottom / DBU_PER_UM})"
+          f" .. ({bb.right / DBU_PER_UM}, {bb.top / DBU_PER_UM})")
     print(f"ring:   {ring['n']} ptap instances, x {ring['left']}..{ring['right'] + 0.78},"
           f" y {ring['bottom']}..{ring['top'] + 0.78}")
     print("nets:   E B C CT CB RA RB GND (labels on Metal1/Metal2/Metal5/TopMetal1 text layers)")
