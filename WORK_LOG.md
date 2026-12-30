@@ -9,6 +9,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #419**: Share GDS generation helpers for the probe and stage-1 layouts
+- **PR #418**: sim: run the p1 openEMS campaign on Spot and record the result (QUALIFIED, p1 only)
+- **Issue #414** (closed): Share the duplicate GDS generation steps in the probe and stage-1 layout
+- **Issue #110** (closed): sim: execute the prepared p1 EM campaign and reproduce frozen results
+
 ### 2026-12-29
 
 - **PR #416**: Record the stage-3 LNA headroom table below Rd = 200 ohm

@@ -3,7 +3,7 @@
 This roadmap is generated from the repository's current GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T14:51:07Z (snapshot; compare against live labels)_
+_Generated: 2026-12-30T21:41:59Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -20,7 +20,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#110**: sim: execute the prepared p1 EM campaign and reproduce frozen results *(held)*
+- **#341**: layout: draw Xq1/Xq2 as the designed npn13G2 Nx=8 device from the PDK PCell once the PCell library loads (supersede the 8 x Nx=1 stand-in) *(held)*
 - **#410**: Collect the three remaining plan-v4 LNA linearity points *(held)*
 
 ## Ready
@@ -61,7 +61,7 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-- **#414**: Share the duplicate GDS generation steps in the probe and stage-1 layout *(hermit)*
+- **#420**: Share snapshot staging in the LNA passive-study publisher *(hermit)*
 
 ## Epics
 
@@ -76,7 +76,7 @@ _None._
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
-| Held, no other bucket | 4 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 1 |
