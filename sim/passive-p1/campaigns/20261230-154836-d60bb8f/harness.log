@@ -1,0 +1,34 @@
+[harness 2026-12-30T15:24:47Z] watchdog armed: unconditional poweroff in 90m
+[harness 2026-12-30T15:24:47Z] instance=i-0ee328f39ed30fe62 type=m6i.4xlarge az=us-east-1b ami=ami-0b9d55da80622d603 lifecycle=spot
+[harness 2026-12-30T15:24:47Z] job=rs-20261230T152212Z-d60bb8f9-a7e6a4b842f5f0f3685f7445fb7a9e09-s00 bucket=2am-batch-jobs-221082181346 prefix=jobs
+[harness 2026-12-30T15:24:47Z] watchdog armed: unconditional poweroff in 126m
+[harness 2026-12-30T15:24:47Z] profile=heavy
+[harness 2026-12-30T15:24:47Z] aws CLI already on the image
+[harness 2026-12-30T15:24:47Z] cpu: vcpus=16 physical_cores=8
+[harness 2026-12-30T15:24:54Z] concurrency: 8 (cores_per_job=1, physical_cores=8, vcpus=16)
+[harness 2026-12-30T15:24:55Z] status=running (fetching inputs)
+[harness 2026-12-30T15:24:56Z] inputs: 3 listed object(s) present (aws s3 cp exit 0)
+[harness 2026-12-30T15:24:57Z] status=running (executing)
+[harness 2026-12-30T15:24:57Z] running (timeout 7200s): RS_SRC_SHA256=bdbc1e5251d3b82dcc499828db4b284dee74ae60056278551c1d6c1bfb4ce179 bash "$EDA_INPUT_DIR/repo-script-run.sh"
+[repo-script-run 2026-12-30T15:25:08Z] running sim/passive-p1/runner/spot_campaign.py (0 args)
+p1-campaign: clone ...
+p1-campaign: clone exit 0 (3.2s)
+p1-campaign: checkout ...
+p1-campaign: checkout exit 0 (0.4s)
+p1-campaign: probe-build ...
+p1-campaign: probe-build exit 0 (1.6s)
+p1-campaign: bootstrap ...
+p1-campaign: bootstrap exit 0 (439.2s)
+p1-campaign: probe-runtime ...
+p1-campaign: probe-runtime exit 0 (1.8s)
+p1-campaign: smoke ...
+p1-campaign: smoke exit 0 (2.6s)
+p1-campaign: negative-controls ...
+p1-campaign: negative-controls exit 0 (8.9s)
+p1-campaign: synthetic-controls ...
+p1-campaign: synthetic-controls exit 0 (8.0s)
+p1-campaign: input-hashes ...
+p1-campaign: input-hashes exit 0 (0.0s)
+p1-campaign: campaign ...
+p1-campaign: campaign exit 0 (942.8s)
+[repo-script-run 2026-12-30T15:48:37Z] complete: all 1 declared output(s) present

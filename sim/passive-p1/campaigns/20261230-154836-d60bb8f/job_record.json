@@ -1,0 +1,65 @@
+{
+  "campaign_exit_code": 0,
+  "commit": "d60bb8f976c899148d4b468cbc62f7d8bef988c2",
+  "schema": "passive-p1/spot-job/1",
+  "source_sha256": "bdbc1e5251d3b82dcc499828db4b284dee74ae60056278551c1d6c1bfb4ce179",
+  "steps": [
+    {
+      "exit_code": 0,
+      "name": "clone",
+      "wall_s": 3.2
+    },
+    {
+      "exit_code": 0,
+      "name": "checkout",
+      "wall_s": 0.4
+    },
+    {
+      "exit_code": 0,
+      "name": "probe-build",
+      "wall_s": 1.6
+    },
+    {
+      "exit_code": 0,
+      "name": "bootstrap",
+      "wall_s": 439.2
+    },
+    {
+      "exit_code": 0,
+      "name": "probe-runtime",
+      "wall_s": 1.8
+    },
+    {
+      "exit_code": 0,
+      "name": "smoke",
+      "wall_s": 2.6
+    },
+    {
+      "exit_code": 0,
+      "name": "negative-controls",
+      "wall_s": 8.9
+    },
+    {
+      "exit_code": 0,
+      "name": "synthetic-controls",
+      "wall_s": 8.0
+    },
+    {
+      "exit_code": 0,
+      "name": "input-hashes",
+      "wall_s": 0.0
+    },
+    {
+      "exit_code": 0,
+      "name": "campaign",
+      "wall_s": 942.8
+    }
+  ],
+  "threads": 8,
+  "versions": {
+    "klayout": "KLayout 0.30.12",
+    "ngspice": "******\n** ngspice-46 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2025, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Wed Dec 30 15:28:51 UTC 2026\n******",
+    "openEMS": "---------------------------------------------------------------------- \n | openEMS 64bit -- version 8f480d0\n | (C) 2010-2026 Thorsten Liebig <thorsten.liebig@gmx.de>  GPL license\n ---------------------------------------------------------------------- \n\tUsed external libraries:\n\t\tCSXCAD -- Version: 0458ee1\n\t\thdf5   -- Version: 1.10.10\n\t\t          compiled against: HDF5 library version: 1.10.10\n\t\ttinyxml -- compiled against: 2.6.2\n\t\tfparser\n\t\tboost  -- compiled against: 1_83\n\t\tvtk -- Version: 9.1.0\n\t\t       compiled against: 9.1.0\n\nterminate called after throwing an instance of 'boost::wrapexcept<boost::program_options::unknown_option>'\n  what():  unrecognised option '--version'",
+    "python_packages": "contourpy==1.4.0\nCSXCAD @ file:///var/tmp/p1-campaign/prefix/src/openEMS-Project/CSXCAD/python\ncycler==0.12.1\nCython==3.3.0\nfonttools==4.66.1\ngds2openEMS @ file:///var/tmp/p1-campaign/prefix/src/openems_ihp_sg13g2\ngdspy==1.6.13\nh5py==3.16.0\nkiwisolver==1.5.1\nmatplotlib==3.11.2\nnumpy==2.5.3\nopenEMS @ file:///var/tmp/p1-campaign/prefix/src/openEMS-Project/openEMS/python\npackaging==26.3\npillow==13.0.0\npyparsing==3.3.3\npython-dateutil==2.9.0.post0\nscipy==1.18.1\nsetuptools==84.1.0\nshapely==2.2.0\nsix==1.17.0\nwheel==0.48.0"
+  }
+}

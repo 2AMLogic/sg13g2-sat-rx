@@ -1,0 +1,26 @@
+{
+  "command": [
+    "/var/tmp/p1-campaign/prefix/venv/bin/python",
+    "-I",
+    "/var/tmp/p1-campaign/src/sim/passive-p1/runner/smoke_cavity.py",
+    "--workdir",
+    "/var/tmp/p1-campaign/smoke-work/cavity",
+    "--threads",
+    "2",
+    "--report",
+    "/var/tmp/eda-job-rs-20261230T152212Z-d60bb8f9-a7e6a4b842f5f0f3685f7445fb7a9e09-s00/src/campaign-out/smoke/smoke_report.json",
+    "--expect-scale",
+    "1.0",
+    "--inject",
+    "none"
+  ],
+  "verdict": "completed",
+  "exit_status": 0,
+  "wall_s": 2.573,
+  "timeout_s": 60.0,
+  "peak_tree_rss_mb": 105.3,
+  "largest_child_maxrss_mb": 79.3,
+  "rss_limit_mb": 1024.0,
+  "poll_s": 0.25,
+  "note": "peak_tree_rss is sampled; a sub-poll-interval spike can be missed, largest_child_maxrss is exact for the biggest single process"
+}

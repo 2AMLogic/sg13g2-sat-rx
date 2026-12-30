@@ -111,6 +111,11 @@ def environment():
     vf = os.path.join(pdk, ".fetched-version")
     env["pdk_version_file"] = open(vf).read().strip() if os.path.isfile(vf) else "absent"
     env["git_commit"] = sh("git -C %s rev-parse HEAD" % CAMPAIGN)
+    if os.environ.get("RS_SYNTHETIC_HEAD") == "1":
+        # repo-script job tree: HEAD is a throwaway commit, so take the identity
+        # the job runner verified.  An empty RS_COMMIT yields a "nogit" id.
+        env["git_commit"] = os.environ.get("RS_COMMIT", "")
+        env["source_sha256"] = os.environ.get("RS_SRC_SHA256", "")
     return env
 
 
@@ -276,6 +281,7 @@ def main():
           "(pinned; inputs hashed in `../INPUTS.json`, reproduced below)."
           % rec["input_hashes"].get("source_commit", "?"),
           "- This repo commit: `%s`" % env["git_commit"],
+          *(["- Staged source tarball sha256: `%s`" % env["source_sha256"]] if "source_sha256" in env else []),
           "- Host: %s (%s); python %s, numpy %s, scipy %s" % (env["host"], env["platform"], env["python"], env["numpy"], env["scipy"]),
           "- ngspice: %s" % env["ngspice"],
           "- klayout: %s" % env["klayout"],

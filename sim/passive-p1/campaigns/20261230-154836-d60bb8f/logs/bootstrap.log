@@ -1,0 +1,14 @@
+== phase venv (budget left 1800s)
+   done: wall 33s peak_tree_rss 348 MB
+== phase openems-fetch (budget left 1767s)
+   done: wall 2s peak_tree_rss 48 MB
+== phase openems-build (budget left 1765s)
+   done: wall 173s peak_tree_rss 768 MB
+== phase gds2openems (budget left 1591s)
+   done: wall 1s peak_tree_rss 72 MB
+== phase ngspice (budget left 1590s)
+   done: wall 174s peak_tree_rss 316 MB
+== phase pdk (budget left 1416s)
+   done: wall 3s peak_tree_rss 73 MB
+bootstrap OK in 439s; prefix /var/tmp/p1-campaign/prefix
+next:   source '/var/tmp/p1-campaign/prefix/activate.sh' && sim/passive-p1/runner/probe.sh && sim/passive-p1/runner/smoke.sh

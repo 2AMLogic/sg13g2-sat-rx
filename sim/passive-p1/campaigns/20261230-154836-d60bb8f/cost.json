@@ -1,0 +1,21 @@
+{
+  "job_id": "rs-20261230T152212Z-d60bb8f9-a7e6a4b842f5f0f3685f7445fb7a9e09-s00",
+  "instance_id": "i-0ee328f39ed30fe62",
+  "billed_usd": null,
+  "billed_status": "pending: the submitting role is denied ce:GetCostAndUsage",
+  "estimate_usd": 0.12,
+  "estimate_covers": [
+    "EC2 Spot instance compute"
+  ],
+  "estimate_excludes": [
+    "EBS",
+    "S3 storage and requests",
+    "data transfer"
+  ],
+  "estimate_source": {
+    "spot_price_usd_per_hour": 0.2802,
+    "price_from": "ec2 describe-spot-price-history, us-east-1b",
+    "start": "2026-12-30T15:24:17Z (instance LaunchTime)",
+    "end": "about 2026-12-30T15:49Z (approximate; status.json done at 15:48:38Z)"
+  }
+}

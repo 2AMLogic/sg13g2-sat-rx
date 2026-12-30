@@ -1,0 +1,648 @@
+{
+  "artifact_package": {
+    "files": 25,
+    "manifest": "manifest.json",
+    "manifest_sha256": "85dbf7dc79a54516bbd15278f0bc4ed7ae05580cbbd4f73f7271bc35528d375b",
+    "path": "sim/passive-p1/solver-artifacts/20261230-154836-d60bb8f/",
+    "schema": "passive-p1-solver-artifacts/1"
+  },
+  "commands": "EM_STAGES=\"geometry em convergence post fit compare\" FIT_PYTHON=/var/tmp/p1-campaign/prefix/venv/bin/python OPENEMS_PYTHON=/var/tmp/p1-campaign/prefix/venv/bin/python sim/passive-p1/run_extraction.sh",
+  "compare": {
+    "em_route": "Z",
+    "fixture": "ngspice -b AC, LA/LB driven in one deck, sub=0, z0=50, grid 5e+07..3e+10 Hz (600 pts)",
+    "inputs": {
+      "candidate_sha256": "21fa39ccea60a78bfbcc43b854911fedc47d32d2c5696fb74f51d22e0e5e83d5",
+      "deck": "results/compare_work/tb_two_port.spice",
+      "deembedded_s2p_sha256": "92a937169f5e3c7358cf74f350dba849cd5de4610cf4ea18f87489049f317e56"
+    },
+    "pass": true,
+    "pass_budget_pct": 5.0,
+    "s": {
+      "S11": {
+        "max_abs": 0.0001326759309398619,
+        "rms_abs": 9.030542512569474e-05
+      },
+      "S12": {
+        "max_abs": 0.0002541717279088754,
+        "rms_abs": 0.0002388980371774141
+      },
+      "S21": {
+        "max_abs": 0.00025427149739541173,
+        "rms_abs": 0.00023893935689461602
+      },
+      "S22": {
+        "max_abs": 0.00013241774002702386,
+        "rms_abs": 8.982671037132081e-05
+      }
+    },
+    "z0_ohm": 50.0,
+    "zse": {
+      "at_band": [
+        {
+          "f_hz": 17700000000.0,
+          "rel_err_pct": 0.10867701211109947,
+          "z_em": {
+            "im": 10.004707107705144,
+            "re": 0.8629384522821582
+          },
+          "z_model": {
+            "im": 10.002527718636863,
+            "re": 0.8522450942587877
+          }
+        },
+        {
+          "f_hz": 19450000000.0,
+          "rel_err_pct": 0.11327168516610629,
+          "z_em": {
+            "im": 10.972387302661673,
+            "re": 0.9032057880674174
+          },
+          "z_model": {
+            "im": 10.972869574311725,
+            "re": 0.8907444720757425
+          }
+        },
+        {
+          "f_hz": 21200000000.0,
+          "rel_err_pct": 0.10822663994182276,
+          "z_em": {
+            "im": 11.944480253000279,
+            "re": 0.9410831081768336
+          },
+          "z_model": {
+            "im": 11.947036175391906,
+            "re": 0.9283703283124949
+          }
+        }
+      ],
+      "band_hz": [
+        17700000000.0,
+        21200000000.0
+      ],
+      "max_pct": 0.11335444497530926,
+      "n_points_in_band": 71,
+      "rms_pct": 0.11162418694329064
+    }
+  },
+  "environment": {
+    "csxcad_import": "ok",
+    "git_commit": "d60bb8f976c899148d4b468cbc62f7d8bef988c2",
+    "host": "ip-172-31-90-93",
+    "klayout": "KLayout 0.30.12",
+    "ngspice": "** ngspice-46 : Circuit level simulation program",
+    "numpy": "2.5.3",
+    "openEMS_binary": "/var/tmp/p1-campaign/prefix/openems/bin/openEMS",
+    "pdk_root": "/var/tmp/p1-campaign/prefix/pdk/IHP-Open-PDK/ihp-sg13g2",
+    "pdk_version_file": "absent",
+    "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "scipy": "1.18.1"
+  },
+  "failed_command": "",
+  "input_hashes": {
+    "files": {
+      "fixtures/lossless_L_100pH.s2p": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "985c585b8df74bf6c5b4f79f74edde91c22140686799b9246fa94c5ef09e346d",
+        "verbatim_matches_source": null
+      },
+      "gds/inductor_p1.gds": {
+        "matches_manifest": true,
+        "role": "verbatim",
+        "sha256": "674090e9e0f520f000d5b220460e3f3647c46dcb4f06e1b7236557d2d3beeceb",
+        "verbatim_matches_source": true
+      },
+      "gds/inductor_p1.json": {
+        "matches_manifest": true,
+        "role": "verbatim",
+        "sha256": "91448ce5643ca9ad19062433e6a5316966dffb8597f826afaffca9f66e0c673c",
+        "verbatim_matches_source": true
+      },
+      "run_extraction.sh": {
+        "matches_manifest": true,
+        "role": "adapted",
+        "sha256": "8d1b7fcfc46d211643ab4059a07845e7bcddd54ddd44d5e512083fa15d7764ed",
+        "verbatim_matches_source": null
+      },
+      "scripts/compare_p1.py": {
+        "matches_manifest": true,
+        "role": "adapted",
+        "sha256": "8ea81d5a97a379f0e1bffe039640085d5d24124baecd329cda823d24ab59d947",
+        "verbatim_matches_source": null
+      },
+      "scripts/controls.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "fada8a0c7afa73b48fdda7718d976800aac74a202ae5ab6cb9047e368eb9a946",
+        "verbatim_matches_source": null
+      },
+      "scripts/emlib.py": {
+        "matches_manifest": true,
+        "role": "verbatim",
+        "sha256": "8ff1307463a4586678837f7f8755beff88d05a60fc00f8c94df56584adea09fa",
+        "verbatim_matches_source": true
+      },
+      "scripts/fit_p1.py": {
+        "matches_manifest": true,
+        "role": "adapted",
+        "sha256": "2cd0f45271a9d7e201369f84e47848329f919c51ab1d2cfd949af5e381e818c4",
+        "verbatim_matches_source": null
+      },
+      "scripts/freeze_package.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "9d8e85952595eddfa2321f570f1070e50b7a816fd9591e24fb41f36dc43604c9",
+        "verbatim_matches_source": null
+      },
+      "scripts/gds_xor.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "d57e4852da54729e6f4939c5da931460b3514df136d5348164e9e617e80e9818",
+        "verbatim_matches_source": null
+      },
+      "scripts/gen_geometry.py": {
+        "matches_manifest": true,
+        "role": "verbatim",
+        "sha256": "cdec40d59394c480a8ceb0f0a7b939c20b0534524f2d2f8e392d32f85d0e9ef3",
+        "verbatim_matches_source": true
+      },
+      "scripts/hash_inputs.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "1b203ce552c0a64fc8b3d34cd3a817750a2cbc12ca466ef954cfc1277ca14b64",
+        "verbatim_matches_source": null
+      },
+      "scripts/limits.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "078249e1db6454b2ac8db016505db540ae1aacb2c8b0b50d7f7cb2550be43bf7",
+        "verbatim_matches_source": null
+      },
+      "scripts/make_record.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "59d1f5e9f96ead46e21edca9d70f373fa9b2a84c36dce28444c55838ca99e565",
+        "verbatim_matches_source": null
+      },
+      "scripts/make_synthetic.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "9fba8ac60c8c14b113e78ce1f4cabe151871e553a4423a363ca49480e725440a",
+        "verbatim_matches_source": null
+      },
+      "scripts/p1chain.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "354003da9244abc07858438f619c32a30bf48456edbe6bbeacfe58960c0b21d5",
+        "verbatim_matches_source": null
+      },
+      "scripts/postprocess_p1.py": {
+        "matches_manifest": true,
+        "role": "adapted",
+        "sha256": "a9fd38998f1044659418d42cfbc029bdde52231a8f43c076d3e664fd795e9e59",
+        "verbatim_matches_source": null
+      },
+      "scripts/reanalyze_frozen.py": {
+        "matches_manifest": true,
+        "role": "new",
+        "sha256": "96d1bb9161ed7dcbc78be75e0998873cadbe375a97f1405b658185b7aaa169f3",
+        "verbatim_matches_source": null
+      },
+      "scripts/run_openems.py": {
+        "matches_manifest": true,
+        "role": "verbatim",
+        "sha256": "e77e73a1922c6e4754780c5289688b1e0821295729cf2f6c37172209bdd0fc23",
+        "verbatim_matches_source": true
+      },
+      "scripts/setup_pdk_overlay.sh": {
+        "matches_manifest": true,
+        "role": "verbatim",
+        "sha256": "f95e4637d3586a6623de26c8ecac4af370cf7f2e6491d931d1872328052ad272",
+        "verbatim_matches_source": true
+      },
+      "stackup/SG13G2.xml": {
+        "matches_manifest": true,
+        "role": "verbatim",
+        "sha256": "e0a9762bd85e15b2b173d2bfb509a0e97568a5de53b149935a3ae6913682fea1",
+        "verbatim_matches_source": true
+      },
+      "upstream/compare_analytic.py": {
+        "matches_manifest": true,
+        "role": "original",
+        "sha256": "568fe8c606069899bb8b00d9fd35430f32cef19ae5c10e7f9ef8aa3e5844e40c",
+        "verbatim_matches_source": null
+      },
+      "upstream/fit_lumped.py": {
+        "matches_manifest": true,
+        "role": "original",
+        "sha256": "15dcdf64eda16a036259434d49fcf8945ea9bfde2d0dbc86c8534adbc60e9536",
+        "verbatim_matches_source": null
+      },
+      "upstream/postprocess.py": {
+        "matches_manifest": true,
+        "role": "original",
+        "sha256": "a18fc89c6ca5245c43304942913b6f403a9617bba95141d4ffe604afa3107fcf",
+        "verbatim_matches_source": null
+      },
+      "upstream/run_extraction.sh": {
+        "matches_manifest": true,
+        "role": "original",
+        "sha256": "145ecee4554f21320f28d1a3b3f93955a6c396ec3f541fc669419c905fa3dd1c",
+        "verbatim_matches_source": null
+      }
+    },
+    "source_commit": "ee69f8529df347b871f52067f6f054821ac75b32",
+    "source_repo": "2AMLogic/sg13g2-vco"
+  },
+  "limits": {
+    "L_mesh_margin_pct": 5.0,
+    "Q_mesh_margin_pct": 10.0,
+    "band_hz": [
+      17700000000.0,
+      19450000000.0,
+      21200000000.0
+    ],
+    "fit_Zse_pct": 5.0,
+    "srf_search_ceiling_hz": 30000000000.0
+  },
+  "metrics": {
+    "band": [
+      {
+        "f_hz": 17700000000.0,
+        "l_diff_h": 8.96596392734e-11,
+        "l_se_h": 8.996037234765092e-11,
+        "q_diff": 11.66608835752802,
+        "q_se": 11.593766727672156,
+        "zdiff": {
+          "im": 9.971261867894782,
+          "re": 0.8547219566925719
+        },
+        "zse": {
+          "im": 10.00470710880802,
+          "re": 0.8629384516533918
+        }
+      },
+      {
+        "f_hz": 19450000000.0,
+        "l_diff_h": 8.942251332180935e-11,
+        "l_se_h": 8.978455921441736e-11,
+        "q_diff": 12.23772749286503,
+        "q_se": 12.14826944692478,
+        "zdiff": {
+          "im": 10.928142414684203,
+          "re": 0.8929878869304488
+        },
+        "zse": {
+          "im": 10.972387302555262,
+          "re": 0.9032057899681192
+        }
+      },
+      {
+        "f_hz": 21200000000.0,
+        "l_diff_h": 8.924161505751013e-11,
+        "l_se_h": 8.967089974908431e-11,
+        "q_diff": 12.801564576009083,
+        "q_se": 12.69226932180716,
+        "zdiff": {
+          "im": 11.887298015788474,
+          "re": 0.9285816546257166
+        },
+        "zse": {
+          "im": 11.944480251442428,
+          "re": 0.9410831072517567
+        }
+      }
+    ],
+    "baseline_settings": {
+      "Boundaries": [
+        "PEC",
+        "PEC",
+        "PEC",
+        "PEC",
+        "PEC",
+        "PEC"
+      ],
+      "cells_per_wavelength": 20,
+      "energy_limit": -50.0,
+      "excite_portnumbers": [
+        2
+      ],
+      "fstart": 0.0,
+      "fstop": 30000000000.0,
+      "layernumbers": [
+        157,
+        210,
+        1,
+        6,
+        8,
+        19,
+        10,
+        29,
+        30,
+        49,
+        50,
+        66,
+        67,
+        125,
+        36,
+        36,
+        126,
+        133,
+        134,
+        201,
+        202
+      ],
+      "margin": 200.0,
+      "merge_polygon_size": 1.0,
+      "model_basename": "inductor_p1",
+      "no_gui": true,
+      "numThreads": 8,
+      "numfreq": 601,
+      "preview_only": false,
+      "refined_cellsize": 1.0,
+      "sim_path": "/var/tmp/p1-campaign/src/sim/passive-p1/results/inductor_p1",
+      "unit": 1e-06
+    },
+    "converged": true,
+    "convergence": {
+      "budget_L_pct": 5.0,
+      "budget_Q_pct": 10.0,
+      "denominator": "finer mesh / larger domain result",
+      "gated_quantity": "single-ended L and Q (differential reported alongside)",
+      "margin_200_vs_400": {
+        "entries": [
+          {
+            "dL_diff_pct": -0.05788884854103915,
+            "dL_se_pct": -0.058138064772522605,
+            "dQ_diff_pct": -0.0376369547262603,
+            "dQ_se_pct": -0.03771341841072975,
+            "f_hz": 17700000000.0,
+            "status": "WITHIN"
+          },
+          {
+            "dL_diff_pct": -0.05845747338489644,
+            "dL_se_pct": -0.05878108206880571,
+            "dQ_diff_pct": -0.03303585395891478,
+            "dQ_se_pct": -0.033023680118189444,
+            "f_hz": 19450000000.0,
+            "status": "WITHIN"
+          },
+          {
+            "dL_diff_pct": -0.058981950858597434,
+            "dL_se_pct": -0.059364721827550614,
+            "dQ_diff_pct": -0.02640722661159067,
+            "dQ_se_pct": -0.026081392687911167,
+            "f_hz": 21200000000.0,
+            "status": "WITHIN"
+          }
+        ],
+        "invalid_denominator": false,
+        "within_budget": true
+      },
+      "mesh_1p0_vs_0p5": {
+        "entries": [
+          {
+            "dL_diff_pct": -2.4195091985657786,
+            "dL_se_pct": -2.4265269178464064,
+            "dQ_diff_pct": -8.215444837661448,
+            "dQ_se_pct": -8.18394860835822,
+            "f_hz": 17700000000.0,
+            "status": "WITHIN"
+          },
+          {
+            "dL_diff_pct": -2.4791436278184467,
+            "dL_se_pct": -2.4874927506308366,
+            "dQ_diff_pct": -7.559314657950476,
+            "dQ_se_pct": -7.524465699212404,
+            "f_hz": 19450000000.0,
+            "status": "WITHIN"
+          },
+          {
+            "dL_diff_pct": -2.5238945222630274,
+            "dL_se_pct": -2.5339488203393263,
+            "dQ_diff_pct": -6.826619306788165,
+            "dQ_se_pct": -6.791545392460325,
+            "f_hz": 21200000000.0,
+            "status": "WITHIN"
+          }
+        ],
+        "invalid_denominator": false,
+        "within_budget": true
+      }
+    },
+    "geometry": {
+      "cell": "inductor2",
+      "d_um": 47.65,
+      "nr_r": 1,
+      "s_um": 3.29,
+      "w_um": 8.22
+    },
+    "port_inductance_ph": [
+      3.748186563329832,
+      3.748186563329832
+    ],
+    "route": "Z",
+    "schema": "passive-p1/metrics/1",
+    "solver": {
+      "engine": "FDTD (time domain), Gaussian pulse excitation",
+      "tool": "openEMS",
+      "version_banner": "openEMS 64bit -- version 8f480d0"
+    },
+    "srf_diff": {
+      "found": false,
+      "hz": null,
+      "lower_bound_hz": 30000000000.0,
+      "search_ceiling_hz": 30000000000.0
+    },
+    "srf_se": {
+      "found": false,
+      "hz": null,
+      "lower_bound_hz": 30000000000.0,
+      "search_ceiling_hz": 30000000000.0
+    },
+    "variant_inputs": {
+      "baseline": {
+        "gds_sha256": "674090e9e0f520f000d5b220460e3f3647c46dcb4f06e1b7236557d2d3beeceb",
+        "port_information_sha256": "a9210ee492b91c54a0703efb5ab983bc14f12a53b942fe307716f220f8308665",
+        "run_meta_sha256": "d9c30ff3580b884d637b059c53e738b1ff41747128cdabd1ff455a91785c2b7c",
+        "s2p": "results/inductor_p1.s2p",
+        "s2p_sha256": "0b1aa0343026b9b8f07e35f123197095b01ff238a0516297c91a5407738d56a8",
+        "stackup_xml_sha256": "e0a9762bd85e15b2b173d2bfb509a0e97568a5de53b149935a3ae6913682fea1",
+        "wall_seconds": 209.6
+      },
+      "margin400": {
+        "gds_sha256": "674090e9e0f520f000d5b220460e3f3647c46dcb4f06e1b7236557d2d3beeceb",
+        "port_information_sha256": "a9210ee492b91c54a0703efb5ab983bc14f12a53b942fe307716f220f8308665",
+        "run_meta_sha256": "601fab062b14adc6c747198b0f49ec6409cab3bc126dfef1be3dafa3bee5c17c",
+        "s2p": "results/convergence/p1_margin400.s2p",
+        "s2p_sha256": "75b86648c70112e153ed9c56107a04b2f83419d71d4b0e65453c29bfc381e500",
+        "stackup_xml_sha256": "e0a9762bd85e15b2b173d2bfb509a0e97568a5de53b149935a3ae6913682fea1",
+        "wall_seconds": 216.2
+      },
+      "mesh0p5": {
+        "gds_sha256": "674090e9e0f520f000d5b220460e3f3647c46dcb4f06e1b7236557d2d3beeceb",
+        "port_information_sha256": "a9210ee492b91c54a0703efb5ab983bc14f12a53b942fe307716f220f8308665",
+        "run_meta_sha256": "6a54c19d67c3d8b20b4ef7a79d0b51c252e8ddc36ad588ac66783ee470b3da9d",
+        "s2p": "results/convergence/p1_mesh0p5.s2p",
+        "s2p_sha256": "b35286d8b9d7983cc99a48852c0c3f753cc449ed1e2ed6a92a8665769cf6dab3",
+        "stackup_xml_sha256": "e0a9762bd85e15b2b173d2bfb509a0e97568a5de53b149935a3ae6913682fea1",
+        "wall_seconds": 505.1
+      }
+    },
+    "variants": {
+      "baseline": [
+        {
+          "f_hz": 17700000000.0,
+          "l_diff_h": 8.96596392734e-11,
+          "l_se_h": 8.996037234765092e-11,
+          "q_diff": 11.66608835752802,
+          "q_se": 11.593766727672156,
+          "zdiff": {
+            "im": 9.971261867894782,
+            "re": 0.8547219566925719
+          },
+          "zse": {
+            "im": 10.00470710880802,
+            "re": 0.8629384516533918
+          }
+        },
+        {
+          "f_hz": 19450000000.0,
+          "l_diff_h": 8.942251332180935e-11,
+          "l_se_h": 8.978455921441736e-11,
+          "q_diff": 12.23772749286503,
+          "q_se": 12.14826944692478,
+          "zdiff": {
+            "im": 10.928142414684203,
+            "re": 0.8929878869304488
+          },
+          "zse": {
+            "im": 10.972387302555262,
+            "re": 0.9032057899681192
+          }
+        },
+        {
+          "f_hz": 21200000000.0,
+          "l_diff_h": 8.924161505751013e-11,
+          "l_se_h": 8.967089974908431e-11,
+          "q_diff": 12.801564576009083,
+          "q_se": 12.69226932180716,
+          "zdiff": {
+            "im": 11.887298015788474,
+            "re": 0.9285816546257166
+          },
+          "zse": {
+            "im": 11.944480251442428,
+            "re": 0.9410831072517567
+          }
+        }
+      ],
+      "margin400": [
+        {
+          "f_hz": 17700000000.0,
+          "l_diff_h": 8.971157226959493e-11,
+          "l_se_h": 9.001270399180117e-11,
+          "q_diff": 11.670480771092173,
+          "q_se": 11.598140783033527,
+          "zdiff": {
+            "im": 9.977037459998883,
+            "re": 0.8548951543377754
+          },
+          "zse": {
+            "im": 10.01052703549999,
+            "re": 0.8631148063096461
+          }
+        },
+        {
+          "f_hz": 19450000000.0,
+          "l_diff_h": 8.947481803975113e-11,
+          "l_se_h": 8.983736659060144e-11,
+          "q_diff": 12.241771666674817,
+          "q_se": 12.152282577850348,
+          "zdiff": {
+            "im": 10.934534467260164,
+            "re": 0.8932150316956751
+          },
+          "zse": {
+            "im": 10.978840783966689,
+            "re": 0.9034385691440008
+          }
+        },
+        {
+          "f_hz": 21200000000.0,
+          "l_diff_h": 8.929428256737356e-11,
+          "l_se_h": 8.972416424960319e-11,
+          "q_diff": 12.804946007118675,
+          "q_se": 12.695580506012943,
+          "zdiff": {
+            "im": 11.894313513940233,
+            "re": 0.9288843160547344
+          },
+          "zse": {
+            "im": 11.951575270855983,
+            "re": 0.9413965170947023
+          }
+        }
+      ],
+      "mesh0p5": [
+        {
+          "f_hz": 17700000000.0,
+          "l_diff_h": 9.188275088290722e-11,
+          "l_se_h": 9.219757123117602e-11,
+          "q_diff": 12.710295688522224,
+          "q_se": 12.627167637844599,
+          "zdiff": {
+            "im": 10.21849940085383,
+            "re": 0.8039544988777436
+          },
+          "zse": {
+            "im": 10.253511321037422,
+            "re": 0.8120198935434146
+          }
+        },
+        {
+          "f_hz": 19450000000.0,
+          "l_diff_h": 9.169578349531157e-11,
+          "l_se_h": 9.207491607698171e-11,
+          "q_diff": 13.23846469504518,
+          "q_se": 13.136738856150968,
+          "zdiff": {
+            "im": 11.205954111987808,
+            "re": 0.8464693127279261
+          },
+          "zse": {
+            "im": 11.252287129173624,
+            "re": 0.8565510247549
+          }
+        },
+        {
+          "f_hz": 21200000000.0,
+          "l_diff_h": 9.155229850447036e-11,
+          "l_se_h": 9.200218810936801e-11,
+          "q_diff": 13.739508517094887,
+          "q_se": 13.617079454056817,
+          "zdiff": {
+            "im": 12.195089204198325,
+            "re": 0.8875928268485751
+          },
+          "zse": {
+            "im": 12.255016087011654,
+            "re": 0.8999738988348653
+          }
+        }
+      ]
+    },
+    "z0_ohm": 50.0
+  },
+  "numerical_digest": "d757bce19cb3fa55be5d73ea064bcfb53b42e365df6ab43b6042bab9ffdc6516",
+  "reasons": [
+    "all declared limits met"
+  ],
+  "record_id": "20261230-154836-d60bb8f-QUALIFIED",
+  "record_schema": 2,
+  "stages": "geometry em convergence post fit compare",
+  "status": "QUALIFIED",
+  "synthetic": false,
+  "utc": "2026-12-30T15:48:36.255078+00:00"
+}

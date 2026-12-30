@@ -1,0 +1,125 @@
+{
+  "gds_sha256": "674090e9e0f520f000d5b220460e3f3647c46dcb4f06e1b7236557d2d3beeceb",
+  "geometry": {
+    "coil_bbox_um": [
+      -62.065000000000005,
+      -1.0,
+      62.065000000000005,
+      124.13000000000001
+    ],
+    "d_um": 47.65,
+    "geometry": "p1",
+    "nr_r": 1,
+    "pcell": {
+      "cell": "inductor2",
+      "library": "SG13_dev"
+    },
+    "polygon_counts": {
+      "TopMetal1": 0,
+      "TopMetal2": 5,
+      "TopVia2": 0
+    },
+    "port_metal_layer": "TopMetal2",
+    "ports": [
+      {
+        "box_um": [
+          -9.865,
+          -1.0,
+          -1.645,
+          1.0
+        ],
+        "gds_layer": [
+          201,
+          0
+        ],
+        "portnumber": 1,
+        "terminal": "LA"
+      },
+      {
+        "box_um": [
+          1.645,
+          -1.0,
+          9.865,
+          1.0
+        ],
+        "gds_layer": [
+          202,
+          0
+        ],
+        "portnumber": 2,
+        "terminal": "LB"
+      }
+    ],
+    "s_um": 3.29,
+    "subgnd_box_um": [
+      -24.865000000000002,
+      -16.0,
+      24.865000000000002,
+      16.0
+    ],
+    "w_um": 8.22
+  },
+  "host": {
+    "cpu_count": 16,
+    "hostname": "ip-172-31-90-93",
+    "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "settings": {
+    "Boundaries": [
+      "PEC",
+      "PEC",
+      "PEC",
+      "PEC",
+      "PEC",
+      "PEC"
+    ],
+    "cells_per_wavelength": 20,
+    "energy_limit": -50.0,
+    "excite_portnumbers": [
+      2
+    ],
+    "fstart": 0.0,
+    "fstop": 30000000000.0,
+    "layernumbers": [
+      157,
+      210,
+      1,
+      6,
+      8,
+      19,
+      10,
+      29,
+      30,
+      49,
+      50,
+      66,
+      67,
+      125,
+      36,
+      36,
+      126,
+      133,
+      134,
+      201,
+      202
+    ],
+    "margin": 400.0,
+    "merge_polygon_size": 1.0,
+    "model_basename": "inductor_p1",
+    "no_gui": true,
+    "numThreads": 8,
+    "numfreq": 601,
+    "preview_only": false,
+    "refined_cellsize": 1.0,
+    "sim_path": "/var/tmp/p1-campaign/src/sim/passive-p1/results/convergence/p1_margin400",
+    "unit": 1e-06
+  },
+  "solver": {
+    "engine": "FDTD (time domain), Gaussian pulse excitation",
+    "tool": "openEMS",
+    "version_banner": "openEMS 64bit -- version 8f480d0"
+  },
+  "stackup_xml_sha256": "e0a9762bd85e15b2b173d2bfb509a0e97568a5de53b149935a3ae6913682fea1",
+  "wall_seconds": 216.2
+}

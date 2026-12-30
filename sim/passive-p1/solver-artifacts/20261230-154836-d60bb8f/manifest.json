@@ -1,0 +1,140 @@
+{
+  "files": [
+    {
+      "bytes": 1323,
+      "path": "fit/p1_fit_candidate.spice",
+      "sha256": "21fa39ccea60a78bfbcc43b854911fedc47d32d2c5696fb74f51d22e0e5e83d5"
+    },
+    {
+      "bytes": 729,
+      "path": "fit/p1_fit_parameters.json",
+      "sha256": "c5b41e6c0d50ac75ee1df10f28b8ec44e0385d25a89d2dfb7d60e983133be3d6"
+    },
+    {
+      "bytes": 71543,
+      "path": "results/convergence/p1_margin400.s2p",
+      "sha256": "75b86648c70112e153ed9c56107a04b2f83419d71d4b0e65453c29bfc381e500"
+    },
+    {
+      "bytes": 715,
+      "path": "results/convergence/p1_margin400/port_information.json",
+      "sha256": "a9210ee492b91c54a0703efb5ab983bc14f12a53b942fe307716f220f8308665"
+    },
+    {
+      "bytes": 2372,
+      "path": "results/convergence/p1_margin400/run_meta.json",
+      "sha256": "601fab062b14adc6c747198b0f49ec6409cab3bc126dfef1be3dafa3bee5c17c"
+    },
+    {
+      "bytes": 71543,
+      "path": "results/convergence/p1_mesh0p5.s2p",
+      "sha256": "b35286d8b9d7983cc99a48852c0c3f753cc449ed1e2ed6a92a8665769cf6dab3"
+    },
+    {
+      "bytes": 715,
+      "path": "results/convergence/p1_mesh0p5/port_information.json",
+      "sha256": "a9210ee492b91c54a0703efb5ab983bc14f12a53b942fe307716f220f8308665"
+    },
+    {
+      "bytes": 2370,
+      "path": "results/convergence/p1_mesh0p5/run_meta.json",
+      "sha256": "6a54c19d67c3d8b20b4ef7a79d0b51c252e8ddc36ad588ac66783ee470b3da9d"
+    },
+    {
+      "bytes": 71543,
+      "path": "results/inductor_p1.s2p",
+      "sha256": "0b1aa0343026b9b8f07e35f123197095b01ff238a0516297c91a5407738d56a8"
+    },
+    {
+      "bytes": 715,
+      "path": "results/inductor_p1/port_information.json",
+      "sha256": "a9210ee492b91c54a0703efb5ab983bc14f12a53b942fe307716f220f8308665"
+    },
+    {
+      "bytes": 2359,
+      "path": "results/inductor_p1/run_meta.json",
+      "sha256": "d9c30ff3580b884d637b059c53e738b1ff41747128cdabd1ff455a91785c2b7c"
+    },
+    {
+      "bytes": 1942,
+      "path": "results/p1_compare.json",
+      "sha256": "36aa84f4a02bdad9b278b60116ab5e25890b6a708b4f04a55429f9cf7e76506e"
+    },
+    {
+      "bytes": 72838,
+      "path": "results/p1_deembedded.s2p",
+      "sha256": "92a937169f5e3c7358cf74f350dba849cd5de4610cf4ea18f87489049f317e56"
+    },
+    {
+      "bytes": 38517,
+      "path": "results/p1_lq.csv",
+      "sha256": "721c51c5946b1976b008519a6660791297b784afd93a70c6a0223bcd71d1effb"
+    },
+    {
+      "bytes": 10163,
+      "path": "results/p1_metrics.json",
+      "sha256": "be5a9aa31999bbd78973eed18d2a32233399dbb4af7f584e18f53daa52b4ee3f"
+    },
+    {
+      "bytes": 154,
+      "path": "run_log/compare.txt",
+      "sha256": "13ab586f9d42ba23e975d6d12a8141dbd2c7aa9dc3b0e2bf493de32e42beecd2"
+    },
+    {
+      "bytes": 8219,
+      "path": "run_log/em_conv_p1_margin400.txt",
+      "sha256": "d6316e927215b450bc0d728bf5c23cfa04a3c25a3948884db293a5e3ef415e73"
+    },
+    {
+      "bytes": 15023,
+      "path": "run_log/em_conv_p1_mesh0p5.txt",
+      "sha256": "859c7004f2699b6123e4c359aa62a197981d6c25b4ef3ec1f450501c532ac63c"
+    },
+    {
+      "bytes": 8176,
+      "path": "run_log/em_p1.txt",
+      "sha256": "6a6164d4a6359099daf42cfd0cc81e182c7c3c2285bf95800c2c7b93936240d2"
+    },
+    {
+      "bytes": 24,
+      "path": "run_log/fit.txt",
+      "sha256": "8c34ffdfa2a80e592174c683af205edf1b22b46d4a82a5200dfce8f471dfffac"
+    },
+    {
+      "bytes": 0,
+      "path": "run_log/geometry_overlay.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1502,
+      "path": "run_log/geometry_p1.txt",
+      "sha256": "aeb74fd6da001cbe33e808e17e4c4d043bbad1fab95170a7d8136f2544328401"
+    },
+    {
+      "bytes": 127,
+      "path": "run_log/geometry_xor.txt",
+      "sha256": "94ce7b53d72cf7a62975c03c8019ad2598dbd495998c3e950cd7b17386ac03e2"
+    },
+    {
+      "bytes": 240,
+      "path": "run_log/postprocess.txt",
+      "sha256": "12a46685aad772b8eaa3445db2aa8202f03c95549ec69dd1d58b4012e1e2de7a"
+    },
+    {
+      "bytes": 725,
+      "path": "settings.json",
+      "sha256": "51d3fe571ec33140c963bfec2f868994035398c831ee15039a1728f80ffa0669"
+    }
+  ],
+  "run_id": "20261230-154836-d60bb8f",
+  "schema": "passive-p1-solver-artifacts/1",
+  "stages": [
+    "geometry",
+    "em",
+    "convergence",
+    "post",
+    "fit",
+    "compare"
+  ],
+  "status": "QUALIFIED"
+}

@@ -91,8 +91,9 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
   (no intrinsic device noise in `.tran`). Pumped-admittance and
   conversion-matrix interface probes are method feasibility only.
 - **Passives** (`sim/passive-p1`): analysis chain and synthetic controls pass.
-  The recorded EM outcome is `CAPABILITY_UNAVAILABLE` because the runner
-  lacked openEMS.
+  The real openEMS campaign (#110, record `20261230-154836-d60bb8f`) is
+  `QUALIFIED` for p1 only, 17.7-21.2 GHz, nominal stackup; Q moves up to 8.2 %
+  with mesh refinement (limit 10 %). DR-0005 is not yet superseded.
   `sim/lna-passive-study` (#340) sized four candidate resistor and capacitor
   sets from the PDK models and re-simulated each against a same-deck
   ideal-passive control, with ideal inductors and no spec-row claim; it is the
@@ -116,22 +117,11 @@ Evidence on `main` (all append-only records under `sim/*/records/`):
 
 ## Now
 
-Every open issue carries `loom:blocked` as of 2026-12-21. The two priorities
-below govern the LNA passives. The PCell work (#341) and the Auditor runtime
-check (#38) have independent prerequisites listed under **Blocked and waiting**.
+The priority below governs the LNA passives. The p1 EM campaign that was listed
+first has run (#110). The PCell work (#341) and the Auditor runtime check (#38)
+have independent prerequisites listed under **Blocked and waiting**.
 
-1. **Run the p1 EM campaign on Spot once the image is ready.** The operator
-   selected a Spot repo-script job on 2026-12-06. On December 7,
-   [#110](https://github.com/2AMLogic/sg13g2-sat-rx/issues/110) was parked on
-   [2AMLogic/2am#8027](https://github.com/2AMLogic/2am/issues/8027#issuecomment-7482556078).
-   Submit the campaign after the operator publishes the heavy AMI and records
-   a passing cold openEMS bootstrap and cavity smoke test on that image.
-   Commit the outputs, job envelope and spend. To complete #110, append the
-   real-solve outcome, whatever its status, to `sim/passive-p1/records/` with
-   its schema-2 frozen solver package. Independently reproduce the published
-   metrics and comparison from that package. The earlier
-   `CAPABILITY_UNAVAILABLE` record stays in place.
-2. **Choose the stage-1 passive set** (operator call, see Open direction
+1. **Choose the stage-1 passive set** (operator call, see Open direction
    questions). [DR-0011](../spec/decision-records/0011-lna-stage1-passive-realization.md)
    is ratified but selects nothing; it prefers `rppd` for the bias ladder and
    `Rd`, `rsil` for `Rer` and `Re1`, `cmim` for `Cm`, the shunt and a two-plate
@@ -144,11 +134,11 @@ check (#38) have independent prerequisites listed under **Blocked and waiting**.
   re-characterize.** DR-0011 states that adopting a set replaces the generic
   devices, needs body connections for three-terminal parts, and that the
   changed schematic requires fresh characterization; rows 2-6 keep their
-  `placeholder_circuit` disposition until then. Gated on Now 2.
+  `placeholder_circuit` disposition until then. Gated on Now 1.
 - **Stage-1 layout with DRC, LVS and ERC supply evidence (T1 items 2, 3, 4,
   11).** The realizability study (#198) and the runset-engine `match` (#342)
   are the starting point. Gated on the adopted set; the inductors additionally
-  wait on #110.
+  wait on a passive-family decision (DR-0005).
 - **Post-layout re-simulation (T1 item 7)** and the **AREA / AREA-EFF rows
   (19, 20)** via `klt economy`. Unblocked by the layout.
 
@@ -157,7 +147,8 @@ check (#38) have independent prerequisites listed under **Blocked and waiting**.
 - **Second LNA stage.** Row 2 assumes two stages. *First:* does the chosen
   first-stage core leave gain and power budget (rows 2, 18) for it?
 - **Real matching passives and band ratification (row 1, DR-0001).** *First:*
-  does the p1 inductor qualify in EM at the draft band (#110, DR-0005)?
+  p1 qualified in EM at the draft band (#110); which passive family is chosen,
+  with what process/temperature spread and on which ratified band (DR-0005)?
 - **A mixer design source.** *First:* which LO-drive path survives (DR-0008),
   given no candidate has an acceptable drive at the declared sizings?
 - **Mixer noise figure (rows 10, 12).** *First:* can a conversion-matrix
@@ -170,8 +161,7 @@ check (#38) have independent prerequisites listed under **Blocked and waiting**.
 
 | What | Waiting on |
 |---|---|
-| #110 p1 EM campaign | [2AMLogic/2am#8027](https://github.com/2AMLogic/2am/issues/8027) is open. Submit the Spot job after the operator publishes the heavy AMI and records a passing openEMS bootstrap and cavity smoke test on it. |
-| Stage-1 layout — the T1 item 2/3/4/11 gate | the operator's choice among the DR-0011 candidate sets (sized in `layout/lna_stage1/passive_sizing.json`, compared in `sim/lna-passive-study`); the inductor half is deferred to #110 / DR-0005 |
+| Stage-1 layout — the T1 item 2/3/4/11 gate | the operator's choice among the DR-0011 candidate sets (sized in `layout/lna_stage1/passive_sizing.json`, compared in `sim/lna-passive-study`); the inductor half is deferred to DR-0005 |
 | #341 draw `Xq1`/`Xq2` as the designed `npn13G2 Nx=8` | a PDK tree with a populated PCell shim on the workers (`klt pdk find` reporting `pcell_shim: present`); the issue names the upstream tracker. Independent of the passive choice, and non-claiming |
 | DR-0001, 0004, 0006, 0007, 0008, 0009, 0010 | two-key ratification; no key has been turned on any of them |
 | DR-0008 validation plan | separate authorization of simulation spend, which the record does not grant |
@@ -192,8 +182,9 @@ check (#38) have independent prerequisites listed under **Blocked and waiting**.
    particular is the input DC block the 2 pF on-chip capacitor with a re-match
    (option b) or an off-chip block (option c)?
 2. Should the resistor and capacitor set be adopted in the schematic and
-   re-characterized now with ideal inductors, or should that wait for the
-   p1 EM result (#110) so the stage is re-characterized once?
+   re-characterized now with ideal inductors, or should that wait for an
+   inductor decision (DR-0005; #110 qualified only the p1 geometry) so the
+   stage is re-characterized once?
 3. Is the DR-0008 validation plan authorized to spend simulation time, so the
    mixer LO-drive question can move while the LNA layout is gated?
 4. Seven decision records (0001, 0004, 0006-0010) are proposed with no key

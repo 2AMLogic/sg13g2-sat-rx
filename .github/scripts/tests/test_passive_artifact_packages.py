@@ -320,13 +320,19 @@ class MakeRecordEndToEnd(FormatBase):
                                "--detail", "openEMS not found on PATH", "--stages", "geometry em",
                                "--commands", "fixture", *extra], capture_output=True, text=True)
 
+    def packages(self) -> set[Path]:
+        """Package directories now present (the copied tree may hold committed ones)."""
+        root = self.passive / "solver-artifacts"
+        return set(root.iterdir()) if root.is_dir() else set()
+
     def test_unavailable_record_publishes_checkable_package(self):
         wd = Path(self._tmp.name) / "wd"
         (wd / "run_log").mkdir(parents=True)
         (wd / "run_log" / "geometry_p1.txt").write_text("diagnostic\n")
+        committed = self.packages()
         r = self.run_make_record(wd, "--solver-settings", '{"EM_THREADS": "2"}')
         self.assertEqual(r.returncode, 0, r.stderr)
-        pkgs = sorted((self.passive / "solver-artifacts").iterdir())
+        pkgs = sorted(self.packages() - committed)
         self.assertEqual(len(pkgs), 1)
         man = json.loads((pkgs[0] / "manifest.json").read_text())
         self.assertEqual({e["path"] for e in man["files"]}, {"run_log/geometry_p1.txt", "settings.json"})
@@ -337,6 +343,7 @@ class MakeRecordEndToEnd(FormatBase):
         wd = Path(self._tmp.name) / "wd"
         wd.mkdir()
         before = sorted(p.name for p in (self.passive / "records").iterdir())
+        committed = self.packages()
         (wd / "results").mkdir()
         (wd / "results" / "p1_metrics.json").write_text(json.dumps({"band": [], "convergence": {
             k: {"invalid_denominator": True, "within_budget": False} for k in ("mesh_1p0_vs_0p5", "margin_200_vs_400")},
@@ -347,7 +354,7 @@ class MakeRecordEndToEnd(FormatBase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("REFUSED", r.stderr)
         self.assertEqual(sorted(p.name for p in (self.passive / "records").iterdir()), before)
-        self.assertFalse((self.passive / "solver-artifacts").exists() and any((self.passive / "solver-artifacts").iterdir()))
+        self.assertEqual(self.packages(), committed)
 
 
 class HistoryPackages(unittest.TestCase):

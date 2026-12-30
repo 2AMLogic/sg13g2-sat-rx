@@ -1,0 +1,27 @@
+{
+  "commands": "EM_STAGES=\"geometry em convergence post fit compare\" FIT_PYTHON=/var/tmp/p1-campaign/prefix/venv/bin/python OPENEMS_PYTHON=/var/tmp/p1-campaign/prefix/venv/bin/python sim/passive-p1/run_extraction.sh",
+  "failed_command": "",
+  "has_compare": true,
+  "run_id": "20261230-154836-d60bb8f",
+  "schema": "passive-p1-solver-artifacts/1",
+  "solver_settings": {
+    "EM_CPW": "20",
+    "EM_ENERGY": "-50",
+    "EM_FSTOP": "30e9",
+    "EM_NUMFREQ": "601",
+    "EM_THREADS": "8",
+    "base_cell_um": 1.0,
+    "base_margin_um": 200,
+    "big_margin_um": 400,
+    "fine_cell_um": 0.5
+  },
+  "stages": [
+    "geometry",
+    "em",
+    "convergence",
+    "post",
+    "fit",
+    "compare"
+  ],
+  "status": "QUALIFIED"
+}

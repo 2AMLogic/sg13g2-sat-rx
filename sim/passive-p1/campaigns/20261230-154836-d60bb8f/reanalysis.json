@@ -1,0 +1,66 @@
+{
+  "dry_run": false,
+  "equals_frozen_json": {
+    "results/p1_compare.json": true,
+    "results/p1_metrics.json": true
+  },
+  "kind": "passive-p1 reanalysis (NOT a campaign record)",
+  "manifest_sha256": "85dbf7dc79a54516bbd15278f0bc4ed7ae05580cbbd4f73f7271bc35528d375b",
+  "note": "Integrity of the package was verified before the run. Equality with the frozen JSON is a reproducibility observation only; it does not qualify or disqualify the original record, which is unchanged.",
+  "original_status": "QUALIFIED",
+  "package": "sim/passive-p1/solver-artifacts/20261230-154836-d60bb8f",
+  "package_integrity": "ok",
+  "produced_sha256": {
+    "fit/p1_fit_candidate.spice": "21fa39ccea60a78bfbcc43b854911fedc47d32d2c5696fb74f51d22e0e5e83d5",
+    "fit/p1_fit_parameters.json": "c5b41e6c0d50ac75ee1df10f28b8ec44e0385d25a89d2dfb7d60e983133be3d6",
+    "results/p1_compare.json": "36aa84f4a02bdad9b278b60116ab5e25890b6a708b4f04a55429f9cf7e76506e",
+    "results/p1_deembedded.s2p": "92a937169f5e3c7358cf74f350dba849cd5de4610cf4ea18f87489049f317e56",
+    "results/p1_lq.csv": "721c51c5946b1976b008519a6660791297b784afd93a70c6a0223bcd71d1effb",
+    "results/p1_metrics.json": "be5a9aa31999bbd78973eed18d2a32233399dbb4af7f584e18f53daa52b4ee3f"
+  },
+  "run_id": "20261230-154836-d60bb8f",
+  "runs": [
+    {
+      "exit": 0,
+      "script": "postprocess_p1.py",
+      "stderr_tail": [],
+      "stdout_tail": [
+        "21.20 GHz  Zse=0.9411+11.94j ohm  L=89.67 pH  Q=12.69226932180716",
+        "mesh budget:   WITHIN",
+        "margin budget: WITHIN"
+      ],
+      "step": "post"
+    },
+    {
+      "exit": 0,
+      "script": "fit_p1.py",
+      "stderr_tail": [],
+      "stdout_tail": [
+        "fit ok over 0.3..30 GHz"
+      ],
+      "step": "fit"
+    },
+    {
+      "exit": 0,
+      "script": "compare_p1.py",
+      "stderr_tail": [],
+      "stdout_tail": [
+        "19.45 GHz |Zfit-ZEM|/|ZEM| = 0.113 %",
+        "21.20 GHz |Zfit-ZEM|/|ZEM| = 0.108 %",
+        "band RMS 0.112 % max 0.113 %  -> within 5%"
+      ],
+      "step": "compare"
+    }
+  ],
+  "staged_inputs": [
+    "results/inductor_p1.s2p",
+    "results/inductor_p1/port_information.json",
+    "results/inductor_p1/run_meta.json",
+    "results/convergence/p1_mesh0p5.s2p",
+    "results/convergence/p1_mesh0p5/port_information.json",
+    "results/convergence/p1_mesh0p5/run_meta.json",
+    "results/convergence/p1_margin400.s2p",
+    "results/convergence/p1_margin400/port_information.json",
+    "results/convergence/p1_margin400/run_meta.json"
+  ]
+}

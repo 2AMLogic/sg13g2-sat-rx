@@ -1,0 +1,40 @@
+{
+ "kind": "repo-script",
+ "repo": "2AMLogic/sg13g2-sat-rx",
+ "commit": "d60bb8f976c899148d4b468cbc62f7d8bef988c2",
+ "script": "sim/passive-p1/runner/spot_campaign.py",
+ "shard": "s00",
+ "exit_code": 0,
+ "requirements_exit_code": 0,
+ "started_at": "2026-12-30T15:25:08Z",
+ "wall_seconds": 1409,
+ "instance_type": "m6i.4xlarge",
+ "image_id": "ami-0b9d55da80622d603",
+ "retry_count": 0,
+ "input_sha256": {
+  "source_tarball": "bdbc1e5251d3b82dcc499828db4b284dee74ae60056278551c1d6c1bfb4ce179",
+  "runner": "7027b3e7a749a0696d93af678f4cc78adaf5d430e6a8f7e4fcd203b95367694b"
+ },
+ "yosys": {
+  "requested": null,
+  "version": "Yosys 0.68+ (git sha1 a5af9d690, Release, GNU /usr/bin/c++ 13.3.0) [github.com/The-OpenROAD-Project/yosys at HEAD]",
+  "path": "/usr/local/bin/yosys",
+  "abc_path": "/usr/local/bin/yosys-abc",
+  "match": null
+ },
+ "outputs": {
+  "found": [
+   "campaign-out"
+  ],
+  "missing": [],
+  "provenance": {
+   "campaign-out": {
+    "status": "new",
+    "input_sha256": null,
+    "sha256": "00a1498570420f89698fd8a735d9d6193adad6805a25f51852f4e11227ffb813"
+   }
+  }
+ },
+ "expected_pin_digest": "a73cbede0577cca195e7d053467893d886e2bb1876d92d15bb1c612436f7f198",
+ "image_pin_digest": "a73cbede0577cca195e7d053467893d886e2bb1876d92d15bb1c612436f7f198"
+}
