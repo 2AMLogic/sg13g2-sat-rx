@@ -1,0 +1,210 @@
+{
+  "binaries": {
+    "ngspice": {
+      "path": "/var/tmp/p1-campaign/prefix/ngspice/bin/ngspice",
+      "sha256": "fb9e986d32e265e78744202869e5813b0c3366c3aa779481b5d89d7e2029c905"
+    },
+    "openEMS": {
+      "path": "/var/tmp/p1-campaign/prefix/openems/bin/openEMS",
+      "sha256": "5dad552e4248a16a1b036fb838ab3c277449cacd6b4c2f1081e3be322438e106"
+    }
+  },
+  "build_peak_tree_rss_mb": 768.3,
+  "build_phases": [
+    {
+      "command": [
+        "bash",
+        "-c",
+        "\n  set -euo pipefail\n  python3 -m venv \"$1/venv\"\n  \"$1/venv/bin/python\" -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: -r \"$2/requirements-lock.txt\"\n  # gdspy publishes only an sdist: build it against the already-pinned numpy/setuptools (no build isolation, still hash-checked)\n  \"$1/venv/bin/python\" -m pip install --quiet --disable-pip-version-check --require-hashes --no-build-isolation --no-deps --no-binary=gdspy -r \"$2/requirements-sdist-lock.txt\"\n",
+        "_",
+        "/var/tmp/p1-campaign/prefix",
+        "/var/tmp/p1-campaign/src/sim/passive-p1/runner"
+      ],
+      "exit_status": 0,
+      "largest_child_maxrss_mb": 251.0,
+      "note": "peak_tree_rss is sampled; a sub-poll-interval spike can be missed, largest_child_maxrss is exact for the biggest single process",
+      "peak_tree_rss_mb": 348.3,
+      "phase": "venv",
+      "poll_s": 0.25,
+      "rss_limit_mb": null,
+      "timeout_s": 1800.0,
+      "verdict": "completed",
+      "wall_s": 32.773
+    },
+    {
+      "command": [
+        "bash",
+        "-c",
+        "\n  set -euo pipefail\n  source \"$2/LOCK.env\"\n  git init -q \"$1\"; git -C \"$1\" remote add origin \"$OPENEMS_PROJECT_REPO\" 2>/dev/null || git -C \"$1\" remote set-url origin \"$OPENEMS_PROJECT_REPO\"\n  git -C \"$1\" fetch -q --depth 1 origin \"$OPENEMS_PROJECT_COMMIT\" && git -C \"$1\" checkout -q FETCH_HEAD\n  test \"$(git -C \"$1\" rev-parse HEAD)\" = \"$OPENEMS_PROJECT_COMMIT\"\n  git -C \"$1\" submodule update --init --depth 1 fparser CSXCAD openEMS\n  chk() { got=\"$(git -C \"$1/$2\" rev-parse HEAD)\"; [ \"$got\" = \"$3\" ] || { echo \"submodule $2: got $got want $3\" >&2; exit 1; }; }\n  chk \"$1\" fparser \"$OPENEMS_SUBMODULE_FPARSER\"\n  chk \"$1\" CSXCAD \"$OPENEMS_SUBMODULE_CSXCAD\"\n  chk \"$1\" openEMS \"$OPENEMS_SUBMODULE_OPENEMS\"\n",
+        "_",
+        "/var/tmp/p1-campaign/prefix/src/openEMS-Project",
+        "/var/tmp/p1-campaign/src/sim/passive-p1/runner"
+      ],
+      "exit_status": 0,
+      "largest_child_maxrss_mb": 22.1,
+      "note": "peak_tree_rss is sampled; a sub-poll-interval spike can be missed, largest_child_maxrss is exact for the biggest single process",
+      "peak_tree_rss_mb": 47.6,
+      "phase": "openems-fetch",
+      "poll_s": 0.25,
+      "rss_limit_mb": null,
+      "timeout_s": 1767.0,
+      "verdict": "completed",
+      "wall_s": 2.321
+    },
+    {
+      "command": [
+        "bash",
+        "-c",
+        "\n  set -euo pipefail\n  source \"$2/venv/bin/activate\"\n  cd \"$1\"\n  ./update_openEMS.sh \"$2/openems\" --python --disable-GUI --njobs=\"$3\" --skip-dep-check \\\n      --python-venv-mode=auto --python-use-network=disable\n",
+        "_",
+        "/var/tmp/p1-campaign/prefix/src/openEMS-Project",
+        "/var/tmp/p1-campaign/prefix",
+        "2"
+      ],
+      "exit_status": 0,
+      "largest_child_maxrss_mb": 610.6,
+      "note": "peak_tree_rss is sampled; a sub-poll-interval spike can be missed, largest_child_maxrss is exact for the biggest single process",
+      "peak_tree_rss_mb": 768.3,
+      "phase": "openems-build",
+      "poll_s": 0.25,
+      "rss_limit_mb": null,
+      "timeout_s": 1765.0,
+      "verdict": "completed",
+      "wall_s": 173.476
+    },
+    {
+      "command": [
+        "bash",
+        "-c",
+        "\n  set -euo pipefail\n  source \"$3/LOCK.env\"; source \"$2/venv/bin/activate\"\n  git init -q \"$1\"; git -C \"$1\" remote add origin \"$GDS2OPENEMS_REPO\" 2>/dev/null || git -C \"$1\" remote set-url origin \"$GDS2OPENEMS_REPO\"\n  git -C \"$1\" fetch -q --depth 1 origin \"$GDS2OPENEMS_COMMIT\" && git -C \"$1\" checkout -q FETCH_HEAD\n  test \"$(git -C \"$1\" rev-parse HEAD)\" = \"$GDS2OPENEMS_COMMIT\"\n  python -m pip install --quiet --disable-pip-version-check --no-deps --no-build-isolation \"$1\"\n",
+        "_",
+        "/var/tmp/p1-campaign/prefix/src/openems_ihp_sg13g2",
+        "/var/tmp/p1-campaign/prefix",
+        "/var/tmp/p1-campaign/src/sim/passive-p1/runner"
+      ],
+      "exit_status": 0,
+      "largest_child_maxrss_mb": 53.5,
+      "note": "peak_tree_rss is sampled; a sub-poll-interval spike can be missed, largest_child_maxrss is exact for the biggest single process",
+      "peak_tree_rss_mb": 72.0,
+      "phase": "gds2openems",
+      "poll_s": 0.25,
+      "rss_limit_mb": null,
+      "timeout_s": 1591.0,
+      "verdict": "completed",
+      "wall_s": 1.324
+    },
+    {
+      "command": [
+        "/var/tmp/p1-campaign/src/sim/passive-p1/runner/build_ngspice.sh",
+        "/var/tmp/p1-campaign/prefix",
+        "2"
+      ],
+      "exit_status": 0,
+      "largest_child_maxrss_mb": 199.1,
+      "note": "peak_tree_rss is sampled; a sub-poll-interval spike can be missed, largest_child_maxrss is exact for the biggest single process",
+      "peak_tree_rss_mb": 315.9,
+      "phase": "ngspice",
+      "poll_s": 0.25,
+      "rss_limit_mb": null,
+      "timeout_s": 1590.0,
+      "verdict": "completed",
+      "wall_s": 174.288
+    },
+    {
+      "command": [
+        "bash",
+        "-c",
+        "\n    set -euo pipefail\n    source \"$2/LOCK.env\"\n    d=\"$1/pdk/IHP-Open-PDK\"; mkdir -p \"$d\" && cd \"$d\"\n    git init -q .; git remote add origin \"$IHP_PDK_REPO\" 2>/dev/null || git remote set-url origin \"$IHP_PDK_REPO\"\n    git sparse-checkout init --cone && git sparse-checkout set $IHP_PDK_SPARSE\n    git fetch -q --depth 1 --filter=blob:none origin \"$IHP_PDK_COMMIT\"\n    git checkout -q FETCH_HEAD\n    test \"$(git rev-parse HEAD)\" = \"$IHP_PDK_COMMIT\"\n  ",
+        "_",
+        "/var/tmp/p1-campaign/prefix",
+        "/var/tmp/p1-campaign/src/sim/passive-p1/runner"
+      ],
+      "exit_status": 0,
+      "largest_child_maxrss_mb": 102.3,
+      "note": "peak_tree_rss is sampled; a sub-poll-interval spike can be missed, largest_child_maxrss is exact for the biggest single process",
+      "peak_tree_rss_mb": 73.3,
+      "phase": "pdk",
+      "poll_s": 0.25,
+      "rss_limit_mb": null,
+      "timeout_s": 1416.0,
+      "verdict": "completed",
+      "wall_s": 3.053
+    }
+  ],
+  "build_total_wall_s": 388.0,
+  "generated_by": "sim/passive-p1/runner/make_provenance.py",
+  "limits_declared": {
+    "RUNNER_BUILD_JOBS": "2",
+    "RUNNER_BUILD_TIMEOUT_S": "1800",
+    "RUNNER_DISK_MAX_PREFIX_GB": "3",
+    "RUNNER_DISK_MIN_FREE_GB": "6",
+    "RUNNER_SMOKE_RSS_MAX_MB": "1024",
+    "RUNNER_SMOKE_TIMEOUT_S": "60",
+    "RUNNER_THREADS": "2"
+  },
+  "lock": {
+    "GDS2OPENEMS_COMMIT": "b67d46a29405c4e0396716a627395ed92000455b",
+    "GDS2OPENEMS_REPO": "https://github.com/VolkerMuehlhaus/openems_ihp_sg13g2.git",
+    "IHP_PDK_COMMIT": "5cccb161f7492697cfa52eb14dc03beb00bdca9e",
+    "IHP_PDK_REPO": "https://github.com/IHP-GmbH/IHP-Open-PDK.git",
+    "IHP_PDK_SPARSE": "ihp-sg13g2/libs.tech/klayout ihp-sg13g2/libs.tech/ngspice/models",
+    "KLAYOUT_MIN_VERSION": "0.28",
+    "NGSPICE_CONFIGURE_FLAGS": "--disable-debug --without-x",
+    "NGSPICE_SHA256": "a0d1699af1940b06649276dcd6ff5a566c8c0cad01b2f7b5e99dedbb4d64c19b",
+    "NGSPICE_URL": "https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/old-releases/46/ngspice-46.tar.gz",
+    "OPENEMS_PROJECT_COMMIT": "ea3c012c688c9110973b2fdbf77b7b8aa09a099b",
+    "OPENEMS_PROJECT_REPO": "https://github.com/thliebig/openEMS-Project.git",
+    "OPENEMS_SUBMODULE_CSXCAD": "0458ee11ad711909cb32390b195079c3cff0606e",
+    "OPENEMS_SUBMODULE_FPARSER": "4b9c845b449b520c4b8c5f23c74cd04820084f81",
+    "OPENEMS_SUBMODULE_OPENEMS": "8f480d04e0e17a780df28e0ac12e2086be041f9e",
+    "SYSTEM_PACKAGES": "build-essential cmake git pkg-config python3-dev python3-venv cython3 libhdf5-dev libvtk9-dev libboost-all-dev libcgal-dev libtinyxml-dev bison flex libreadline-dev klayout curl"
+  },
+  "lock_env_sha256": "9241a05c9fdc37caac053df56ae175c763da423287341f61a52bb92b3bee3d94",
+  "ngspice_tarball_sha256": "a0d1699af1940b06649276dcd6ff5a566c8c0cad01b2f7b5e99dedbb4d64c19b",
+  "prefix": "/var/tmp/p1-campaign/prefix",
+  "prefix_size_kib": 712088,
+  "requirements_lock_sha256": "b79310e6f7a3415b3a78b21b2772930afde30034c8bd6ae66d185d4a640cea17",
+  "resolved_commits": {
+    "CSXCAD": "0458ee11ad711909cb32390b195079c3cff0606e",
+    "IHP-Open-PDK": "5cccb161f7492697cfa52eb14dc03beb00bdca9e",
+    "fparser": "4b9c845b449b520c4b8c5f23c74cd04820084f81",
+    "gds2openEMS": "b67d46a29405c4e0396716a627395ed92000455b",
+    "openEMS": "8f480d04e0e17a780df28e0ac12e2086be041f9e",
+    "openEMS-Project": "ea3c012c688c9110973b2fdbf77b7b8aa09a099b"
+  },
+  "schema": 1,
+  "system_klayout_note": "headless KLayout is the system binary on PATH; it is not built or pinned by the runner",
+  "versions": {
+    "cmake": "cmake version 3.28.3",
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "klayout": "KLayout 0.30.12",
+    "ngspice": "** ngspice-46 : Circuit level simulation program",
+    "openEMS": "openEMS 64bit -- version 8f480d0",
+    "os": "Linux 7.0.0-1021-aws",
+    "pip_freeze": [
+      "contourpy==1.4.0",
+      "CSXCAD @ file:///var/tmp/p1-campaign/prefix/src/openEMS-Project/CSXCAD/python",
+      "cycler==0.12.1",
+      "Cython==3.3.0",
+      "fonttools==4.66.1",
+      "gds2openEMS @ file:///var/tmp/p1-campaign/prefix/src/openems_ihp_sg13g2",
+      "gdspy==1.6.13",
+      "h5py==3.16.0",
+      "kiwisolver==1.5.1",
+      "matplotlib==3.11.2",
+      "numpy==2.5.3",
+      "openEMS @ file:///var/tmp/p1-campaign/prefix/src/openEMS-Project/openEMS/python",
+      "packaging==26.3",
+      "pillow==13.0.0",
+      "pip==24.0",
+      "pyparsing==3.3.3",
+      "python-dateutil==2.9.0.post0",
+      "scipy==1.18.1",
+      "setuptools==84.1.0",
+      "shapely==2.2.0",
+      "six==1.17.0",
+      "wheel==0.48.0"
+    ],
+    "python": "3.12.3"
+  }
+}

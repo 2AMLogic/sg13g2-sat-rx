@@ -1,0 +1,129 @@
+openEMS - fixed number of threads: 8
+ ---------------------------------------------------------------------- 
+ | openEMS 64bit -- version 8f480d0
+ | (C) 2010-2026 Thorsten Liebig <thorsten.liebig@gmx.de>  GPL license
+ ---------------------------------------------------------------------- 
+	Used external libraries:
+		CSXCAD -- Version: 0458ee1
+		hdf5   -- Version: 1.10.10
+		          compiled against: HDF5 library version: 1.10.10
+		tinyxml -- compiled against: 2.6.2
+		fparser
+		boost  -- compiled against: 1_83
+		vtk -- Version: 9.1.0
+		       compiled against: 9.1.0
+
+Create FDTD operator (compressed SSE + multi-threading)
+FDTD simulation size: 90x99x28 --> 249480 FDTD cells 
+FDTD timestep is: 1.68035e-15 s; Nyquist rate: 9918 timesteps @3.00018e+10 Hz
+openEMS::SetupFDTD: Warning, the timestep seems to be very small --> long simulation. Check your mesh!?
+Excitation signal length is: 113659 timesteps (1.90986e-10s)
+Max. number of timesteps: 1000000000 ( --> 8798.25 * Excitation signal length)
+Create FDTD engine (compressed SSE + multi-threading)
+Running FDTD engine... this may take a while... grab a cup of coffee?!?
+[@        5s] Timestep:         7437 || Speed:  361.3 MC/s (6.905e-04 s/TS) || Energy: ~8.41e-26 (- 0.00dB)
+[@       10s] Timestep:        14874 || Speed:  377.8 MC/s (6.604e-04 s/TS) || Energy: ~6.66e-22 (- 0.00dB)
+[@       14s] Timestep:        22311 || Speed:  379.6 MC/s (6.572e-04 s/TS) || Energy: ~1.13e-20 (- 0.00dB)
+[@       19s] Timestep:        29748 || Speed:  381.5 MC/s (6.539e-04 s/TS) || Energy: ~3.01e-20 (- 0.00dB)
+[@       24s] Timestep:        37185 || Speed:  371.2 MC/s (6.721e-04 s/TS) || Energy: ~1.98e-18 (- 0.00dB)
+[@       29s] Timestep:        44622 || Speed:  370.9 MC/s (6.726e-04 s/TS) || Energy: ~1.56e-18 (- 1.04dB)
+[@       34s] Timestep:        52059 || Speed:  359.6 MC/s (6.937e-04 s/TS) || Energy: ~7.12e-18 (- 0.00dB)
+[@       39s] Timestep:        59496 || Speed:  368.5 MC/s (6.770e-04 s/TS) || Energy: ~1.69e-17 (- 0.49dB)
+[@       44s] Timestep:        66933 || Speed:  377.7 MC/s (6.605e-04 s/TS) || Energy: ~3.22e-19 (-17.71dB)
+[@       49s] Timestep:        74370 || Speed:  372.4 MC/s (6.698e-04 s/TS) || Energy: ~2.98e-18 (- 8.04dB)
+[@       54s] Timestep:        81807 || Speed:  388.9 MC/s (6.416e-04 s/TS) || Energy: ~3.99e-19 (-16.77dB)
+[@       59s] Timestep:        89244 || Speed:  378.1 MC/s (6.598e-04 s/TS) || Energy: ~1.23e-20 (-31.89dB)
+[@     1m04s] Timestep:        96681 || Speed:  393.0 MC/s (6.347e-04 s/TS) || Energy: ~5.20e-21 (-35.62dB)
+[@     1m09s] Timestep:       104118 || Speed:  392.2 MC/s (6.360e-04 s/TS) || Energy: ~9.61e-22 (-42.95dB)
+[@     1m14s] Timestep:       111555 || Speed:  362.4 MC/s (6.885e-04 s/TS) || Energy: ~6.83e-22 (-44.43dB)
+[@     1m19s] Timestep:       118992 || Speed:  356.9 MC/s (6.990e-04 s/TS) || Energy: ~5.32e-22 (-45.52dB)
+[@     1m24s] Timestep:       126429 || Speed:  365.2 MC/s (6.831e-04 s/TS) || Energy: ~4.12e-22 (-46.63dB)
+[@     1m29s] Timestep:       133866 || Speed:  375.2 MC/s (6.650e-04 s/TS) || Energy: ~3.20e-22 (-47.72dB)
+[@     1m34s] Timestep:       141303 || Speed:  389.4 MC/s (6.406e-04 s/TS) || Energy: ~2.49e-22 (-48.81dB)
+[@     1m39s] Timestep:       148740 || Speed:  361.7 MC/s (6.897e-04 s/TS) || Energy: ~1.94e-22 (-49.90dB)
+[@     1m44s] Timestep:       156177 || Speed:  373.5 MC/s (6.680e-04 s/TS) || Energy: ~1.51e-22 (-50.98dB)
+Time for 156177 iterations with 249480.00 cells : 104.22 sec
+Speed: 373.85 MCells/s 
+openEMS - fixed number of threads: 8
+ ---------------------------------------------------------------------- 
+ | openEMS 64bit -- version 8f480d0
+ | (C) 2010-2026 Thorsten Liebig <thorsten.liebig@gmx.de>  GPL license
+ ---------------------------------------------------------------------- 
+	Used external libraries:
+		CSXCAD -- Version: 0458ee1
+		hdf5   -- Version: 1.10.10
+		          compiled against: HDF5 library version: 1.10.10
+		tinyxml -- compiled against: 2.6.2
+		fparser
+		boost  -- compiled against: 1_83
+		vtk -- Version: 9.1.0
+		       compiled against: 9.1.0
+
+Create FDTD operator (compressed SSE + multi-threading)
+FDTD simulation size: 90x99x28 --> 249480.00 FDTD cells 
+FDTD timestep is: 0.00 s; Nyquist rate: 9918 timesteps @30001798081.00 Hz
+openEMS::SetupFDTD: Warning, the timestep seems to be very small --> long simulation. Check your mesh!?
+Excitation signal length is: 113659 timesteps (0.00s)
+Max. number of timesteps: 1000000000 ( --> 8798.25 * Excitation signal length)
+Create FDTD engine (compressed SSE + multi-threading)
+Running FDTD engine... this may take a while... grab a cup of coffee?!?
+[@        4s] Timestep:         7437 || Speed:  390.3 MC/s (6.392e-04 s/TS) || Energy: ~8.41e-26 (- 0.00dB)
+[@        9s] Timestep:        14874 || Speed:  383.0 MC/s (6.514e-04 s/TS) || Energy: ~6.66e-22 (- 0.00dB)
+[@       14s] Timestep:        22311 || Speed:  388.9 MC/s (6.414e-04 s/TS) || Energy: ~1.13e-20 (- 0.00dB)
+[@       19s] Timestep:        29748 || Speed:  387.7 MC/s (6.435e-04 s/TS) || Energy: ~3.01e-20 (- 0.00dB)
+[@       24s] Timestep:        37185 || Speed:  377.1 MC/s (6.616e-04 s/TS) || Energy: ~1.98e-18 (- 0.00dB)
+[@       29s] Timestep:        44622 || Speed:  357.0 MC/s (6.989e-04 s/TS) || Energy: ~1.56e-18 (- 1.04dB)
+[@       34s] Timestep:        52059 || Speed:  361.2 MC/s (6.907e-04 s/TS) || Energy: ~7.12e-18 (- 0.00dB)
+[@       39s] Timestep:        59496 || Speed:  366.7 MC/s (6.803e-04 s/TS) || Energy: ~1.69e-17 (- 0.49dB)
+[@       44s] Timestep:        66933 || Speed:  393.4 MC/s (6.342e-04 s/TS) || Energy: ~3.22e-19 (-17.71dB)
+[@       48s] Timestep:        74370 || Speed:  385.4 MC/s (6.473e-04 s/TS) || Energy: ~2.98e-18 (- 8.04dB)
+[@       53s] Timestep:        81807 || Speed:  387.3 MC/s (6.442e-04 s/TS) || Energy: ~3.99e-19 (-16.77dB)
+[@       58s] Timestep:        89244 || Speed:  378.1 MC/s (6.599e-04 s/TS) || Energy: ~1.23e-20 (-31.89dB)
+[@     1m03s] Timestep:        96681 || Speed:  375.6 MC/s (6.643e-04 s/TS) || Energy: ~5.20e-21 (-35.62dB)
+[@     1m08s] Timestep:       104118 || Speed:  372.7 MC/s (6.695e-04 s/TS) || Energy: ~9.61e-22 (-42.95dB)
+[@     1m13s] Timestep:       111555 || Speed:  375.1 MC/s (6.652e-04 s/TS) || Energy: ~6.83e-22 (-44.43dB)
+[@     1m18s] Timestep:       118992 || Speed:  378.5 MC/s (6.591e-04 s/TS) || Energy: ~5.32e-22 (-45.52dB)
+[@     1m23s] Timestep:       126429 || Speed:  378.9 MC/s (6.585e-04 s/TS) || Energy: ~4.12e-22 (-46.63dB)
+[@     1m28s] Timestep:       133866 || Speed:  387.9 MC/s (6.431e-04 s/TS) || Energy: ~3.20e-22 (-47.72dB)
+[@     1m33s] Timestep:       141303 || Speed:  352.7 MC/s (7.073e-04 s/TS) || Energy: ~2.49e-22 (-48.81dB)
+[@     1m38s] Timestep:       148740 || Speed:  360.5 MC/s (6.920e-04 s/TS) || Energy: ~1.94e-22 (-49.90dB)
+[@     1m43s] Timestep:       156177 || Speed:  362.6 MC/s (6.880e-04 s/TS) || Energy: ~1.51e-22 (-50.98dB)
+Time for 156177 iterations with 249480.00 cells : 103.67 sec
+Speed: 375.85 MCells/s 
+Reading GDSII input file: /var/tmp/p1-campaign/src/sim/passive-p1/gds/inductor_p1.gds
+Getting simulation settings from "settings" dictionary
+
+________________________
+Mesh cells by axis (total 249 kcells):
+ x = 90
+ y = 99
+ z = 28
+Smallest cell size:
+ dx = 0.8282
+ dy = 0.9818
+ dz = 0.4000
+________________________
+
+Getting simulation settings from "settings" dictionary
+Creating port information metadata file  /var/tmp/p1-campaign/src/sim/passive-p1/results/inductor_p1/port_information.json
+Starting FDTD simulation for excitation  [1]
+FDTD simulation completed successfully for excitation  [1]
+Getting simulation settings from "settings" dictionary
+
+________________________
+Mesh cells by axis (total 249 kcells):
+ x = 90
+ y = 99
+ z = 28
+Smallest cell size:
+ dx = 0.8282
+ dy = 0.9818
+ dz = 0.4000
+________________________
+
+Getting simulation settings from "settings" dictionary
+Creating port information metadata file  /var/tmp/p1-campaign/src/sim/passive-p1/results/inductor_p1/port_information.json
+Starting FDTD simulation for excitation  [2]
+FDTD simulation completed successfully for excitation  [2]
+Creating  S-parameter file
+wrote /var/tmp/p1-campaign/src/sim/passive-p1/results/inductor_p1.s2p in 210 s

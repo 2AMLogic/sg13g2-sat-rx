@@ -1,0 +1,43 @@
+== geometry: instantiate the PDK inductor2 PCell for p1, compare with pinned GDS ==
+pinned gds sha256 674090e9e0f520f000d5b220460e3f3647c46dcb4f06e1b7236557d2d3beeceb
+regenerated  sha256 261aecdd055c13b0cb3115eb6e208c4ccb4efc4701f4bfc811231a04d9b92984
+geometry: bytes differ from the pinned input (GDS headers carry timestamps); checking geometry per layer
+layer 134/0 xor_area_um2 0
+layer 201/0 xor_area_um2 0
+layer 202/0 xor_area_um2 0
+layer 210/0 xor_area_um2 0
+GEOMETRY_IDENTICAL
+geometry: regenerated geometry JSON identical to pinned
+== em: p1 (cellsize=1.0um margin=200um) ==
+Creating port information metadata file  /var/tmp/p1-campaign/src/sim/passive-p1/results/inductor_p1/port_information.json
+Starting FDTD simulation for excitation  [2]
+FDTD simulation completed successfully for excitation  [2]
+Creating  S-parameter file
+wrote /var/tmp/p1-campaign/src/sim/passive-p1/results/inductor_p1.s2p in 210 s
+== em: conv_p1_mesh0p5 (cellsize=0.5um margin=200um) ==
+Creating port information metadata file  /var/tmp/p1-campaign/src/sim/passive-p1/results/convergence/p1_mesh0p5/port_information.json
+Starting FDTD simulation for excitation  [2]
+FDTD simulation completed successfully for excitation  [2]
+Creating  S-parameter file
+wrote /var/tmp/p1-campaign/src/sim/passive-p1/results/convergence/p1_mesh0p5.s2p in 505 s
+== em: conv_p1_margin400 (cellsize=1.0um margin=400um) ==
+Creating port information metadata file  /var/tmp/p1-campaign/src/sim/passive-p1/results/convergence/p1_margin400/port_information.json
+Starting FDTD simulation for excitation  [2]
+FDTD simulation completed successfully for excitation  [2]
+Creating  S-parameter file
+wrote /var/tmp/p1-campaign/src/sim/passive-p1/results/convergence/p1_margin400.s2p in 216 s
+17.70 GHz  Zse=0.8629+10j ohm  L=89.96 pH  Q=11.593766727672156
+19.45 GHz  Zse=0.9032+10.97j ohm  L=89.78 pH  Q=12.14826944692478
+21.20 GHz  Zse=0.9411+11.94j ohm  L=89.67 pH  Q=12.69226932180716
+mesh budget:   WITHIN
+margin budget: WITHIN
+fit ok over 0.3..30 GHz
+17.70 GHz |Zfit-ZEM|/|ZEM| = 0.109 %
+19.45 GHz |Zfit-ZEM|/|ZEM| = 0.113 %
+21.20 GHz |Zfit-ZEM|/|ZEM| = 0.108 %
+band RMS 0.112 % max 0.113 %  -> within 5%
+record: /var/tmp/p1-campaign/src/sim/passive-p1/records/20261230-154836-d60bb8f-QUALIFIED.md
+package: /var/tmp/p1-campaign/src/sim/passive-p1/solver-artifacts/20261230-154836-d60bb8f
+STATUS: QUALIFIED
+DIGEST: d757bce19cb3fa55be5d73ea064bcfb53b42e365df6ab43b6042bab9ffdc6516
+done.

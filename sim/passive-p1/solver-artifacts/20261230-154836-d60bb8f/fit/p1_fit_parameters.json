@@ -1,0 +1,28 @@
+{
+  "fit_band_hz": [
+    300000000.0,
+    30000000000.0
+  ],
+  "fitted": {
+    "Cox": 1.0007680993671945e-14,
+    "Cs": 1.3586215339820536e-15,
+    "Csub": 1.5592408168536565e-14,
+    "L1": 9.348788700215979e-12,
+    "Ltot": 9.812552598925946e-11,
+    "Rlad": 0.4027101135709673,
+    "Rser": 0.315597417938655,
+    "Rsub": 3349.5232640337995
+  },
+  "geometry": "p1",
+  "problems": [],
+  "reference": "ports LA/LB, common reference = sub node",
+  "series_cost": 0.0006722562331160981,
+  "shunt_cost": 0.1448671483354586,
+  "srf_em": {
+    "found": false,
+    "hz": null,
+    "lower_bound_hz": 30000000000.0,
+    "search_ceiling_hz": 30000000000.0
+  },
+  "topology": "2-pi, 10-section R||L ladder, Cser, Cox+Rsub||Csub per port"
+}

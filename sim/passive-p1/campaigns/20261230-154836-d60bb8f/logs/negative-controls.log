@@ -1,0 +1,15 @@
+baseline (must pass):
+PASS  baseline-honest        accepted with exit 0   verdict=PASS
+negative controls (each must be rejected):
+PASS  missing-binding        rejected with exit 14  verdict=FAIL_NO_BINDING
+PASS  missing-executable     rejected with exit 10  verdict=FAIL_NO_EXECUTABLE
+PASS  solver-failure-stub    rejected with exit 11  verdict=FAIL_SOLVER
+PASS  solver-failure-xml     rejected with exit 11  verdict=FAIL_SOLVER
+PASS  timeout                rejected with exit 124 verdict=FAIL_TIMEOUT
+PASS  memory-limit           rejected with exit 125 verdict=FAIL_MEMORY
+PASS  wrong-expectation      rejected with exit 13  verdict=FAIL_NUMERICAL
+probe controls (dependency probe must fail nonzero and name the gap):
+PASS  probe-missing-binding  probe exit 1, names: cannot import openEMS, CSXCAD, gds2openEMS
+PASS  probe-missing-exec     probe exit 1, names: executable 'openEMS' not on PATH
+
+NEGATIVE CONTROLS OK: 10 runs (1 baseline acceptance + 9 correct rejections)

@@ -16,10 +16,10 @@ process/temperature corners are follow-on work.
 | Pipeline plumbing on generated 2-π data (success / exceeded-limit / wrong-fit / unavailable / re-run digest) | pass, records labelled `SYNTHETIC-*`, kept out of `records/` |
 | Same-second record-id collision (`controls.py collision`, issue #97) | pass: a second record in the same UTC second, commit and status is refused (exit 4, "record id collision"), nothing is overwritten |
 | Geometry stage (PDK PCell → GDS, compared with pinned GDS) | ran on the authoring host: per-layer XOR area 0 for all four layers |
-| **openEMS stages (`em`, `convergence`)** | **`CAPABILITY_UNAVAILABLE`** on the authoring host — `openEMS` not on PATH, no openEMS python, `import CSXCAD` fails. See `records/*-CAPABILITY_UNAVAILABLE.md`. |
-| L/Q/SRF at 17.7 / 19.45 / 21.2 GHz, mesh and margin deltas, fit residuals | **not established** — no solver ran; no number from any other source is substituted |
-| Qualified p1 model | **none** |
-| Reproducible openEMS runner + real solver smoke control (issue [#46](https://github.com/2AMLogic/sg13g2-sat-rx/issues/46)) | **prepared**; see "Reproducible runner" below. A passing smoke control is capability evidence only. **p1 remains unqualified and DR-0005 remains deferred.** |
+| **openEMS stages (`em`, `convergence`)** | ran on the Spot fleet (issue #110): `records/20261230-154836-d60bb8f-QUALIFIED.md`, job evidence in `campaigns/20261230-154836-d60bb8f/`. The earlier `CAPABILITY_UNAVAILABLE` record (authoring host without openEMS) stays. |
+| L/Q/SRF at 17.7 / 19.45 / 21.2 GHz, mesh and margin deltas, fit residuals | L about 89.7-90.0 pH, Q 11.6-12.7 (1.0 um mesh); no SRF below 30 GHz (lower bound); mesh dL up to 2.5 %, dQ up to 8.2 % (limit 10 %, two mesh levels only); margin deltas under 0.06 %; fit error about 0.11 % |
+| Qualified p1 model | `solver-artifacts/20261230-154836-d60bb8f/fit/p1_fit_candidate.spice`: this geometry, 17.7-21.2 GHz, nominal stackup only. No process/temperature spread |
+| Reproducible openEMS runner + real solver smoke control (issue [#46](https://github.com/2AMLogic/sg13g2-sat-rx/issues/46)) | **prepared**; see "Reproducible runner" below. A passing smoke control is capability evidence only. The p1 verdict comes from the campaign record above, not from this smoke control; DR-0005 remains deferred. |
 
 Run `sim/passive-p1/run_extraction.sh` on a host that has openEMS (below) to
 produce the real record; it appends a new record and never edits an old one.
@@ -116,8 +116,8 @@ and `negative_controls.sh` — the solver-level evidence remains the 2026-10-10 
 
 ### Launching and retrieving the full campaign with this environment
 
-The campaign itself is separate follow-on work and is **not** run or claimed by this preparation. Once its resource
-bounds have been established and recorded:
+The campaign itself was run separately (issue #110, `campaigns/`, via `runner/spot_campaign.py`); this preparation does
+not claim it. A new run needs its resource bounds established and recorded first:
 
 ```
 source /path/outside/repo/p1-prefix/activate.sh && sim/passive-p1/runner/probe.sh        # must exit 0

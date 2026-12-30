@@ -1,0 +1,21 @@
+ok       gcc -> /usr/bin/gcc
+ok       g++ -> /usr/bin/g++
+ok       make -> /usr/bin/make
+ok       cmake -> /usr/bin/cmake
+ok       git -> /usr/bin/git
+ok       curl -> /usr/bin/curl
+ok       pkg-config -> /usr/bin/pkg-config
+ok       bison -> /usr/bin/bison
+ok       flex -> /usr/bin/flex
+ok       python3 venv+ensurepip
+ok       header Python.h
+ok       header boost/version.hpp
+ok       header tinyxml.h
+ok       header hdf5.h
+ok       header H5Cpp.h
+ok       header CGAL/version.h
+ok       header readline/readline.h
+ok       header vtkVersion.h
+ok       klayout -> /usr/bin/klayout
+
+PROBE OK (build)

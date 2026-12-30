@@ -1,0 +1,13 @@
+ok       IHP PDK tree /var/tmp/p1-campaign/prefix/pdk/IHP-Open-PDK/ihp-sg13g2
+ok       openEMS -> /var/tmp/p1-campaign/prefix/openems/bin/openEMS
+ok       ngspice -> /var/tmp/p1-campaign/prefix/ngspice/bin/ngspice
+ok       klayout -> /usr/bin/klayout
+ok       git -> /usr/bin/git
+ok       python3 -> /var/tmp/p1-campaign/prefix/venv/bin/python3
+ok       OPENEMS_PYTHON=/var/tmp/p1-campaign/prefix/venv/bin/python imports openEMS, CSXCAD, gds2openEMS (+ the submodules run_openems.py uses)
+ok       python3 -I (PATH) imports CSXCAD
+ok       FIT_PYTHON=/var/tmp/p1-campaign/prefix/venv/bin/python imports numpy, scipy
+ok       klayout version: KLayout 0.30.12
+ok       openEMS version: openEMS 64bit -- version 8f480d0
+
+PROBE OK (runtime)

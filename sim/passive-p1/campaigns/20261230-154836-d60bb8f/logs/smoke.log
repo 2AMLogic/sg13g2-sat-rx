@@ -1,0 +1,2 @@
+smoke_cavity: PASS worst_rel_err=0.00128 (tol 0.0050) peaks_GHz=['7.8033', '10.8199', '11.6458', '12.9743']
+smoke: exit 0; log /var/tmp/eda-job-rs-20261230T152212Z-d60bb8f9-a7e6a4b842f5f0f3685f7445fb7a9e09-s00/src/campaign-out/smoke/smoke_log.json
