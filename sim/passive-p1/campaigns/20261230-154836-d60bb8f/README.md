@@ -16,7 +16,8 @@ This directory holds the job evidence around that record. It adds no result of i
 
 Spend is an **estimate**, not a bill: one `m6i.4xlarge` Spot instance in `us-east-1b`
 at $0.2802/h, from launch (15:24:17Z) to about 15:49Z on 2026-12-30, about 25 minutes.
-EBS and S3 charges are not included and the billed amount was not read.
+EBS and S3 charges are not included. **Actual (billed) spend is still outstanding on #110**: the
+submitting role is denied `ce:GetCostAndUsage`. The job-scoped figures are in `cost.json`.
 
 ## Job
 
@@ -25,7 +26,7 @@ EBS and S3 charges are not included and the billed amount was not read.
 | Job id | `rs-20261230T152212Z-d60bb8f9-a7e6a4b842f5f0f3685f7445fb7a9e09-s00` |
 | Source | commit `d60bb8f976c899148d4b468cbc62f7d8bef988c2`, tarball sha256 `bdbc1e5251d3b82dcc499828db4b284dee74ae60056278551c1d6c1bfb4ce179` |
 | Image | `ami-0b9d55da80622d603`, pin digest `a73cbede0577…` (a later bake than the 2026-12-25 openEMS proof image; the probe and smoke were re-run here) |
-| Driver | `sim/passive-p1/runner/spot_campaign.py` (clones the public repo at that commit, so the record names a real commit) |
+| Driver | `sim/passive-p1/runner/spot_campaign.py` (as of that commit it cloned the public repo, so the record names a real commit; it now runs in the staged job tree, a change that has not run on the fleet) |
 | Solver | openEMS `8f480d0`, CSXCAD `0458ee1`, 8 threads; ngspice 46; KLayout 0.30.12; Python packages in `job_record.json` |
 | Toolchain pins | `provenance.json` (from `runner/bootstrap.sh`) |
 

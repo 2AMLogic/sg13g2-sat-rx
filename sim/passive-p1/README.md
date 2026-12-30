@@ -127,8 +127,10 @@ sim/passive-p1/run_extraction.sh                          # geometry, em, conver
 ```
 
 If a solve fails, the script writes a new `CAPABILITY_UNAVAILABLE` record as before. A passing runner smoke control
-cannot stand in for `QUALIFIED`, `UNCONVERGED` or `FIT_FAILED`. **p1 qualification stays pending, DR-0005 stays deferred**
-until its measured-evidence and band-ratification gates are met; no matching-network or compliance claim follows.
+cannot stand in for `QUALIFIED`, `UNCONVERGED` or `FIT_FAILED`. p1 is `QUALIFIED` only as scoped by
+`records/20261230-154836-d60bb8f-QUALIFIED.md` (this geometry, 17.7-21.2 GHz, nominal stackup point). The
+passive-family choice and band ratification are separate and stay deferred (DR-0005, DR-0001); no matching-network or
+compliance claim follows.
 
 ## Geometry, ports, definitions
 

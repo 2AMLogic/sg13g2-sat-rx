@@ -3,17 +3,19 @@
 """One-shard Spot `repo-script` driver for the p1 openEMS campaign (issue #110).
 
 Run by 2AMLogic/2am `infra/aws/repo-script-submit.py` from the source root, on
-the heavy batch image. The job tree has only a synthetic git commit, so the
-campaign runs from a fresh clone of the public repository at RS_COMMIT: the
-record then names a real commit.
+the heavy batch image. The campaign runs in the job tree itself (the source the
+fleet staged and verified), so a commit that was never pushed works too. That
+tree has only a synthetic git commit; `make_record.py` records RS_COMMIT and
+RS_SRC_SHA256 instead.
 
-Order: clone, build probe, bootstrap, runtime probe, cavity smoke, negative
+Order: build probe, bootstrap, runtime probe, cavity smoke, negative
 controls, synthetic controls, input hashes, then `run_extraction.sh`. A failing
 step before the solve stops the job. Everything to bring back lands in
 ./campaign-out (the declared job output).
 
-Environment: RS_COMMIT (required, set by the job runner), P1_THREADS (solver
-threads, default 8).
+Environment: RS_COMMIT, RS_SRC_SHA256 and RS_SYNTHETIC_HEAD=1 (set by the job
+runner; this driver refuses to run without them), P1_THREADS (solver threads,
+default 8).
 """
 
 import json
@@ -24,12 +26,10 @@ import sys
 import time
 from pathlib import Path
 
-REPO_URL = "https://github.com/2AMLogic/sg13g2-sat-rx"
 OUT = Path("campaign-out").resolve()
 SCRATCH = Path("/var/tmp/p1-campaign")
-SRC = SCRATCH / "src"
 PREFIX = SCRATCH / "prefix"
-P1 = SRC / "sim/passive-p1"
+P1 = Path(__file__).resolve().parents[1]
 STEPS = []
 
 
@@ -64,17 +64,15 @@ def names(directory):
 
 
 def main():
-    commit = os.environ.get("RS_COMMIT", "")
-    if len(commit) != 40:
-        sys.exit("p1-campaign: RS_COMMIT must name the submitted commit")
+    if (os.environ.get("RS_SYNTHETIC_HEAD") != "1" or len(os.environ.get("RS_COMMIT", "")) != 40
+            or not os.environ.get("RS_SRC_SHA256")):
+        sys.exit("p1-campaign: run as a repo-script job (RS_COMMIT, RS_SRC_SHA256, RS_SYNTHETIC_HEAD)")
     (OUT / "logs").mkdir(parents=True, exist_ok=True)
     SCRATCH.mkdir(parents=True, exist_ok=True)
     (SCRATCH / "tmp").mkdir(exist_ok=True)
     threads = os.environ.get("P1_THREADS", "8")
     env = dict(os.environ, TMPDIR=str(SCRATCH / "tmp"))
 
-    step("clone", ["git", "clone", "-q", REPO_URL, str(SRC)], env)
-    step("checkout", ["git", "-C", str(SRC), "checkout", "-q", "--detach", commit], env)
     runner = P1 / "runner"
     step("probe-build", ["bash", str(runner / "probe.sh"), "--build"], env)
     step("bootstrap", ["bash", str(runner / "bootstrap.sh"), "build", str(PREFIX)], env)
@@ -86,8 +84,9 @@ def main():
     env = dict(item.split("=", 1) for item in dump.decode().split("\0") if "=" in item)
 
     step("probe-runtime", ["bash", str(runner / "probe.sh")], env)
-    step("smoke", ["bash", str(runner / "smoke.sh"), "--log-dir", str(OUT / "smoke"),
+    step("smoke", ["bash", str(runner / "smoke.sh"), "--log-dir", str(SCRATCH / "smoke"),
                    "--work-dir", str(SCRATCH / "smoke-work")], env)
+    shutil.copytree(SCRATCH / "smoke", OUT / "smoke", dirs_exist_ok=True)
     step("negative-controls", ["bash", str(runner / "negative_controls.sh")], env)
     step("synthetic-controls", [env["FIT_PYTHON"], str(P1 / "scripts/controls.py"), "all"], env)
     step("input-hashes", ["python3", str(P1 / "scripts/hash_inputs.py"), "--check"], env)
