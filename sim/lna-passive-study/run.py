@@ -787,9 +787,9 @@ def cmd_collect(args) -> int:
     for vid in variant_ids:
         vc = {k: v for k, v in cells.items() if k.startswith(vid + "__")}
         deltas[vid] = PS.deltas(vc, control)
-    record = _build_record(plan, prematch, status, gates, cells, deltas,
-                           variant_ids, identity, started, reports, work)
-    write_status = _write_record(plan, record, cells, reports, work, raw_logs)
+    record = _build_record(prematch, status, gates, cells, deltas,
+                           variant_ids, identity, started)
+    write_status = _write_record(record, cells, reports, raw_logs)
     return write_status or (0 if status == "COLLECTED" else 1)
 
 
@@ -841,8 +841,8 @@ def _stability(absolute, grid):
             "minimum_delta_cell": min_delta, "minimum_delta": round(differences[min_delta], 4)}
 
 
-def _build_record(plan, prematch, status, gates, cells, deltas, variant_ids,
-                  identity, started, reports, work) -> dict:
+def _build_record(prematch, status, gates, cells, deltas, variant_ids,
+                  identity, started) -> dict:
     git = git_provenance(PS.REPO_ROOT)
     rid = allocate_record_id(PS.REPO_ROOT, RECORDS, started, git)
     rec = {
@@ -1010,7 +1010,7 @@ def _render_md(rec: dict) -> str:
     return "\n".join(L)
 
 
-def _write_record(plan, rec, cells, reports, work, raw=None) -> int:
+def _write_record(rec, cells, reports, raw=None) -> int:
     rid = rec["record_id"]
     RECORDS.mkdir(parents=True, exist_ok=True)
     if any((RECORDS / f"{rid}.{ext}").exists() for ext in ("md", "json")):
@@ -1038,24 +1038,12 @@ def _write_record(plan, rec, cells, reports, work, raw=None) -> int:
         json.dump(cells, fh, sort_keys=True)
     files.append((gz, f"{prefix}/records/{rid}-cells.json.gz"))
     for key, rp in sorted(reports.items()):
-        if key.startswith("prematch_"):
-            name = key[len("prematch_"):]
-            base = rp.parent
-            for src_name, dst_name in (
-                    (f"body_{name}.spice", f"body_{name}.spice"),
-                    (f"request_{name}.json", f"request_{name}.json"),
-                    (rp.name, f"report_{name}.json")):
-                src = base / src_name
-                if src.is_file():
-                    dst = snap / dst_name
-                    dst.write_bytes(src.read_bytes())
-                    files.append((dst, f"{prefix}/netlist-snapshots/{rid}/{dst_name}"))
-            continue
+        name = key.removeprefix("prematch_")
         base = rp.parent
         for src_name, dst_name in (
-                (f"body_{key}.spice", f"body_{key}.spice"),
-                (f"request_{key}.json", f"request_{key}.json"),
-                (rp.name, f"report_{key}.json")):
+                (f"body_{name}.spice", f"body_{name}.spice"),
+                (f"request_{name}.json", f"request_{name}.json"),
+                (rp.name, f"report_{name}.json")):
             src = base / src_name
             if src.is_file():
                 dst = snap / dst_name
