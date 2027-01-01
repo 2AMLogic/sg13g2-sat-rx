@@ -3,7 +3,7 @@
 This roadmap is generated from the repository's current GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-30T21:41:59Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T07:38:44Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -22,6 +22,7 @@ _None._
 
 - **#341**: layout: draw Xq1/Xq2 as the designed npn13G2 Nx=8 device from the PDK PCell once the PCell library loads (supersede the 8 x Nx=1 stand-in) *(held)*
 - **#410**: Collect the three remaining plan-v4 LNA linearity points *(held)*
+- **#422**: Cut a tagged release with layout renders and signoff files (Bronze requirement) *(held)*
 
 ## Ready
 
@@ -73,7 +74,7 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 2 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
 | Held, no other bucket | 3 |
